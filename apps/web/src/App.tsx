@@ -1,10 +1,13 @@
-import type { GridView, Shell, Structure } from '@keel/schema';
+import type { GridView, Profile, Shell, Structure } from '@keel/schema';
 import { useEffect, useRef, useState } from 'react';
 import {
   applyOperation,
   fetchDemoShell,
   fetchGrid,
+  fetchProfiles,
   fetchStructure,
+  redo,
+  undo,
   uploadShell,
   type GridOp,
 } from './api';
@@ -20,6 +23,13 @@ export function App() {
   const [showGrid, setShowGrid] = useState(true);
   const [structure, setStructure] = useState<Structure | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [profiles, setProfiles] = useState<Profile[]>([]);
+
+  useEffect(() => {
+    fetchProfiles()
+      .then(setProfiles)
+      .catch(() => setProfiles([]));
+  }, []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -92,7 +102,33 @@ export function App() {
     }
   }
 
+  async function history(direction: 'undo' | 'redo') {
+    if (!shell || busy) return;
+    const g = await run(() => (direction === 'undo' ? undo(shell.id) : redo(shell.id)));
+    if (g) setGrid(g);
+    if (g && structure) await generate();
+  }
+
+  // Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo (not while typing in a field).
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      if ((e.target as HTMLElement).tagName === 'INPUT') return;
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        void history('undo');
+      } else if ((key === 'z' && e.shiftKey) || key === 'y') {
+        e.preventDefault();
+        void history('redo');
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
   const member = structure?.members.find((m) => m.id === selected) ?? null;
+  const h = grid?.history;
 
   return (
     <div className="app">
@@ -126,12 +162,40 @@ export function App() {
       </div>
       {member && (
         <div className="top-right">
-          <MemberCard member={member} onClose={() => setSelected(null)} />
+          <MemberCard
+            member={member}
+            profiles={profiles}
+            busy={busy}
+            onOperation={(op) => void onOperation(op)}
+            onClose={() => setSelected(null)}
+          />
         </div>
       )}
       <div className="bottom">
         {error && <div className="issue error">{error}</div>}
         <div className="row">
+          {h && (
+            <>
+              <button
+                className="icon"
+                aria-label="Ongedaan maken"
+                title="Ongedaan maken (⌘Z)"
+                disabled={busy || !h.can_undo}
+                onClick={() => void history('undo')}
+              >
+                ↶
+              </button>
+              <button
+                className="icon"
+                aria-label="Opnieuw"
+                title="Opnieuw (⇧⌘Z)"
+                disabled={busy || !h.can_redo}
+                onClick={() => void history('redo')}
+              >
+                ↷
+              </button>
+            </>
+          )}
           {shell && (
             <button
               className="primary"

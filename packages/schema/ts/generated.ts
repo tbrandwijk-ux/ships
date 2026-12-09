@@ -1,19 +1,23 @@
 /* Generated from packages/schema (Pydantic). Do not edit; run pnpm --filter @keel/schema generate. */
 
+export type PlaneAxis = 'x' | 'y' | 'z';
+export type MemberKind =
+  'shell_plate' | 'deck_plate' | 'bulkhead' | 'frame' | 'web_frame' | 'longitudinal' | 'girder';
 export type Material = 'steel' | 'aluminium';
 export type StructuralSystem = 'transverse' | 'longitudinal';
 export type GridLineKind = 'frame' | 'buttock' | 'waterline';
 export type HullFormat = 'step' | 'iges';
 export type Material1 = 'steel' | 'aluminium';
-export type MemberKind =
-  'shell_plate' | 'deck_plate' | 'bulkhead' | 'frame' | 'web_frame' | 'longitudinal' | 'girder';
-export type PlaneAxis = 'x' | 'y' | 'z';
 export type ProfileType = 'HP' | 'L' | 'T' | 'FB';
+export type MemberSource = 'generated' | 'manual';
+export type MemberSource1 = 'generated' | 'manual';
 export type OperationAuthor = 'human' | 'ai';
 export type ShellPartKind = 'hull' | 'deck';
 
 export interface Keel {
+  AddMember?: AddMember;
   BoundingBox?: BoundingBox;
+  DeleteMember?: DeleteMember;
   Frame?: Frame;
   FrameTable?: FrameTable;
   GeneratorParams?: GeneratorParams;
@@ -21,19 +25,24 @@ export interface Keel {
   GridLine?: GridLine;
   GridLineKind?: GridLineKind;
   GridView?: GridView;
+  History?: History;
   HullFormat?: HullFormat;
   LongitudinalTable?: LongitudinalTable;
   Material?: Material1;
   Member?: Member;
   MemberKind?: MemberKind;
+  MemberOverride?: MemberOverride;
   MemberPlane?: MemberPlane;
+  MemberSource?: MemberSource1;
   Operation?: Operation;
   OperationAuthor?: OperationAuthor;
+  OverrideMember?: OverrideMember;
   PlaneAxis?: PlaneAxis;
   Profile?: Profile;
   ProfileType?: ProfileType;
   Project?: Project;
   ResetGrid?: ResetGrid;
+  RestoreMember?: RestoreMember;
   SetFrameSpacing?: SetFrameSpacing;
   SetGeneratorParams?: SetGeneratorParams;
   SetLongitudinalSpacing?: SetLongitudinalSpacing;
@@ -49,6 +58,24 @@ export interface Keel {
   Zone?: Zone;
 }
 /**
+ * Add a member by hand. Transverse members are placed on a frame (they follow the frame
+ * when the spacing changes); longitudinal members and girders on a y or z plane.
+ */
+export interface AddMember {
+  axis: PlaneAxis | null;
+  frame: number | null;
+  kind: 'add_member';
+  /**
+   * Assigned by the server.
+   */
+  member_id: string | null;
+  member_kind: MemberKind;
+  position_mm: number | null;
+  profile: string | null;
+  thickness_mm: number | null;
+  web_height_mm: number | null;
+}
+/**
  * Axis-aligned bounding box in millimetres, ship axes.
  */
 export interface BoundingBox {
@@ -59,6 +86,10 @@ export interface Vec3 {
   x: number;
   y: number;
   z: number;
+}
+export interface DeleteMember {
+  kind: 'delete_member';
+  member_id: string;
 }
 export interface Frame {
   number: number;
@@ -160,8 +191,19 @@ export interface GridView {
   compute_ms: number;
   frames: Frame[];
   grid: Grid;
+  history: History | null;
   lines: GridLine[];
   shell_id: string;
+}
+/**
+ * Position in the operation log. Undo moves ``head`` back, redo forward; a new
+ * operation after an undo discards the undone ones (they stay in the log, marked).
+ */
+export interface History {
+  can_redo: boolean;
+  can_undo: boolean;
+  head: number;
+  total: number;
 }
 /**
  * One structural member. Geometry is derived from (shell, grid, parameters).
@@ -182,8 +224,13 @@ export interface Member {
   kind: MemberKind;
   material: Material1;
   name: string;
+  /**
+   * Fields set by hand that override the generator.
+   */
+  overridden: string[];
   plane: MemberPlane | null;
   profile: Profile | null;
+  source: MemberSource;
   thickness_mm: number | null;
   web_height_mm: number | null;
   zone_id: string | null;
@@ -210,11 +257,31 @@ export interface Profile {
   web_thickness_mm: number;
 }
 /**
+ * Hand changes to one member. They are kept by member id, so they survive a regeneration
+ * (e.g. a new frame spacing). ``frame`` moves a transverse member to another frame;
+ * ``position_mm`` moves a longitudinal member's plane.
+ */
+export interface MemberOverride {
+  frame: number | null;
+  material: Material1 | null;
+  position_mm: number | null;
+  /**
+   * Catalogue designation.
+   */
+  profile: string | null;
+  thickness_mm: number | null;
+  web_height_mm: number | null;
+}
+/**
  * One entry in the shared operation log (human and AI edits alike).
  *
  * Not used yet in iteration 0; defined now so the log format is fixed early.
  */
 export interface Operation {
+  /**
+   * False when undone (or discarded by a later operation).
+   */
+  active: boolean;
   author: OperationAuthor;
   created_at: string;
   id: string;
@@ -230,6 +297,11 @@ export interface Operation {
    */
   prompt: string | null;
   seq: number;
+}
+export interface OverrideMember {
+  changes: MemberOverride;
+  kind: 'override_member';
+  member_id: string;
 }
 export interface Project {
   id: string;
@@ -302,6 +374,13 @@ export interface ResetGrid {
   kind: 'reset_grid';
 }
 /**
+ * Undo all hand changes to one member (overrides and deletion).
+ */
+export interface RestoreMember {
+  kind: 'restore_member';
+  member_id: string;
+}
+/**
  * Change the frame spacing of one zone. The zone keeps its length as closely as a
  * whole number of frames allows; frames further from frame 0 are renumbered.
  */
@@ -327,6 +406,10 @@ export interface SetLongitudinalSpacing {
  */
 export interface Structure {
   compute_ms: number;
+  /**
+   * Generated member ids removed by hand (restorable).
+   */
+  deleted: string[];
   issues: ShellIssue[];
   members: Member[];
   /**
@@ -335,9 +418,9 @@ export interface Structure {
   mesh_url: string;
   params: GeneratorParams;
   resolved: GeneratorParams;
-  /**
-   * Number of operations applied when this was generated.
-   */
-  revision: number;
   shell_id: string;
+  /**
+   * Operation-log state this structure was generated for.
+   */
+  state_key: string;
 }

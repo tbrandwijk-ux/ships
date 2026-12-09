@@ -1,44 +1,168 @@
-import type { Member } from '@keel/schema';
+import type { Member, MemberOverride, Profile } from '@keel/schema';
+import type { GridOp } from '../api';
+import { SpacingInput } from './SpacingInput';
 
-/** Small card for the selected member (progressive disclosure). */
-export function MemberCard({ member, onClose }: { member: Member; onClose: () => void }) {
+const TRANSVERSE = new Set(['frame', 'web_frame', 'bulkhead']);
+const PLATES = new Set(['shell_plate', 'deck_plate']);
+const NO_CHANGE: MemberOverride = {
+  frame: null,
+  position_mm: null,
+  thickness_mm: null,
+  web_height_mm: null,
+  profile: null,
+  material: null,
+};
+
+/**
+ * Card for the selected member (progressive disclosure). Every change is an operation in
+ * the shared log, so it can be undone and survives regeneration.
+ */
+export function MemberCard({
+  member,
+  profiles,
+  busy,
+  onOperation,
+  onClose,
+}: {
+  member: Member;
+  profiles: Profile[];
+  busy: boolean;
+  onOperation: (op: GridOp) => void;
+  onClose: () => void;
+}) {
   const material = member.material === 'aluminium' ? 'aluminium' : 'staal';
+  const override = (changes: Partial<MemberOverride>) =>
+    onOperation({
+      kind: 'override_member',
+      member_id: member.id,
+      changes: { ...NO_CHANGE, ...changes },
+    });
+  const sameType = profiles.filter((p) => !member.profile || p.type === member.profile.type);
+  const editable = !PLATES.has(member.kind);
   return (
     <div className="card member">
       <div className="card-title row">
-        <span>{member.name}</span>
+        <span>
+          {member.name}
+          {member.source === 'manual' && <span className="badge">handmatig</span>}
+          {member.overridden.length > 0 && <span className="badge">aangepast</span>}
+        </span>
         <button className="link" onClick={onClose} aria-label="Sluiten">
           ×
         </button>
       </div>
-      <dl className="details">
-        {member.profile && (
-          <>
-            <dt>Profiel</dt>
-            <dd>{member.profile.designation}</dd>
-          </>
-        )}
-        {member.thickness_mm != null && (
-          <>
-            <dt>Dikte</dt>
-            <dd>{member.thickness_mm} mm</dd>
-          </>
-        )}
-        {member.web_height_mm != null && (
-          <>
-            <dt>Hoogte</dt>
-            <dd>{member.web_height_mm} mm</dd>
-          </>
-        )}
-        <dt>Materiaal</dt>
-        <dd>{material}</dd>
-        {member.area_m2 != null && (
-          <>
-            <dt>Oppervlak</dt>
-            <dd>{member.area_m2.toFixed(2)} m²</dd>
-          </>
-        )}
-      </dl>
+      <table className="zones">
+        <tbody>
+          {member.profile && (
+            <tr>
+              <td>Profiel</td>
+              <td>
+                <select
+                  aria-label="Profiel"
+                  value={member.profile.designation}
+                  disabled={busy}
+                  onChange={(e) => override({ profile: e.target.value })}
+                >
+                  {sameType.map((p) => (
+                    <option key={p.designation} value={p.designation}>
+                      {p.designation}
+                    </option>
+                  ))}
+                </select>
+              </td>
+            </tr>
+          )}
+          {member.thickness_mm != null && (
+            <tr>
+              <td>Dikte (mm)</td>
+              <td>
+                {editable ? (
+                  <SpacingInput
+                    label="Dikte"
+                    value={member.thickness_mm}
+                    disabled={busy}
+                    onCommit={(v) => v != null && override({ thickness_mm: v })}
+                  />
+                ) : (
+                  member.thickness_mm
+                )}
+              </td>
+            </tr>
+          )}
+          {member.web_height_mm != null && (
+            <tr>
+              <td>Hoogte (mm)</td>
+              <td>
+                <SpacingInput
+                  label="Hoogte"
+                  value={member.web_height_mm}
+                  disabled={busy}
+                  onCommit={(v) => v != null && override({ web_height_mm: v })}
+                />
+              </td>
+            </tr>
+          )}
+          {TRANSVERSE.has(member.kind) && member.frame != null && (
+            <tr>
+              <td>Spant</td>
+              <td>
+                <SpacingInput
+                  label="Spant"
+                  value={member.frame}
+                  disabled={busy}
+                  onCommit={(v) => v != null && override({ frame: Math.round(v) })}
+                />
+              </td>
+            </tr>
+          )}
+          {!TRANSVERSE.has(member.kind) && member.plane && (
+            <tr>
+              <td>Positie {member.plane.axis} (mm)</td>
+              <td>
+                <SpacingInput
+                  label="Positie"
+                  value={Math.round(member.plane.position_mm)}
+                  disabled={busy}
+                  onCommit={(v) => v != null && override({ position_mm: v })}
+                />
+              </td>
+            </tr>
+          )}
+          <tr>
+            <td>Materiaal</td>
+            <td>{material}</td>
+          </tr>
+          {member.area_m2 != null && (
+            <tr>
+              <td>Oppervlak</td>
+              <td>{member.area_m2.toFixed(2)} m²</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+      {editable && (
+        <div className="row small">
+          <button
+            className="link danger"
+            disabled={busy}
+            onClick={() => {
+              onOperation({ kind: 'delete_member', member_id: member.id });
+              onClose();
+            }}
+          >
+            Verwijderen
+          </button>
+          {member.overridden.length > 0 && (
+            <button
+              className="link"
+              disabled={busy}
+              onClick={() => onOperation({ kind: 'restore_member', member_id: member.id })}
+            >
+              Terug naar gegenereerd
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

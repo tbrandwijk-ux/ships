@@ -6,6 +6,7 @@ storage replace this once there are projects and an operation log (iteration 3).
 
 from __future__ import annotations
 
+import json
 import os
 from pathlib import Path
 
@@ -84,4 +85,17 @@ class ShellStore:
         self.members_mesh_path(structure.shell_id).write_bytes(glb)
         (self.dir_for(structure.shell_id) / "structure.json").write_text(
             structure.model_dump_json()
+        )
+
+    def get_history_state(self, shell_id: str) -> tuple[int, set[int]]:
+        """(head, discarded seqs). Without a state file every logged operation is active."""
+        path = self.dir_for(shell_id) / "state.json"
+        if not path.exists():
+            return len(self.operations(shell_id)), set()
+        data = json.loads(path.read_text())
+        return int(data["head"]), set(data.get("discarded", []))
+
+    def save_history_state(self, shell_id: str, head: int, discarded: set[int]) -> None:
+        (self.dir_for(shell_id) / "state.json").write_text(
+            json.dumps({"head": head, "discarded": sorted(discarded)})
         )

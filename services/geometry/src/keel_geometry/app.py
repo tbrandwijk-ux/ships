@@ -15,15 +15,33 @@ from fastapi import Body, FastAPI, File, HTTPException, Request, Response, Uploa
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
-from keel_schema import SCHEMA_VERSION, GridView, Operation, Shell, Structure, VesselOperation
+from keel_schema import (
+    SCHEMA_VERSION,
+    GridView,
+    Operation,
+    Profile,
+    Shell,
+    Structure,
+    VesselOperation,
+)
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Scope
 
 from keel_geometry.demo import default_demo_hull, demo_shell
 from keel_geometry.grid import GridError
-from keel_geometry.service import apply_operation, grid_view, import_shell, structure
+from keel_geometry.service import (
+    apply_operation,
+    grid_view,
+    import_shell,
+    operations,
+    redo,
+    structure,
+    undo,
+)
 from keel_geometry.shell_io import ImportFailedError, UnsupportedFormatError
 from keel_geometry.store import ShellStore
+from keel_geometry.structure import profiles
+from keel_geometry.structure.edits import EditError
 
 logging.basicConfig(level=logging.INFO)
 
@@ -105,6 +123,12 @@ def create_app(
                 headers={"WWW-Authenticate": 'Basic realm="Keel demo"'},
             )
 
+    def _require_shell(shell_id: str) -> None:
+        try:
+            shell_store.get(shell_id)
+        except KeyError as exc:
+            raise HTTPException(404, "Shell not found.") from exc
+
     @app.get("/api/health")
     def health() -> dict[str, str]:
         return {"status": "ok", "schema_version": SCHEMA_VERSION, "ocp": _ocp_version()}
@@ -153,12 +177,27 @@ def create_app(
 
     @app.post("/api/shells/{shell_id}/operations")
     def post_operation(shell_id: str, op: Annotated[VesselOperation, Body()]) -> GridView:
+        _require_shell(shell_id)
         try:
             return apply_operation(shell_id, op, shell_store)
-        except KeyError as exc:
-            raise HTTPException(404, "Shell not found.") from exc
-        except GridError as exc:
+        except (GridError, EditError) as exc:
             raise HTTPException(422, str(exc)) from exc
+        except KeyError as exc:  # e.g. an unknown profile designation
+            raise HTTPException(422, str(exc.args[0]) if exc.args else "Unknown key.") from exc
+
+    @app.get("/api/profiles")
+    def list_profiles() -> list[Profile]:
+        return list(profiles.CATALOGUE.values())
+
+    @app.post("/api/shells/{shell_id}/undo")
+    def post_undo(shell_id: str) -> GridView:
+        _require_shell(shell_id)
+        return undo(shell_id, shell_store)
+
+    @app.post("/api/shells/{shell_id}/redo")
+    def post_redo(shell_id: str) -> GridView:
+        _require_shell(shell_id)
+        return redo(shell_id, shell_store)
 
     @app.get("/api/shells/{shell_id}/structure")
     def get_structure(shell_id: str) -> Structure:
@@ -179,11 +218,8 @@ def create_app(
 
     @app.get("/api/shells/{shell_id}/operations")
     def list_operations(shell_id: str) -> list[Operation]:
-        try:
-            shell_store.get(shell_id)
-        except KeyError as exc:
-            raise HTTPException(404, "Shell not found.") from exc
-        return shell_store.operations(shell_id)
+        _require_shell(shell_id)
+        return operations(shell_id, shell_store)
 
     if web_dir is not None:
         # Mounted last so the API routes above take precedence.

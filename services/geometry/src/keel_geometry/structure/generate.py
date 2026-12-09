@@ -18,6 +18,7 @@ from keel_schema import (
     Grid,
     Member,
     MemberKind,
+    MemberSource,
     Shell,
     ShellIssue,
     ShellPartKind,
@@ -26,6 +27,8 @@ from keel_schema import (
 
 from keel_geometry.analysis import is_closed
 from keel_geometry.structure import geometry
+from keel_geometry.structure.edits import Edits
+from keel_geometry.structure.edits import apply as apply_edits
 from keel_geometry.structure.glb import Node, write_glb
 from keel_geometry.structure.plan import MemberPlan, plan, resolve
 
@@ -149,12 +152,19 @@ def _plate_faces(shape: Shape, shell: Shell) -> dict[ShellPartKind, list[Face]]:
 
 
 def generate(
-    shell: Shell, shape: Shape, grid_: Grid, params: GeneratorParams, revision: int
+    shell: Shell,
+    shape: Shape,
+    grid_: Grid,
+    params: GeneratorParams,
+    edits: Edits,
+    state_key: str,
 ) -> tuple[Structure, bytes]:
     t0 = time.perf_counter()
     issues: list[ShellIssue] = []
     resolved = resolve(params, shell.bbox, grid_)
-    plans = plan(resolved, shell.bbox, grid_)
+    plans, overridden, manual = apply_edits(
+        plan(resolved, shell.bbox, grid_), edits, resolved, shell.bbox, grid_
+    )
 
     solid = as_solid(shape)
     geoms: list[geometry.MemberGeometry] = []
@@ -215,6 +225,8 @@ def generate(
                 web_height_mm=p.web_height_mm,
                 profile=p.profile,
                 area_m2=g.area_mm2 / 1e6,
+                source=MemberSource.MANUAL if p.id in manual else MemberSource.GENERATED,
+                overridden=overridden.get(p.id, []),
             )
         )
         nodes.append(Node(p.id, g.mesh, KINDS.index(p.kind), {"kind": p.kind.value, "id": p.id}))
@@ -234,10 +246,11 @@ def generate(
         params=params,
         resolved=resolved,
         members=members,
-        mesh_url=f"/api/shells/{shell.id}/structure.glb?rev={revision}",
+        mesh_url=f"/api/shells/{shell.id}/structure.glb?state={state_key}",
         compute_ms=(time.perf_counter() - t0) * 1000,
         issues=issues,
-        revision=revision,
+        deleted=sorted(edits.deleted),
+        state_key=state_key,
     )
     log.info("structure %s: %d members in %.0f ms", shell.id, len(members), structure.compute_ms)
     return structure, glb

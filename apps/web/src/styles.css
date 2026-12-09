@@ -198,3 +198,31 @@ select {
 .bottom .row {
   gap: 8px;
 }
+.icon {
+  border: 1px solid #d3dae1;
+  background: #fff;
+  border-radius: 50%;
+  width: 38px;
+  height: 38px;
+  font-size: 18px;
+  line-height: 1;
+}
+.icon:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.badge {
+  font-size: 10px;
+  font-weight: normal;
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 8px;
+  background: #fff4d6;
+  color: #7a5b00;
+}
+.link.danger {
+  color: #c92a2a;
+}
+.member {
+  min-width: 240px;
+}

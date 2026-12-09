@@ -1,6 +1,115 @@
 {
-  "$comment": "Generated from keel_schema 0.3.0. Do not edit.",
+  "$comment": "Generated from keel_schema 0.4.0. Do not edit.",
   "$defs": {
+    "AddMember": {
+      "additionalProperties": false,
+      "description": "Add a member by hand. Transverse members are placed on a frame (they follow the frame\nwhen the spacing changes); longitudinal members and girders on a y or z plane.",
+      "properties": {
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlaneAxis"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "frame": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "kind": {
+          "const": "add_member",
+          "default": "add_member",
+          "type": "string"
+        },
+        "member_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Assigned by the server."
+        },
+        "member_kind": {
+          "$ref": "#/$defs/MemberKind"
+        },
+        "position_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "thickness_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 200,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "web_height_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 5000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind",
+        "member_kind",
+        "member_id",
+        "frame",
+        "axis",
+        "position_mm",
+        "thickness_mm",
+        "web_height_mm",
+        "profile"
+      ],
+      "title": "AddMember",
+      "type": "object"
+    },
     "BoundingBox": {
       "additionalProperties": false,
       "description": "Axis-aligned bounding box in millimetres, ship axes.",
@@ -17,6 +126,25 @@
         "max"
       ],
       "title": "BoundingBox",
+      "type": "object"
+    },
+    "DeleteMember": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "delete_member",
+          "default": "delete_member",
+          "type": "string"
+        },
+        "member_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "member_id"
+      ],
+      "title": "DeleteMember",
       "type": "object"
     },
     "Frame": {
@@ -289,6 +417,17 @@
         "grid": {
           "$ref": "#/$defs/Grid"
         },
+        "history": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/History"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "lines": {
           "items": {
             "$ref": "#/$defs/GridLine"
@@ -304,9 +443,36 @@
         "grid",
         "frames",
         "lines",
-        "compute_ms"
+        "compute_ms",
+        "history"
       ],
       "title": "GridView",
+      "type": "object"
+    },
+    "History": {
+      "additionalProperties": false,
+      "description": "Position in the operation log. Undo moves ``head`` back, redo forward; a new\noperation after an undo discards the undone ones (they stay in the log, marked).",
+      "properties": {
+        "can_redo": {
+          "type": "boolean"
+        },
+        "can_undo": {
+          "type": "boolean"
+        },
+        "head": {
+          "type": "integer"
+        },
+        "total": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "head",
+        "total",
+        "can_undo",
+        "can_redo"
+      ],
+      "title": "History",
       "type": "object"
     },
     "HullFormat": {
@@ -403,6 +569,13 @@
         "name": {
           "type": "string"
         },
+        "overridden": {
+          "description": "Fields set by hand that override the generator.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "plane": {
           "anyOf": [
             {
@@ -424,6 +597,10 @@
             }
           ],
           "default": null
+        },
+        "source": {
+          "$ref": "#/$defs/MemberSource",
+          "default": "generated"
         },
         "thickness_mm": {
           "anyOf": [
@@ -470,7 +647,9 @@
         "thickness_mm",
         "web_height_mm",
         "profile",
-        "area_m2"
+        "area_m2",
+        "source",
+        "overridden"
       ],
       "title": "Member",
       "type": "object"
@@ -487,6 +666,93 @@
       ],
       "title": "MemberKind",
       "type": "string"
+    },
+    "MemberOverride": {
+      "additionalProperties": false,
+      "description": "Hand changes to one member. They are kept by member id, so they survive a regeneration\n(e.g. a new frame spacing). ``frame`` moves a transverse member to another frame;\n``position_mm`` moves a longitudinal member's plane.",
+      "properties": {
+        "frame": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "material": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Material"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "position_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Catalogue designation."
+        },
+        "thickness_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 200,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "web_height_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 5000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "frame",
+        "position_mm",
+        "thickness_mm",
+        "web_height_mm",
+        "profile",
+        "material"
+      ],
+      "title": "MemberOverride",
+      "type": "object"
     },
     "MemberPlane": {
       "additionalProperties": false,
@@ -506,10 +772,23 @@
       "title": "MemberPlane",
       "type": "object"
     },
+    "MemberSource": {
+      "enum": [
+        "generated",
+        "manual"
+      ],
+      "title": "MemberSource",
+      "type": "string"
+    },
     "Operation": {
       "additionalProperties": false,
       "description": "One entry in the shared operation log (human and AI edits alike).\n\nNot used yet in iteration 0; defined now so the log format is fixed early.",
       "properties": {
+        "active": {
+          "default": true,
+          "description": "False when undone (or discarded by a later operation).",
+          "type": "boolean"
+        },
         "author": {
           "$ref": "#/$defs/OperationAuthor"
         },
@@ -551,7 +830,8 @@
         "kind",
         "params",
         "prompt",
-        "created_at"
+        "created_at",
+        "active"
       ],
       "title": "Operation",
       "type": "object"
@@ -563,6 +843,29 @@
       ],
       "title": "OperationAuthor",
       "type": "string"
+    },
+    "OverrideMember": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "$ref": "#/$defs/MemberOverride"
+        },
+        "kind": {
+          "const": "override_member",
+          "default": "override_member",
+          "type": "string"
+        },
+        "member_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "member_id",
+        "changes"
+      ],
+      "title": "OverrideMember",
+      "type": "object"
     },
     "PlaneAxis": {
       "enum": [
@@ -650,7 +953,7 @@
           "type": "array"
         },
         "schema_version": {
-          "default": "0.3.0",
+          "default": "0.4.0",
           "type": "string"
         },
         "vessels": {
@@ -684,6 +987,26 @@
         "kind"
       ],
       "title": "ResetGrid",
+      "type": "object"
+    },
+    "RestoreMember": {
+      "additionalProperties": false,
+      "description": "Undo all hand changes to one member (overrides and deletion).",
+      "properties": {
+        "kind": {
+          "const": "restore_member",
+          "default": "restore_member",
+          "type": "string"
+        },
+        "member_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "member_id"
+      ],
+      "title": "RestoreMember",
       "type": "object"
     },
     "SetFrameSpacing": {
@@ -952,6 +1275,13 @@
         "compute_ms": {
           "type": "number"
         },
+        "deleted": {
+          "description": "Generated member ids removed by hand (restorable).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "issues": {
           "items": {
             "$ref": "#/$defs/ShellIssue"
@@ -974,11 +1304,11 @@
         "resolved": {
           "$ref": "#/$defs/GeneratorParams"
         },
-        "revision": {
-          "description": "Number of operations applied when this was generated.",
-          "type": "integer"
-        },
         "shell_id": {
+          "type": "string"
+        },
+        "state_key": {
+          "description": "Operation-log state this structure was generated for.",
           "type": "string"
         }
       },
@@ -990,7 +1320,8 @@
         "mesh_url",
         "compute_ms",
         "issues",
-        "revision"
+        "deleted",
+        "state_key"
       ],
       "title": "Structure",
       "type": "object"
@@ -1104,8 +1435,14 @@
   },
   "additionalProperties": false,
   "properties": {
+    "AddMember": {
+      "$ref": "#/$defs/AddMember"
+    },
     "BoundingBox": {
       "$ref": "#/$defs/BoundingBox"
+    },
+    "DeleteMember": {
+      "$ref": "#/$defs/DeleteMember"
     },
     "Frame": {
       "$ref": "#/$defs/Frame"
@@ -1128,6 +1465,9 @@
     "GridView": {
       "$ref": "#/$defs/GridView"
     },
+    "History": {
+      "$ref": "#/$defs/History"
+    },
     "HullFormat": {
       "$ref": "#/$defs/HullFormat"
     },
@@ -1143,14 +1483,23 @@
     "MemberKind": {
       "$ref": "#/$defs/MemberKind"
     },
+    "MemberOverride": {
+      "$ref": "#/$defs/MemberOverride"
+    },
     "MemberPlane": {
       "$ref": "#/$defs/MemberPlane"
+    },
+    "MemberSource": {
+      "$ref": "#/$defs/MemberSource"
     },
     "Operation": {
       "$ref": "#/$defs/Operation"
     },
     "OperationAuthor": {
       "$ref": "#/$defs/OperationAuthor"
+    },
+    "OverrideMember": {
+      "$ref": "#/$defs/OverrideMember"
     },
     "PlaneAxis": {
       "$ref": "#/$defs/PlaneAxis"
@@ -1166,6 +1515,9 @@
     },
     "ResetGrid": {
       "$ref": "#/$defs/ResetGrid"
+    },
+    "RestoreMember": {
+      "$ref": "#/$defs/RestoreMember"
     },
     "SetFrameSpacing": {
       "$ref": "#/$defs/SetFrameSpacing"
