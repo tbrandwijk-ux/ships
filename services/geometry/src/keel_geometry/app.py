@@ -2,12 +2,21 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import logging
+import os
+import secrets
+from collections.abc import Awaitable, Callable
+from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 from keel_schema import SCHEMA_VERSION, Shell
+from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.types import Scope
 
 from keel_geometry.service import import_shell
 from keel_geometry.shell_io import ImportFailedError, UnsupportedFormatError
@@ -27,9 +36,64 @@ def _ocp_version() -> str:
         return "unknown"
 
 
-def create_app(store: ShellStore | None = None) -> FastAPI:
+class SpaStaticFiles(StaticFiles):
+    """Static files with a fallback to index.html for client-side routes (not for /api)."""
+
+    async def get_response(self, path: str, scope: Scope) -> Response:
+        try:
+            return await super().get_response(path, scope)
+        except StarletteHTTPException as exc:
+            if exc.status_code != 404 or path.startswith("api"):
+                raise
+            return await super().get_response("index.html", scope)
+
+
+def _password_ok(header: str | None, password: str) -> bool:
+    """Check an HTTP Basic Authorization header. Any user name is accepted."""
+    if not header or not header.lower().startswith("basic "):
+        return False
+    try:
+        decoded = base64.b64decode(header[6:].strip(), validate=True).decode()
+    except (binascii.Error, UnicodeDecodeError):
+        return False
+    _, _, given = decoded.partition(":")
+    return secrets.compare_digest(given.encode(), password.encode())
+
+
+def create_app(
+    store: ShellStore | None = None,
+    web_dir: Path | None = None,
+    demo_password: str | None = None,
+) -> FastAPI:
+    """Build the app.
+
+    ``web_dir`` (env ``KEEL_WEB_DIR``) also serves the built web client from this process,
+    used by the single-container demo deployment (ADR 005). ``demo_password``
+    (env ``KEEL_DEMO_PASSWORD``) puts everything except /api/health behind HTTP Basic auth.
+    """
     app = FastAPI(title="Keel geometry service", version="0.1.0")
     shell_store = store or ShellStore()
+    if web_dir is None and os.environ.get("KEEL_WEB_DIR"):
+        web_dir = Path(os.environ["KEEL_WEB_DIR"])
+    if demo_password is None:
+        demo_password = os.environ.get("KEEL_DEMO_PASSWORD") or None
+
+    if demo_password:
+        password = demo_password
+
+        @app.middleware("http")
+        async def basic_auth(
+            request: Request, call_next: Callable[[Request], Awaitable[Response]]
+        ) -> Response:
+            if request.url.path == "/api/health" or _password_ok(
+                request.headers.get("authorization"), password
+            ):
+                return await call_next(request)
+            return PlainTextResponse(
+                "Keel demo: password required.",
+                status_code=401,
+                headers={"WWW-Authenticate": 'Basic realm="Keel demo"'},
+            )
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
@@ -63,6 +127,10 @@ def create_app(store: ShellStore | None = None) -> FastAPI:
         if not path.exists():
             raise HTTPException(404, "Shell not found.")
         return FileResponse(path, media_type="model/gltf-binary")
+
+    if web_dir is not None:
+        # Mounted last so the API routes above take precedence.
+        app.mount("/", SpaStaticFiles(directory=web_dir, html=True), name="web")
 
     return app
 

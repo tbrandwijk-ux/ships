@@ -1,0 +1,50 @@
+name: Deploy demo
+
+# Deploys the online demo to Fly.io (Amsterdam) after every push to main, or by hand.
+# Needs the repository secret FLY_API_TOKEN; without it the job is skipped.
+# Optional secret KEEL_DEMO_PASSWORD puts the demo behind a browser password prompt.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-demo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+    steps:
+      - name: Check token
+        id: token
+        run: echo "present=${{ env.FLY_API_TOKEN != '' }}" >> "$GITHUB_OUTPUT"
+      - if: steps.token.outputs.present != 'true'
+        run: echo "::notice::FLY_API_TOKEN is not set, skipping the demo deploy."
+      - if: steps.token.outputs.present == 'true'
+        uses: actions/checkout@v4
+      - if: steps.token.outputs.present == 'true'
+        uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Create app and volume on first run
+        if: steps.token.outputs.present == 'true'
+        run: |
+          APP=$(sed -n 's/^app = "\(.*\)"/\1/p' fly.toml)
+          flyctl status --app "$APP" >/dev/null 2>&1 || flyctl apps create "$APP" --org personal
+          if ! flyctl volumes list --app "$APP" --json | grep -q '"keel_data"'; then
+            flyctl volumes create keel_data --app "$APP" --region ams --size 1 --yes
+          fi
+      - name: Demo password
+        if: steps.token.outputs.present == 'true'
+        env:
+          KEEL_DEMO_PASSWORD: ${{ secrets.KEEL_DEMO_PASSWORD }}
+        run: |
+          if [ -n "$KEEL_DEMO_PASSWORD" ]; then
+            echo "KEEL_DEMO_PASSWORD=$KEEL_DEMO_PASSWORD" | flyctl secrets import --stage
+          else
+            flyctl secrets unset KEEL_DEMO_PASSWORD --stage 2>/dev/null || true
+          fi
+      - name: Deploy
+        if: steps.token.outputs.present == 'true'
+        run: flyctl deploy --remote-only --ha=false
