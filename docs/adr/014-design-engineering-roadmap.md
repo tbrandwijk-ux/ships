@@ -1,6 +1,6 @@
 # ADR 014: From generator to design and engineering program (phases)
 
-- Status: proposed, phase A built in this PR. Later phases follow as separate PRs.
+- Status: accepted. Phase A is built, and so is the first step of B (an offset from the frame). Later phases follow as separate PRs.
 - Date: 2026-12-09
 
 ## Context
@@ -47,8 +47,10 @@ on planes and references between parts.
 
 **B. Free placement and references.**
 
-- Members get an optional offset from their grid reference (frame + mm, longitudinal + mm).
-  They follow the grid when it changes, and move freely in between.
+- Transverse members get an offset from their frame (`MemberOverride.offset_mm`): they
+  follow the frame when the spacing changes, and sit anywhere in between. **Built.** A drag
+  snaps to a frame within 30 mm and otherwise moves in 5 mm steps. Longitudinal members
+  already move freely (`position_mm`).
 - Members can be bounded by other members instead of only the hull and deck (a girder ends
   at a bulkhead; a stringer runs between two web frames). Plan: references by id in the
   operation log, resolved in `plan.resolve`.

@@ -18,7 +18,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "0.7.0"
+SCHEMA_VERSION = "0.8.0"
 
 
 class _Model(BaseModel):
@@ -390,10 +390,14 @@ class SetGeneratorParams(_Model):
 
 class MemberOverride(_Model):
     """Hand changes to one member. They are kept by member id, so they survive a regeneration
-    (e.g. a new frame spacing). ``frame`` moves a transverse member to another frame;
-    ``position_mm`` moves a longitudinal member's plane."""
+    (e.g. a new frame spacing). ``frame`` moves a transverse member to another frame and
+    ``offset_mm`` places it off the frame (it still follows the frame); ``position_mm``
+    moves a longitudinal member's plane."""
 
     frame: int | None = None
+    offset_mm: float | None = Field(
+        default=None, ge=-5000, le=5000, description="Transverse: distance from its frame."
+    )
     position_mm: float | None = None
     thickness_mm: float | None = Field(default=None, gt=0, le=200)
     web_height_mm: float | None = Field(default=None, gt=0, le=5000)

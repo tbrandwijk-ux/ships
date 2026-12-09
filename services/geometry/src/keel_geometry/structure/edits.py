@@ -145,6 +145,14 @@ def _overridden(
             name=f"{label} Fr {o.frame}" if label else q.name,
         )
         fields.append("frame")
+    if o.offset_mm is not None and p.kind in TRANSVERSE and q.frame in frames:
+        x = frames[q.frame][0] + o.offset_mm
+        q = replace(q, plane=MemberPlane(axis=PlaneAxis.X, position_mm=x))
+        if o.offset_mm:
+            label = NAMES.get(p.kind, "")
+            sign = "+" if o.offset_mm > 0 else "-"
+            q = replace(q, name=f"{label} Fr {q.frame} {sign}{abs(o.offset_mm):.0f}")
+        fields.append("offset_mm")
     if o.position_mm is not None and p.plane is not None and p.plane.axis is not PlaneAxis.X:
         q = replace(q, plane=MemberPlane(axis=p.plane.axis, position_mm=o.position_mm))
         if p.kind is MemberKind.GIRDER and q.web_height_mm:

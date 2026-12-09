@@ -161,3 +161,26 @@ def test_api_undo_redo_and_errors(mid: str, store: ShellStore) -> None:
     assert client.post("/api/shells/nope/undo").status_code == 404
     ops = client.get(f"{url}/operations").json()
     assert [o["kind"] for o in ops] == ["delete_member"]
+
+
+def test_transverse_member_off_its_frame(mid: str, store: ShellStore) -> None:
+    """Free placement (ADR 014 phase B): an offset from the frame, which still follows the
+    frame when the spacing changes."""
+    s = structure(mid, store)
+    bhd = next(m for m in s.members if m.kind is MemberKind.BULKHEAD)
+    assert bhd.frame is not None
+    apply_operation(
+        mid, OverrideMember(member_id=bhd.id, changes=MemberOverride(offset_mm=150)), store
+    )
+    moved = structure(mid, store).members
+    m = next(x for x in moved if x.id == bhd.id)
+    grid = vessel_state(mid, store).grid
+    assert m.plane is not None
+    assert m.plane.position_mm == pytest.approx(gridlib.frame_x(grid.frames, bhd.frame) + 150)
+    assert "offset_mm" in m.overridden and "+150" in m.name
+    assert m.volume_m3 and m.volume_m3 > 0
+    apply_operation(mid, SetFrameSpacing(zone_id="mid", spacing_mm=700), store)
+    grid = vessel_state(mid, store).grid
+    m = next(x for x in structure(mid, store).members if x.id == bhd.id)
+    assert m.plane is not None
+    assert m.plane.position_mm == pytest.approx(gridlib.frame_x(grid.frames, bhd.frame) + 150)

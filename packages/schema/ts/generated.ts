@@ -366,12 +366,17 @@ export interface Profile {
 }
 /**
  * Hand changes to one member. They are kept by member id, so they survive a regeneration
- * (e.g. a new frame spacing). ``frame`` moves a transverse member to another frame;
- * ``position_mm`` moves a longitudinal member's plane.
+ * (e.g. a new frame spacing). ``frame`` moves a transverse member to another frame and
+ * ``offset_mm`` places it off the frame (it still follows the frame); ``position_mm``
+ * moves a longitudinal member's plane.
  */
 export interface MemberOverride {
   frame: number | null;
   material: Material1 | null;
+  /**
+   * Transverse: distance from its frame.
+   */
+  offset_mm: number | null;
   position_mm: number | null;
   /**
    * Catalogue designation.

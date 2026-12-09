@@ -203,6 +203,7 @@ export function App() {
     const target = member.plane.position_mm + deltaMm;
     const changes = {
       frame: null as number | null,
+      offset_mm: null as number | null,
       position_mm: null as number | null,
       thickness_mm: null,
       web_height_mm: null,
@@ -211,11 +212,13 @@ export function App() {
     };
     if (member.plane.axis === 'x') {
       if (frames.length === 0) return;
+      // Snap to a frame within 30 mm, otherwise stay off the nearest frame by 5 mm steps.
       const nearest = frames.reduce((a, b) =>
         Math.abs(b.x - target) < Math.abs(a.x - target) ? b : a,
       );
-      if (nearest.number === member.frame) return;
+      const off = Math.round((target - nearest.x) / 5) * 5;
       changes.frame = nearest.number;
+      changes.offset_mm = Math.abs(off) <= 30 ? 0 : off;
     } else {
       changes.position_mm = Math.round(target / 10) * 10;
     }
@@ -384,6 +387,7 @@ export function App() {
                 onOperation={(op) => void onOperation(op)}
                 onClose={() => setSelected(null)}
                 checks={showRules ? checksFor(rules, member.id) : []}
+                frames={frames}
               />
             )}
             {panelNode === 'shell' && shell && <ShellCard shell={shell} />}
