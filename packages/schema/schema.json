@@ -1,5 +1,5 @@
 {
-  "$comment": "Generated from keel_schema 0.2.0. Do not edit.",
+  "$comment": "Generated from keel_schema 0.3.0. Do not edit.",
   "$defs": {
     "BoundingBox": {
       "additionalProperties": false,
@@ -650,7 +650,7 @@
           "type": "array"
         },
         "schema_version": {
-          "default": "0.2.0",
+          "default": "0.3.0",
           "type": "string"
         },
         "vessels": {
