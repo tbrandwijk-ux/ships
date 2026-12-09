@@ -11,7 +11,7 @@ With Docker:
 
 ```sh
 docker compose up --build
-# open http://localhost:8080 and upload testdata/hulls/wigley.step
+# open http://localhost:8080 and upload testdata/hulls/superyacht.step
 ```
 
 Without Docker (Python 3.12 + uv, Node 22 + pnpm):
@@ -43,7 +43,7 @@ as one container (`deploy/demo.Dockerfile`). One-time setup, see
 | `services/geometry`                | FastAPI + OCCT 8.0.1 (build123d/OCP): import, validation, glTF |
 | `services/rules`, `services/agent` | placeholders (iterations 4 and 5)                              |
 | `packages/schema`                  | shared data model, Pydantic → JSON Schema → TypeScript         |
-| `testdata/hulls`                   | regression hulls (`uv run keel-testhulls` regenerates Wigley)  |
+| `testdata/hulls`                   | regression hulls (`uv run keel-testhulls` regenerates them)    |
 
 ## Checks
 
