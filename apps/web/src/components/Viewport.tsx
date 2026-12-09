@@ -2,11 +2,19 @@ import { Bounds, GizmoHelper, GizmoViewport, Grid, OrbitControls } from '@react-
 import { Canvas } from '@react-three/fiber';
 import { Suspense } from 'react';
 import * as THREE from 'three';
+import { GridLines } from './GridLines';
 import { HullModel } from './HullModel';
+import type { GridLine } from '@keel/schema';
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 
-export function Viewport({ meshUrl }: { meshUrl: string | null }) {
+export function Viewport({
+  meshUrl,
+  gridLines,
+}: {
+  meshUrl: string | null;
+  gridLines: GridLine[] | null;
+}) {
   return (
     <Canvas camera={{ position: [-60, -80, 50], fov: 35, near: 0.1, far: 5000, up: [0, 0, 1] }}>
       <color attach="background" args={['#f4f6f8']} />
@@ -28,6 +36,7 @@ export function Viewport({ meshUrl }: { meshUrl: string | null }) {
           </Bounds>
         </Suspense>
       )}
+      {gridLines && <GridLines lines={gridLines} />}
       <OrbitControls makeDefault />
       <GizmoHelper alignment="bottom-right" margin={[64, 64]}>
         <GizmoViewport labelColor="white" />

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from build123d import Shape
-from keel_schema import BoundingBox, ShellIssue, ShellStats, Vec3
+from keel_schema import BoundingBox, ShellIssue, ShellPart, ShellPartKind, ShellStats, Vec3
 from OCP.BRepCheck import BRepCheck_Analyzer, BRepCheck_NoError, BRepCheck_Shell
 
 MM2_PER_M2 = 1e6
@@ -86,3 +86,28 @@ def analyse(shape: Shape) -> tuple[ShellStats, list[ShellIssue]]:
             )
         )
     return stats, issues
+
+
+# A face counts as deck when its normal at the centre is within ~18 degrees of +z and it
+# lies in the upper half of the shell. ASSUMPTION (ADR 006): good enough for flat and
+# cambered decks; sheer-heavy or stepped decks can be reassigned by hand later.
+DECK_NORMAL_MIN_Z = 0.95
+
+
+def classify_parts(shape: Shape) -> list[ShellPart]:
+    bb = shape.bounding_box()
+    mid_z = (bb.min.Z + bb.max.Z) / 2
+    groups: dict[ShellPartKind, list[float]] = {ShellPartKind.HULL: [], ShellPartKind.DECK: []}
+    for face in shape.faces():
+        centre = face.center()
+        try:
+            normal = face.normal_at(centre)
+        except Exception:  # degenerate face: count as hull
+            normal = None
+        is_deck = normal is not None and normal.Z >= DECK_NORMAL_MIN_Z and mid_z < centre.Z
+        groups[ShellPartKind.DECK if is_deck else ShellPartKind.HULL].append(face.area)
+    return [
+        ShellPart(kind=kind, face_count=len(areas), area_m2=sum(areas) / MM2_PER_M2)
+        for kind, areas in groups.items()
+        if areas
+    ]

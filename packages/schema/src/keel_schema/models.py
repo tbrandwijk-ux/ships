@@ -1,7 +1,8 @@
-"""Keel data model, iteration 0.
+"""Keel data model.
 
-Only the part needed to import and show a shell is filled in. Grid, members and rules follow
-in later iterations and will hang off :class:`Vessel` (see docs/VISION.md section 4).
+Iteration 0: shell import. Iteration 1: grid (frame table, longitudinal planes, zones) and
+the first typed operations. Members and rules follow and hang off :class:`Vessel`
+(see docs/VISION.md section 4).
 
 Conventions (ADR 004):
 - Internal length unit is millimetre (OCCT default). Areas in m2 and volumes in m3 are
@@ -13,11 +14,11 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "0.1.0"
+SCHEMA_VERSION = "0.2.0"
 
 
 class _Model(BaseModel):
@@ -59,6 +60,20 @@ class ShellStats(_Model):
     )
 
 
+class ShellPartKind(StrEnum):
+    HULL = "hull"
+    DECK = "deck"
+
+
+class ShellPart(_Model):
+    """Faces of the shell grouped by role. ASSUMPTION: role is guessed from geometry
+    (near-horizontal, upward-facing faces in the upper half are deck), see ADR 006."""
+
+    kind: ShellPartKind
+    face_count: int
+    area_m2: float
+
+
 class Shell(_Model):
     """The imported hull/deck/superstructure surfaces. Read-only after import."""
 
@@ -69,15 +84,113 @@ class Shell(_Model):
     bbox: BoundingBox
     stats: ShellStats
     issues: list[ShellIssue] = Field(default_factory=list)
+    parts: list[ShellPart] = Field(default_factory=list)
     mesh_url: str = Field(description="URL of the binary glTF tessellation (metres, Y-up).")
     tessellation_ms: float
     import_ms: float
+
+
+class Zone(_Model):
+    """A range of frames with one frame spacing, e.g. 'Middenschip', Fr 31 to Fr 123.
+
+    Frame f sits at x = sum of the spacings from frame 0 to f; frame 0 is at x = 0 (the
+    model's zero point, usually the aft perpendicular). Zone boundaries are always on a frame.
+    """
+
+    id: str
+    name: str
+    from_frame: int
+    to_frame: int = Field(description="Last frame of the zone (inclusive boundary).")
+    frame_spacing_mm: float = Field(gt=0)
+
+
+class FrameTable(_Model):
+    """Zones ordered aft to fore, contiguous: zone[i].to_frame == zone[i+1].from_frame."""
+
+    zones: list[Zone]
+
+
+class LongitudinalTable(_Model):
+    """Longitudinal reference planes, as constant spacings from the centreline and baseline.
+
+    ASSUMPTION (iteration 1): longitudinals are planes y = k*s (incl. the centreline) and
+    z = k*s. Girth-based spacing along the shell follows with the generator (iteration 2).
+    """
+
+    y_spacing_mm: float | None = Field(default=None, gt=0, description="Vertical planes.")
+    z_spacing_mm: float | None = Field(default=None, gt=0, description="Horizontal planes.")
+
+
+class Grid(_Model):
+    frames: FrameTable
+    longitudinals: LongitudinalTable
+
+
+class Frame(_Model):
+    number: int
+    x: float
+    zone_id: str
+
+
+class GridLineKind(StrEnum):
+    FRAME = "frame"
+    BUTTOCK = "buttock"  # plane y = const
+    WATERLINE = "waterline"  # plane z = const
+
+
+class GridLine(_Model):
+    """Intersection of one grid plane with the shell, as polylines in mm (ship axes)."""
+
+    kind: GridLineKind
+    label: str = Field(description="e.g. 'Fr 42', 'y 1800', 'z 2400'.")
+    position_mm: float
+    zone_boundary: bool = False
+    polylines: list[list[float]] = Field(
+        description="Each polyline is a flat list x0, y0, z0, x1, y1, z1, ... in mm."
+    )
+
+
+class GridView(_Model):
+    """A grid plus everything derived from it for display."""
+
+    shell_id: str
+    grid: Grid
+    frames: list[Frame]
+    lines: list[GridLine]
+    compute_ms: float
+
+
+class SetFrameSpacing(_Model):
+    """Change the frame spacing of one zone. The zone keeps its length as closely as a
+    whole number of frames allows; frames further from frame 0 are renumbered."""
+
+    kind: Literal["set_frame_spacing"] = "set_frame_spacing"
+    zone_id: str
+    spacing_mm: float = Field(ge=100, le=5000)
+
+
+class SetLongitudinalSpacing(_Model):
+    kind: Literal["set_longitudinal_spacing"] = "set_longitudinal_spacing"
+    y_spacing_mm: float | None = Field(default=None, ge=100, le=20000)
+    z_spacing_mm: float | None = Field(default=None, ge=100, le=20000)
+
+
+class ResetGrid(_Model):
+    """Replace the grid by the default derived from the shell size."""
+
+    kind: Literal["reset_grid"] = "reset_grid"
+
+
+GridOperation = Annotated[
+    SetFrameSpacing | SetLongitudinalSpacing | ResetGrid, Field(discriminator="kind")
+]
 
 
 class Vessel(_Model):
     id: str
     name: str
     shell: Shell | None = None
+    grid: Grid | None = None
 
 
 class OperationAuthor(StrEnum):

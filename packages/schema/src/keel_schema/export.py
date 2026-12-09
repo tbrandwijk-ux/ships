@@ -9,9 +9,28 @@ from pathlib import Path
 from pydantic import BaseModel
 from pydantic.json_schema import models_json_schema
 
-from keel_schema.models import SCHEMA_VERSION, Operation, Project, Shell, Vessel
+from keel_schema.models import (
+    SCHEMA_VERSION,
+    GridView,
+    Operation,
+    Project,
+    ResetGrid,
+    SetFrameSpacing,
+    SetLongitudinalSpacing,
+    Shell,
+    Vessel,
+)
 
-ROOT_MODELS: list[type[BaseModel]] = [Project, Vessel, Shell, Operation]
+ROOT_MODELS: list[type[BaseModel]] = [
+    Project,
+    Vessel,
+    Shell,
+    Operation,
+    GridView,
+    SetFrameSpacing,
+    SetLongitudinalSpacing,
+    ResetGrid,
+]
 
 
 def _strip_property_titles(node: object) -> None:

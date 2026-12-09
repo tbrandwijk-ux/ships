@@ -1,4 +1,10 @@
-import type { Shell } from '@keel/schema';
+import type {
+  GridView,
+  ResetGrid,
+  SetFrameSpacing,
+  SetLongitudinalSpacing,
+  Shell,
+} from '@keel/schema';
 
 export class ApiError extends Error {}
 
@@ -20,10 +26,47 @@ export async function uploadShell(file: File, fetchImpl: typeof fetch = fetch): 
   return (await res.json()) as Shell;
 }
 
+export type GridOp = SetFrameSpacing | SetLongitudinalSpacing | ResetGrid;
+
+async function json<T>(res: Response): Promise<T> {
+  if (!res.ok) {
+    let detail = `${res.status} ${res.statusText}`;
+    try {
+      const body = (await res.json()) as { detail?: unknown };
+      if (typeof body.detail === 'string') detail = body.detail;
+      else if (Array.isArray(body.detail)) detail = 'Ongeldige waarde';
+    } catch {
+      // keep status text
+    }
+    throw new ApiError(detail);
+  }
+  return (await res.json()) as T;
+}
+
+export async function fetchGrid(
+  shellId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<GridView> {
+  return json<GridView>(await fetchImpl(`/api/shells/${shellId}/grid`));
+}
+
+export async function applyOperation(
+  shellId: string,
+  op: GridOp,
+  fetchImpl: typeof fetch = fetch,
+): Promise<GridView> {
+  return json<GridView>(
+    await fetchImpl(`/api/shells/${shellId}/operations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(op),
+    }),
+  );
+}
+
 /** The demo hull, or null when the service has none configured. */
 export async function fetchDemoShell(fetchImpl: typeof fetch = fetch): Promise<Shell | null> {
   const res = await fetchImpl('/api/demo');
   if (res.status === 404) return null;
-  if (!res.ok) throw new ApiError(`${res.status} ${res.statusText}`);
-  return (await res.json()) as Shell;
+  return json<Shell>(res);
 }

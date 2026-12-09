@@ -1,5 +1,5 @@
-import { useGLTF } from '@react-three/drei';
-import { useMemo } from 'react';
+import { useBounds, useGLTF } from '@react-three/drei';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 
 const hullMaterial = new THREE.MeshStandardMaterial({
@@ -7,6 +7,10 @@ const hullMaterial = new THREE.MeshStandardMaterial({
   metalness: 0.1,
   roughness: 0.6,
   side: THREE.DoubleSide,
+  // Push the surface back a little so grid lines on it don't z-fight.
+  polygonOffset: true,
+  polygonOffsetFactor: 1,
+  polygonOffsetUnits: 1,
 });
 
 /**
@@ -22,6 +26,11 @@ export function HullModel({ url }: { url: string }) {
     });
     return clone;
   }, [scene]);
+  const bounds = useBounds();
+  useEffect(() => {
+    // Fit the camera once the model has loaded (Bounds alone fits before Suspense resolves).
+    bounds.refresh().clip().fit();
+  }, [bounds, object]);
   return (
     <group rotation={[Math.PI / 2, 0, 0]}>
       <primitive object={object} />
