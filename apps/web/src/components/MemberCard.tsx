@@ -1,4 +1,4 @@
-import type { Member, MemberOverride, Profile, RuleCheck } from '@keel/schema';
+import type { Frame, Member, MemberOverride, Profile, RuleCheck } from '@keel/schema';
 import type { GridOp } from '../api';
 import { formatNumber } from '../format';
 import { QUANTITY_LABEL, QUANTITY_UNIT, STATUS_COLOR } from '../rules';
@@ -8,6 +8,7 @@ const TRANSVERSE = new Set(['frame', 'web_frame', 'bulkhead']);
 const PLATES = new Set(['shell_plate', 'deck_plate']);
 const NO_CHANGE: MemberOverride = {
   frame: null,
+  offset_mm: null,
   position_mm: null,
   thickness_mm: null,
   web_height_mm: null,
@@ -26,6 +27,7 @@ export function MemberCard({
   onOperation,
   onClose,
   checks = [],
+  frames = [],
 }: {
   member: Member;
   profiles: Profile[];
@@ -33,6 +35,7 @@ export function MemberCard({
   onOperation: (op: GridOp) => void;
   onClose: () => void;
   checks?: RuleCheck[];
+  frames?: Frame[];
 }) {
   const material = member.material === 'aluminium' ? 'aluminium' : 'staal';
   const override = (changes: Partial<MemberOverride>) =>
@@ -115,6 +118,19 @@ export function MemberCard({
                   value={member.frame}
                   disabled={busy}
                   onCommit={(v) => v != null && override({ frame: Math.round(v) })}
+                />
+              </td>
+            </tr>
+          )}
+          {TRANSVERSE.has(member.kind) && member.frame != null && member.plane && (
+            <tr>
+              <td>Uit spant (mm)</td>
+              <td>
+                <SpacingInput
+                  label="Afstand tot spant"
+                  value={offsetFrom(member, frames)}
+                  disabled={busy}
+                  onCommit={(v) => override({ offset_mm: v ?? 0 })}
                 />
               </td>
             </tr>
@@ -208,4 +224,11 @@ function MemberChecks({ checks }: { checks: RuleCheck[] }) {
       ))}
     </div>
   );
+}
+
+/** Distance of a transverse member from its frame (mm), 0 when on the frame. */
+function offsetFrom(member: Member, frames: Frame[]): number {
+  const f = frames.find((x) => x.number === member.frame);
+  if (!f || !member.plane) return 0;
+  return Math.round(member.plane.position_mm - f.x);
 }

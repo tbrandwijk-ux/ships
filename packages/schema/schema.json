@@ -1,5 +1,5 @@
 {
-  "$comment": "Generated from keel_schema 0.7.0. Do not edit.",
+  "$comment": "Generated from keel_schema 0.8.0. Do not edit.",
   "$defs": {
     "AddMember": {
       "additionalProperties": false,
@@ -875,7 +875,7 @@
     },
     "MemberOverride": {
       "additionalProperties": false,
-      "description": "Hand changes to one member. They are kept by member id, so they survive a regeneration\n(e.g. a new frame spacing). ``frame`` moves a transverse member to another frame;\n``position_mm`` moves a longitudinal member's plane.",
+      "description": "Hand changes to one member. They are kept by member id, so they survive a regeneration\n(e.g. a new frame spacing). ``frame`` moves a transverse member to another frame and\n``offset_mm`` places it off the frame (it still follows the frame); ``position_mm``\nmoves a longitudinal member's plane.",
       "properties": {
         "frame": {
           "anyOf": [
@@ -898,6 +898,20 @@
             }
           ],
           "default": null
+        },
+        "offset_mm": {
+          "anyOf": [
+            {
+              "maximum": 5000,
+              "minimum": -5000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Transverse: distance from its frame."
         },
         "position_mm": {
           "anyOf": [
@@ -951,6 +965,7 @@
       },
       "required": [
         "frame",
+        "offset_mm",
         "position_mm",
         "thickness_mm",
         "web_height_mm",
@@ -1168,7 +1183,7 @@
           "type": "array"
         },
         "schema_version": {
-          "default": "0.7.0",
+          "default": "0.8.0",
           "type": "string"
         },
         "vessels": {
