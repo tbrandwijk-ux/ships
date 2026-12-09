@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from keel_schema import Shell
+from keel_schema import Grid, Operation, Shell
 
 DEFAULT_DIR = Path(os.environ.get("KEEL_DATA_DIR", ".data"))
 
@@ -38,3 +38,30 @@ class ShellStore:
 
     def mesh_path(self, shell_id: str) -> Path:
         return self.dir_for(shell_id) / "mesh.glb"
+
+    def grid_path(self, shell_id: str) -> Path:
+        return self.dir_for(shell_id) / "grid.json"
+
+    def trimesh_path(self, shell_id: str) -> Path:
+        return self.dir_for(shell_id) / "trimesh.npz"
+
+    def source_path(self, shell_id: str) -> Path:
+        shell = self.get(shell_id)
+        return self.dir_for(shell_id) / f"source.{shell.format.value}"
+
+    def get_grid(self, shell_id: str) -> Grid | None:
+        path = self.grid_path(shell_id)
+        return Grid.model_validate_json(path.read_text()) if path.exists() else None
+
+    def save_grid(self, shell_id: str, grid: Grid) -> None:
+        self.grid_path(shell_id).write_text(grid.model_dump_json(indent=2))
+
+    def operations(self, shell_id: str) -> list[Operation]:
+        path = self.dir_for(shell_id) / "operations.jsonl"
+        if not path.exists():
+            return []
+        return [Operation.model_validate_json(line) for line in path.read_text().splitlines()]
+
+    def append_operation(self, shell_id: str, op: Operation) -> None:
+        with (self.dir_for(shell_id) / "operations.jsonl").open("a") as fh:
+            fh.write(op.model_dump_json() + "\n")

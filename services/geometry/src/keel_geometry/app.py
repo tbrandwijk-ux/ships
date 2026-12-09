@@ -11,14 +11,16 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi import Body, FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
-from keel_schema import SCHEMA_VERSION, Shell
+from keel_schema import SCHEMA_VERSION, GridOperation, GridView, Operation, Shell
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Scope
 
-from keel_geometry.service import import_shell
+from keel_geometry.grid import GridError
+from keel_geometry.service import apply_operation, grid_view, import_shell
 from keel_geometry.shell_io import ImportFailedError, UnsupportedFormatError
 from keel_geometry.store import ShellStore
 
@@ -71,7 +73,9 @@ def create_app(
     used by the single-container demo deployment (ADR 005). ``demo_password``
     (env ``KEEL_DEMO_PASSWORD``) puts everything except /api/health behind HTTP Basic auth.
     """
-    app = FastAPI(title="Keel geometry service", version="0.1.0")
+    app = FastAPI(title="Keel geometry service", version="0.2.0")
+    # Grid views carry a few hundred kB of polylines; they compress ~5x.
+    app.add_middleware(GZipMiddleware, minimum_size=2048)
     shell_store = store or ShellStore()
     if web_dir is None and os.environ.get("KEEL_WEB_DIR"):
         web_dir = Path(os.environ["KEEL_WEB_DIR"])
@@ -127,6 +131,30 @@ def create_app(
         if not path.exists():
             raise HTTPException(404, "Shell not found.")
         return FileResponse(path, media_type="model/gltf-binary")
+
+    @app.get("/api/shells/{shell_id}/grid")
+    def get_grid(shell_id: str) -> GridView:
+        try:
+            return grid_view(shell_id, shell_store)
+        except KeyError as exc:
+            raise HTTPException(404, "Shell not found.") from exc
+
+    @app.post("/api/shells/{shell_id}/operations")
+    def post_operation(shell_id: str, op: Annotated[GridOperation, Body()]) -> GridView:
+        try:
+            return apply_operation(shell_id, op, shell_store)
+        except KeyError as exc:
+            raise HTTPException(404, "Shell not found.") from exc
+        except GridError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.get("/api/shells/{shell_id}/operations")
+    def list_operations(shell_id: str) -> list[Operation]:
+        try:
+            shell_store.get(shell_id)
+        except KeyError as exc:
+            raise HTTPException(404, "Shell not found.") from exc
+        return shell_store.operations(shell_id)
 
     if web_dir is not None:
         # Mounted last so the API routes above take precedence.

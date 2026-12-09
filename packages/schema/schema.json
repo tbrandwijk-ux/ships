@@ -1,5 +1,5 @@
 {
-  "$comment": "Generated from keel_schema 0.1.0. Do not edit.",
+  "$comment": "Generated from keel_schema 0.2.0. Do not edit.",
   "$defs": {
     "BoundingBox": {
       "additionalProperties": false,
@@ -19,6 +19,145 @@
       "title": "BoundingBox",
       "type": "object"
     },
+    "Frame": {
+      "additionalProperties": false,
+      "properties": {
+        "number": {
+          "type": "integer"
+        },
+        "x": {
+          "type": "number"
+        },
+        "zone_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "number",
+        "x",
+        "zone_id"
+      ],
+      "title": "Frame",
+      "type": "object"
+    },
+    "FrameTable": {
+      "additionalProperties": false,
+      "description": "Zones ordered aft to fore, contiguous: zone[i].to_frame == zone[i+1].from_frame.",
+      "properties": {
+        "zones": {
+          "items": {
+            "$ref": "#/$defs/Zone"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "zones"
+      ],
+      "title": "FrameTable",
+      "type": "object"
+    },
+    "Grid": {
+      "additionalProperties": false,
+      "properties": {
+        "frames": {
+          "$ref": "#/$defs/FrameTable"
+        },
+        "longitudinals": {
+          "$ref": "#/$defs/LongitudinalTable"
+        }
+      },
+      "required": [
+        "frames",
+        "longitudinals"
+      ],
+      "title": "Grid",
+      "type": "object"
+    },
+    "GridLine": {
+      "additionalProperties": false,
+      "description": "Intersection of one grid plane with the shell, as polylines in mm (ship axes).",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/GridLineKind"
+        },
+        "label": {
+          "description": "e.g. 'Fr 42', 'y 1800', 'z 2400'.",
+          "type": "string"
+        },
+        "polylines": {
+          "description": "Each polyline is a flat list x0, y0, z0, x1, y1, z1, ... in mm.",
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "position_mm": {
+          "type": "number"
+        },
+        "zone_boundary": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "label",
+        "position_mm",
+        "zone_boundary",
+        "polylines"
+      ],
+      "title": "GridLine",
+      "type": "object"
+    },
+    "GridLineKind": {
+      "enum": [
+        "frame",
+        "buttock",
+        "waterline"
+      ],
+      "title": "GridLineKind",
+      "type": "string"
+    },
+    "GridView": {
+      "additionalProperties": false,
+      "description": "A grid plus everything derived from it for display.",
+      "properties": {
+        "compute_ms": {
+          "type": "number"
+        },
+        "frames": {
+          "items": {
+            "$ref": "#/$defs/Frame"
+          },
+          "type": "array"
+        },
+        "grid": {
+          "$ref": "#/$defs/Grid"
+        },
+        "lines": {
+          "items": {
+            "$ref": "#/$defs/GridLine"
+          },
+          "type": "array"
+        },
+        "shell_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "shell_id",
+        "grid",
+        "frames",
+        "lines",
+        "compute_ms"
+      ],
+      "title": "GridView",
+      "type": "object"
+    },
     "HullFormat": {
       "enum": [
         "step",
@@ -26,6 +165,44 @@
       ],
       "title": "HullFormat",
       "type": "string"
+    },
+    "LongitudinalTable": {
+      "additionalProperties": false,
+      "description": "Longitudinal reference planes, as constant spacings from the centreline and baseline.\n\nASSUMPTION (iteration 1): longitudinals are planes y = k*s (incl. the centreline) and\nz = k*s. Girth-based spacing along the shell follows with the generator (iteration 2).",
+      "properties": {
+        "y_spacing_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Vertical planes."
+        },
+        "z_spacing_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Horizontal planes."
+        }
+      },
+      "required": [
+        "y_spacing_mm",
+        "z_spacing_mm"
+      ],
+      "title": "LongitudinalTable",
+      "type": "object"
     },
     "Operation": {
       "additionalProperties": false,
@@ -101,7 +278,7 @@
           "type": "array"
         },
         "schema_version": {
-          "default": "0.1.0",
+          "default": "0.2.0",
           "type": "string"
         },
         "vessels": {
@@ -119,6 +296,91 @@
         "operations"
       ],
       "title": "Project",
+      "type": "object"
+    },
+    "ResetGrid": {
+      "additionalProperties": false,
+      "description": "Replace the grid by the default derived from the shell size.",
+      "properties": {
+        "kind": {
+          "const": "reset_grid",
+          "default": "reset_grid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "ResetGrid",
+      "type": "object"
+    },
+    "SetFrameSpacing": {
+      "additionalProperties": false,
+      "description": "Change the frame spacing of one zone. The zone keeps its length as closely as a\nwhole number of frames allows; frames further from frame 0 are renumbered.",
+      "properties": {
+        "kind": {
+          "const": "set_frame_spacing",
+          "default": "set_frame_spacing",
+          "type": "string"
+        },
+        "spacing_mm": {
+          "maximum": 5000,
+          "minimum": 100,
+          "type": "number"
+        },
+        "zone_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "zone_id",
+        "spacing_mm"
+      ],
+      "title": "SetFrameSpacing",
+      "type": "object"
+    },
+    "SetLongitudinalSpacing": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "set_longitudinal_spacing",
+          "default": "set_longitudinal_spacing",
+          "type": "string"
+        },
+        "y_spacing_mm": {
+          "anyOf": [
+            {
+              "maximum": 20000,
+              "minimum": 100,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "z_spacing_mm": {
+          "anyOf": [
+            {
+              "maximum": 20000,
+              "minimum": 100,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "kind",
+        "y_spacing_mm",
+        "z_spacing_mm"
+      ],
+      "title": "SetLongitudinalSpacing",
       "type": "object"
     },
     "Shell": {
@@ -154,6 +416,12 @@
           "description": "URL of the binary glTF tessellation (metres, Y-up).",
           "type": "string"
         },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/ShellPart"
+          },
+          "type": "array"
+        },
         "stats": {
           "$ref": "#/$defs/ShellStats"
         },
@@ -169,6 +437,7 @@
         "bbox",
         "stats",
         "issues",
+        "parts",
         "mesh_url",
         "tessellation_ms",
         "import_ms"
@@ -202,6 +471,36 @@
       ],
       "title": "ShellIssue",
       "type": "object"
+    },
+    "ShellPart": {
+      "additionalProperties": false,
+      "description": "Faces of the shell grouped by role. ASSUMPTION: role is guessed from geometry\n(near-horizontal, upward-facing faces in the upper half are deck), see ADR 006.",
+      "properties": {
+        "area_m2": {
+          "type": "number"
+        },
+        "face_count": {
+          "type": "integer"
+        },
+        "kind": {
+          "$ref": "#/$defs/ShellPartKind"
+        }
+      },
+      "required": [
+        "kind",
+        "face_count",
+        "area_m2"
+      ],
+      "title": "ShellPart",
+      "type": "object"
+    },
+    "ShellPartKind": {
+      "enum": [
+        "hull",
+        "deck"
+      ],
+      "title": "ShellPartKind",
+      "type": "string"
     },
     "ShellStats": {
       "additionalProperties": false,
@@ -270,6 +569,17 @@
     "Vessel": {
       "additionalProperties": false,
       "properties": {
+        "grid": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Grid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "id": {
           "type": "string"
         },
@@ -291,9 +601,42 @@
       "required": [
         "id",
         "name",
-        "shell"
+        "shell",
+        "grid"
       ],
       "title": "Vessel",
+      "type": "object"
+    },
+    "Zone": {
+      "additionalProperties": false,
+      "description": "A range of frames with one frame spacing, e.g. 'Middenschip', Fr 31 to Fr 123.\n\nFrame f sits at x = sum of the spacings from frame 0 to f; frame 0 is at x = 0 (the\nmodel's zero point, usually the aft perpendicular). Zone boundaries are always on a frame.",
+      "properties": {
+        "frame_spacing_mm": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "from_frame": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "to_frame": {
+          "description": "Last frame of the zone (inclusive boundary).",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "from_frame",
+        "to_frame",
+        "frame_spacing_mm"
+      ],
+      "title": "Zone",
       "type": "object"
     }
   },
@@ -302,8 +645,29 @@
     "BoundingBox": {
       "$ref": "#/$defs/BoundingBox"
     },
+    "Frame": {
+      "$ref": "#/$defs/Frame"
+    },
+    "FrameTable": {
+      "$ref": "#/$defs/FrameTable"
+    },
+    "Grid": {
+      "$ref": "#/$defs/Grid"
+    },
+    "GridLine": {
+      "$ref": "#/$defs/GridLine"
+    },
+    "GridLineKind": {
+      "$ref": "#/$defs/GridLineKind"
+    },
+    "GridView": {
+      "$ref": "#/$defs/GridView"
+    },
     "HullFormat": {
       "$ref": "#/$defs/HullFormat"
+    },
+    "LongitudinalTable": {
+      "$ref": "#/$defs/LongitudinalTable"
     },
     "Operation": {
       "$ref": "#/$defs/Operation"
@@ -314,11 +678,26 @@
     "Project": {
       "$ref": "#/$defs/Project"
     },
+    "ResetGrid": {
+      "$ref": "#/$defs/ResetGrid"
+    },
+    "SetFrameSpacing": {
+      "$ref": "#/$defs/SetFrameSpacing"
+    },
+    "SetLongitudinalSpacing": {
+      "$ref": "#/$defs/SetLongitudinalSpacing"
+    },
     "Shell": {
       "$ref": "#/$defs/Shell"
     },
     "ShellIssue": {
       "$ref": "#/$defs/ShellIssue"
+    },
+    "ShellPart": {
+      "$ref": "#/$defs/ShellPart"
+    },
+    "ShellPartKind": {
+      "$ref": "#/$defs/ShellPartKind"
     },
     "ShellStats": {
       "$ref": "#/$defs/ShellStats"
@@ -328,6 +707,9 @@
     },
     "Vessel": {
       "$ref": "#/$defs/Vessel"
+    },
+    "Zone": {
+      "$ref": "#/$defs/Zone"
     }
   },
   "title": "Keel",

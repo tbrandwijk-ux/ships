@@ -1,5 +1,5 @@
 import type { Shell } from '@keel/schema';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { mainDimensions, metres } from '../format';
 
 /** Small info card; "Meer" opens the details (progressive disclosure). */
@@ -28,6 +28,14 @@ export function ShellCard({ shell }: { shell: Shell }) {
           <dd>{shell.format.toUpperCase()}</dd>
           <dt>Vlakken</dt>
           <dd>{shell.stats.face_count}</dd>
+          {shell.parts.map((p) => (
+            <Fragment key={p.kind}>
+              <dt>{p.kind === 'deck' ? 'Dek' : 'Romp'}</dt>
+              <dd>
+                {p.face_count} {p.face_count === 1 ? 'vlak' : 'vlakken'}, {p.area_m2.toFixed(1)} m²
+              </dd>
+            </Fragment>
+          ))}
           <dt>Oppervlak</dt>
           <dd>{shell.stats.surface_area_m2.toFixed(1)} m²</dd>
           <dt>Gesloten</dt>
