@@ -14,7 +14,7 @@ take seconds and use a lot of memory), so serverless platforms such as Vercel do
 - **One container** (`deploy/demo.Dockerfile`): the FastAPI geometry service also serves the
   built web client when `KEEL_WEB_DIR` is set (SPA fallback to `index.html`, `/api` first).
   No nginx, no second process. The local `docker compose` setup stays as it is.
-- **Fly.io, region `ams`** (`fly.toml`), `shared-cpu-1x` with 1 GB RAM, a 1 GB volume on
+- **Fly.io, region `ams`** (`fly.toml`, app `keel-shipstructure`; `keel-demo` was taken), `shared-cpu-1x` with 1 GB RAM, a 1 GB volume on
   `/data` for uploaded hulls. Machines stop when idle and start on the next request
   (a few seconds cold start), so cost stays low for a demo.
 - **Deploy from GitHub Actions** (`.github/workflows/deploy-demo.yml`) on every push to main
