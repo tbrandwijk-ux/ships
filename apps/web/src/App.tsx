@@ -1,40 +1,81 @@
-import type { Shell } from '@keel/schema';
-import { useRef, useState } from 'react';
-import { uploadShell } from './api';
+import type { GridView, Shell } from '@keel/schema';
+import { useEffect, useRef, useState } from 'react';
+import { applyOperation, fetchGrid, uploadShell, type GridOp } from './api';
+import { GridCard } from './components/GridCard';
 import { ShellCard } from './components/ShellCard';
 import { Viewport } from './components/Viewport';
 
 export function App() {
   const [shell, setShell] = useState<Shell | null>(null);
+  const [grid, setGrid] = useState<GridView | null>(null);
+  const [showGrid, setShowGrid] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  async function onFile(file: File | undefined) {
-    if (!file) return;
+  async function run<T>(task: () => Promise<T>): Promise<T | undefined> {
     setBusy(true);
     setError(null);
     try {
-      setShell(await uploadShell(file));
+      return await task();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+      return undefined;
     } finally {
       setBusy(false);
-      if (input.current) input.current.value = '';
     }
+  }
+
+  useEffect(() => {
+    if (!shell) return;
+    let cancelled = false;
+    fetchGrid(shell.id)
+      .then((g) => !cancelled && setGrid(g))
+      .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [shell]);
+
+  async function onFile(file: File | undefined) {
+    if (!file) return;
+    const s = await run(() => uploadShell(file));
+    if (s) {
+      setGrid(null);
+      setShell(s);
+    }
+    if (input.current) input.current.value = '';
+  }
+
+  async function onOperation(op: GridOp) {
+    if (!shell) return;
+    const g = await run(() => applyOperation(shell.id, op));
+    if (g) setGrid(g);
   }
 
   return (
     <div className="app">
-      <Viewport meshUrl={shell?.mesh_url ?? null} />
+      <Viewport
+        meshUrl={shell?.mesh_url ?? null}
+        gridLines={showGrid && grid ? grid.lines : null}
+      />
       <div className="top-left">
         <span className="brand">Keel</span>
         {shell && <ShellCard shell={shell} />}
+        {grid && (
+          <GridCard
+            view={grid}
+            busy={busy}
+            visible={showGrid}
+            onToggle={() => setShowGrid(!showGrid)}
+            onOperation={(op) => void onOperation(op)}
+          />
+        )}
       </div>
       <div className="bottom">
         {error && <div className="issue error">{error}</div>}
         <button className="primary" disabled={busy} onClick={() => input.current?.click()}>
-          {busy ? 'Bezig…' : shell ? 'Andere romp laden' : 'Romp laden (STEP / IGES)'}
+          {busy && !shell ? 'Bezig…' : shell ? 'Andere romp laden' : 'Romp laden (STEP / IGES)'}
         </button>
         <input
           ref={input}
