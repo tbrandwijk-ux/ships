@@ -3,6 +3,7 @@
 export type PlaneAxis = 'x' | 'y' | 'z';
 export type MemberKind =
   'shell_plate' | 'deck_plate' | 'bulkhead' | 'frame' | 'web_frame' | 'longitudinal' | 'girder';
+export type OperationAuthor = 'human' | 'ai';
 export type CheckStatus = 'ok' | 'tight' | 'fail' | 'not_checked';
 /**
  * ISO 12215-5 design category (sea state the craft is designed for).
@@ -20,7 +21,6 @@ export type Material1 = 'steel' | 'aluminium';
 export type ProfileType = 'HP' | 'L' | 'T' | 'FB';
 export type MemberSource = 'generated' | 'manual';
 export type MemberSource1 = 'generated' | 'manual';
-export type OperationAuthor = 'human' | 'ai';
 /**
  * Which side of the model surface the shell and deck plating lies on (ADR 010).
  */
@@ -34,6 +34,10 @@ export type DesignCategory1 = 'A' | 'B' | 'C' | 'D';
 
 export interface Keel {
   AddMember?: AddMember;
+  AgentReply?: AgentReply;
+  AgentRequest?: AgentRequest;
+  AgentStatus?: AgentStatus;
+  AgentStep?: AgentStep;
   BoundingBox?: BoundingBox;
   CheckStatus?: CheckStatus;
   DeleteMember?: DeleteMember;
@@ -101,6 +105,74 @@ export interface AddMember {
   profile: string | null;
   thickness_mm: number | null;
   web_height_mm: number | null;
+}
+/**
+ * What the agent did for one prompt. Its edits are ordinary operations in the log
+ * (author ai, with the prompt), so they can be undone like any other edit.
+ */
+export interface AgentReply {
+  compute_ms: number;
+  model: string;
+  operations: Operation[];
+  prompt: string;
+  provider: string;
+  /**
+   * Plain-language explanation, in the user's language.
+   */
+  reply: string;
+  shell_id: string;
+  steps: AgentStep[];
+  stop_reason: string;
+}
+/**
+ * One entry in the shared operation log (human and AI edits alike).
+ *
+ * Not used yet in iteration 0; defined now so the log format is fixed early.
+ */
+export interface Operation {
+  /**
+   * False when undone (or discarded by a later operation).
+   */
+  active: boolean;
+  author: OperationAuthor;
+  created_at: string;
+  id: string;
+  /**
+   * Operation type, e.g. 'import_shell', 'set_frame_spacing'.
+   */
+  kind: string;
+  params: {
+    [k: string]: unknown;
+  };
+  /**
+   * User prompt, when author is ai.
+   */
+  prompt: string | null;
+  seq: number;
+}
+/**
+ * One tool call the agent made, for display.
+ */
+export interface AgentStep {
+  error: boolean;
+  summary: string;
+  tool: string;
+}
+/**
+ * A plain-language instruction for the design agent (ADR 013).
+ */
+export interface AgentRequest {
+  prompt: string;
+}
+/**
+ * Whether a language model is configured, and where it runs.
+ */
+export interface AgentStatus {
+  available: boolean;
+  model: string | null;
+  provider: string | null;
+  reason: string | null;
+  region: string | null;
 }
 /**
  * Axis-aligned bounding box in millimetres, ship axes.
@@ -303,32 +375,6 @@ export interface MemberOverride {
   profile: string | null;
   thickness_mm: number | null;
   web_height_mm: number | null;
-}
-/**
- * One entry in the shared operation log (human and AI edits alike).
- *
- * Not used yet in iteration 0; defined now so the log format is fixed early.
- */
-export interface Operation {
-  /**
-   * False when undone (or discarded by a later operation).
-   */
-  active: boolean;
-  author: OperationAuthor;
-  created_at: string;
-  id: string;
-  /**
-   * Operation type, e.g. 'import_shell', 'set_frame_spacing'.
-   */
-  kind: string;
-  params: {
-    [k: string]: unknown;
-  };
-  /**
-   * User prompt, when author is ai.
-   */
-  prompt: string | null;
-  seq: number;
 }
 export interface OverrideMember {
   changes: MemberOverride;

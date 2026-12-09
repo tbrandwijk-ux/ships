@@ -1,5 +1,7 @@
 import type {
   AddMember,
+  AgentReply,
+  AgentStatus,
   DeleteMember,
   OverrideMember,
   Profile,
@@ -113,4 +115,23 @@ export async function redo(shellId: string, fetchImpl: typeof fetch = fetch): Pr
 
 export async function fetchProfiles(fetchImpl: typeof fetch = fetch): Promise<Profile[]> {
   return json<Profile[]>(await fetchImpl('/api/profiles'));
+}
+
+export async function fetchAgentStatus(fetchImpl: typeof fetch = fetch): Promise<AgentStatus> {
+  return json<AgentStatus>(await fetchImpl('/api/agent'));
+}
+
+/** Ask the design agent; its edits land in the operation log like manual ones. */
+export async function askAgent(
+  shellId: string,
+  prompt: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<AgentReply> {
+  return json<AgentReply>(
+    await fetchImpl(`/api/shells/${shellId}/agent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt }),
+    }),
+  );
 }

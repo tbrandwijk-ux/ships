@@ -12,6 +12,9 @@ from pydantic.json_schema import models_json_schema
 from keel_schema.models import (
     SCHEMA_VERSION,
     AddMember,
+    AgentReply,
+    AgentRequest,
+    AgentStatus,
     DeleteMember,
     GridView,
     Operation,
@@ -46,6 +49,9 @@ ROOT_MODELS: list[type[BaseModel]] = [
     AddMember,
     SetRuleParams,
     RuleReport,
+    AgentRequest,
+    AgentReply,
+    AgentStatus,
 ]
 
 

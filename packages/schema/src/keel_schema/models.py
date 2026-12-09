@@ -18,7 +18,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "0.5.0"
+SCHEMA_VERSION = "0.6.0"
 
 
 class _Model(BaseModel):
@@ -512,6 +512,45 @@ class Operation(_Model):
     active: bool = Field(
         default=True, description="False when undone (or discarded by a later operation)."
     )
+
+
+class AgentRequest(_Model):
+    """A plain-language instruction for the design agent (ADR 013)."""
+
+    prompt: str = Field(min_length=1, max_length=4000)
+
+
+class AgentStep(_Model):
+    """One tool call the agent made, for display."""
+
+    tool: str
+    summary: str
+    error: bool = False
+
+
+class AgentReply(_Model):
+    """What the agent did for one prompt. Its edits are ordinary operations in the log
+    (author ai, with the prompt), so they can be undone like any other edit."""
+
+    shell_id: str
+    prompt: str
+    reply: str = Field(description="Plain-language explanation, in the user's language.")
+    operations: list[Operation] = Field(default_factory=list)
+    steps: list[AgentStep] = Field(default_factory=list)
+    stop_reason: str
+    provider: str
+    model: str
+    compute_ms: float
+
+
+class AgentStatus(_Model):
+    """Whether a language model is configured, and where it runs."""
+
+    available: bool
+    provider: str | None = None
+    model: str | None = None
+    region: str | None = None
+    reason: str | None = None
 
 
 class Project(_Model):

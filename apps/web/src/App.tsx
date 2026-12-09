@@ -1,7 +1,17 @@
-import type { GridView, Profile, RuleReport, Shell, Structure } from '@keel/schema';
+import type {
+  AgentReply,
+  AgentStatus,
+  GridView,
+  Profile,
+  RuleReport,
+  Shell,
+  Structure,
+} from '@keel/schema';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyOperation,
+  askAgent,
+  fetchAgentStatus,
   fetchDemoShell,
   fetchGrid,
   fetchProfiles,
@@ -12,6 +22,7 @@ import {
   uploadShell,
   type GridOp,
 } from './api';
+import { AgentBar } from './components/AgentBar';
 import { MemberCard } from './components/MemberCard';
 import { RulesCard } from './components/RulesCard';
 import { checksFor, memberColors } from './rules';
@@ -29,6 +40,14 @@ export function App() {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [showRules, setShowRules] = useState(false);
   const [rules, setRules] = useState<RuleReport | null>(null);
+  const [agent, setAgent] = useState<AgentStatus | null>(null);
+  const [agentReply, setAgentReply] = useState<AgentReply | null>(null);
+
+  useEffect(() => {
+    fetchAgentStatus()
+      .then(setAgent)
+      .catch(() => setAgent(null));
+  }, []);
 
   useEffect(() => {
     fetchProfiles()
@@ -103,6 +122,7 @@ export function App() {
       setStructure(null);
       setSelected(null);
       setRules(null);
+      setAgentReply(null);
       setShell(s);
     }
     if (input.current) input.current.value = '';
@@ -114,6 +134,19 @@ export function App() {
     if (g) setGrid(g);
     // Keep a shown structure in step with the grid and parameters.
     if (g && structure) await generate();
+  }
+
+  async function ask(prompt: string) {
+    if (!shell) return;
+    const r = await run(() => askAgent(shell.id, prompt));
+    if (!r) return;
+    setAgentReply(r);
+    if (r.operations.length > 0) {
+      const g = await run(() => fetchGrid(shell.id));
+      if (g) setGrid(g);
+    }
+    // The agent generated the structure to read it; show it.
+    await generate();
   }
 
   async function generate() {
@@ -207,6 +240,15 @@ export function App() {
       )}
       <div className="bottom">
         {error && <div className="issue error">{error}</div>}
+        {shell && (
+          <AgentBar
+            status={agent}
+            busy={busy}
+            reply={agentReply}
+            onAsk={(p) => void ask(p)}
+            onDismiss={() => setAgentReply(null)}
+          />
+        )}
         <div className="row">
           {h && (
             <>

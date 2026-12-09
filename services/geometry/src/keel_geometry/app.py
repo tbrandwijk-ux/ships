@@ -17,6 +17,9 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from keel_schema import (
     SCHEMA_VERSION,
+    AgentReply,
+    AgentRequest,
+    AgentStatus,
     GridView,
     Operation,
     Profile,
@@ -28,6 +31,8 @@ from keel_schema import (
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Scope
 
+from keel_geometry.agent import LlmConfig, LlmUnavailableError, config_from_env, run_agent
+from keel_geometry.agent.loop import ClientFactory as _ClientFactory
 from keel_geometry.demo import default_demo_hull, demo_shell
 from keel_geometry.grid import GridError
 from keel_geometry.service import (
@@ -47,6 +52,7 @@ from keel_geometry.structure import profiles
 from keel_geometry.structure.edits import EditError
 
 logging.basicConfig(level=logging.INFO)
+log = logging.getLogger(__name__)
 
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024
 
@@ -89,6 +95,8 @@ def create_app(
     web_dir: Path | None = None,
     demo_password: str | None = None,
     demo_hull: Path | None = None,
+    llm: LlmConfig | None = None,
+    llm_client_factory: _ClientFactory | None = None,
 ) -> FastAPI:
     """Build the app.
 
@@ -96,7 +104,9 @@ def create_app(
     used by the single-container demo deployment (ADR 005). ``demo_password``
     (env ``KEEL_DEMO_PASSWORD``) puts everything except /api/health behind HTTP Basic auth.
     ``demo_hull`` (env ``KEEL_DEMO_HULL``, default the repo's superyacht test hull) is served by
-    /api/demo so the client can show a model on start.
+    /api/demo so the client can show a model on start. ``llm`` (env ``KEEL_LLM_*``, see
+    ``keel_geometry.agent.llm``) configures the design agent; without it the agent endpoint
+    answers 503.
     """
     app = FastAPI(title="Keel geometry service", version="0.2.0")
     # Grid views carry a few hundred kB of polylines; they compress ~5x.
@@ -106,6 +116,7 @@ def create_app(
         web_dir = Path(os.environ["KEEL_WEB_DIR"])
     if demo_hull is None:
         demo_hull = default_demo_hull()
+    llm_config = llm if llm is not None else config_from_env()
     if demo_password is None:
         demo_password = os.environ.get("KEEL_DEMO_PASSWORD") or None
 
@@ -216,6 +227,29 @@ def create_app(
             return rules(shell_id, shell_store)
         except KeyError as exc:
             raise HTTPException(404, "Shell not found.") from exc
+
+    @app.get("/api/agent")
+    def agent_status() -> AgentStatus:
+        if not llm_config.available:
+            return AgentStatus(available=False, reason="Geen taalmodel geconfigureerd.")
+        first = llm_config.providers[0]
+        return AgentStatus(
+            available=True, provider=first.name, model=first.model, region=first.region
+        )
+
+    @app.post("/api/shells/{shell_id}/agent")
+    def post_agent(shell_id: str, request: AgentRequest) -> AgentReply:
+        _require_shell(shell_id)
+        kwargs = {"client_factory": llm_client_factory} if llm_client_factory else {}
+        try:
+            return run_agent(shell_id, request.prompt, shell_store, llm_config, **kwargs)
+        except LlmUnavailableError as exc:
+            raise HTTPException(503, str(exc)) from exc
+        except Exception as exc:
+            if type(exc).__module__.startswith("anthropic"):
+                log.exception("agent call failed")
+                raise HTTPException(502, "Het taalmodel is niet bereikbaar.") from exc
+            raise
 
     @app.get("/api/shells/{shell_id}/structure.glb")
     def get_structure_mesh(shell_id: str) -> FileResponse:

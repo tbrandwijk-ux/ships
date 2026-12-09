@@ -14,7 +14,8 @@ One repository with:
 
 - `apps/web`: TypeScript, Vite, React, react-three-fiber.
 - `services/geometry`: Python geometry service. `services/rules` and `services/agent` start
-  as placeholders and become packages in iterations 4 and 5.
+  as placeholders and become packages in iterations 4 and 5. (They became modules of the
+  geometry service instead, `rules/` and `agent/`: ADRs 012 and 013.)
 - `packages/schema`: shared data model (ADR 003).
 - `testdata/hulls`: regression hulls.
 
