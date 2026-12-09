@@ -42,11 +42,16 @@ visibly faceted.
 
 ### Thickness side
 
-ASSUMPTIONS, asked to the client:
+Plating side was **decided by the client** (2026-12-09): the skin model is always the outer
+side of the plating. So `GeneratorParams.plating_side` defaults to `inside`. Shell and deck
+plating are thickened inward, and webs start one shell thickness in from the model surface.
+`outside` is kept for models drawn on the moulded line, where the plating goes outward and
+webs start on the model surface.
+
+The other sides are ASSUMPTIONS, asked to the client:
 
 | Member | Thickness side |
 |---|---|
-| Plating | `GeneratorParams.plating_side`. Default `outside`: the model is the moulded line, which is the inner side of the plating (steel practice), so plating goes outward and webs start on the model surface. With `inside`, webs start one shell thickness in. |
 | Transverse plates (bulkheads, web frames) | Towards amidships |
 | Frames | Web and bulb towards aft |
 | Bottom and deck longitudinals (y planes) | Towards the centreline |

@@ -271,8 +271,8 @@ class Member(_Model):
 class PlatingSide(StrEnum):
     """Which side of the model surface the shell and deck plating lies on (ADR 010)."""
 
-    OUTSIDE = "outside"  # model = moulded line = inner side of plating (steel practice)
-    INSIDE = "inside"  # model = outer side of plating
+    INSIDE = "inside"  # model = outer side of the plating (client practice, the default)
+    OUTSIDE = "outside"  # model = inner side of the plating (moulded line of steel ships)
 
 
 class GeneratorParams(_Model):
@@ -297,7 +297,7 @@ class GeneratorParams(_Model):
     shell_thickness_mm: float | None = Field(default=None, gt=0)
     deck_thickness_mm: float | None = Field(default=None, gt=0)
     bulkhead_thickness_mm: float | None = Field(default=None, gt=0)
-    plating_side: PlatingSide = PlatingSide.OUTSIDE
+    plating_side: PlatingSide = PlatingSide.INSIDE
 
 
 class Structure(_Model):

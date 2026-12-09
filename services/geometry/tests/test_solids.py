@@ -75,10 +75,13 @@ def test_frame_has_web_and_bulb(midship) -> None:  # type: ignore[no-untyped-def
 
 def test_plating_inside_moves_webs_in(midship) -> None:  # type: ignore[no-untyped-def]
     solid, bbox, resolved, plans = midship
-    inside = resolved.model_copy(update={"plating_side": PlatingSide.INSIDE})
-    p_out = _first(plans, MemberKind.FRAME)
-    p_in = _first(planner.orient(plans, inside, bbox), MemberKind.FRAME)
+    # Default (client practice): the model is the outer side of the plating.
+    assert resolved.plating_side is PlatingSide.INSIDE
+    outside = resolved.model_copy(update={"plating_side": PlatingSide.OUTSIDE})
+    p_in = _first(plans, MemberKind.FRAME)
+    p_out = _first(planner.orient(plans, outside, bbox), MemberKind.FRAME)
     assert p_in.ring_start_mm == resolved.shell_thickness_mm
+    assert p_out.ring_start_mm == 0
     a_out = geometry.member_shape(solid, p_out)
     a_in = geometry.member_shape(solid, p_in)
     assert a_out is not None and a_in is not None
@@ -95,14 +98,16 @@ def test_centre_girder_is_centred(midship) -> None:  # type: ignore[no-untyped-d
     assert pytest.approx((-p.thickness_mm / 2, p.thickness_mm / 2)) == (bb.min.Y, bb.max.Y)
 
 
-def test_shell_plating_thickened_outward(midship) -> None:  # type: ignore[no-untyped-def]
+def test_shell_plating_thickened_off_the_surface(midship) -> None:  # type: ignore[no-untyped-def]
     solid, bbox, _, _ = midship
     faces = _plate_faces(solid, None)  # type: ignore[arg-type]
     hull = faces[next(iter(faces))]
     g = geometry.thicken_faces(hull, "plate:hull", 10.0)
     assert g.volume_mm3 == pytest.approx(g.area_mm2 * 10.0, rel=0.01)
     v = g.mesh.vertices
-    assert v[:, 2].min() == pytest.approx(bbox.min.z - 10.0, abs=1e-3)  # bottom plate below
+    assert v[:, 2].min() == pytest.approx(bbox.min.z - 10.0, abs=1e-3)  # outward: below
+    g_in = geometry.thicken_faces(hull, "plate:hull", -10.0)  # inward (the default side)
+    assert g_in.mesh.vertices[:, 2].min() == pytest.approx(bbox.min.z, abs=1e-3)
 
 
 def test_glb_has_vertex_normals() -> None:

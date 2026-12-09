@@ -283,7 +283,7 @@
         },
         "plating_side": {
           "$ref": "#/$defs/PlatingSide",
-          "default": "outside"
+          "default": "inside"
         },
         "shell_thickness_mm": {
           "anyOf": [
@@ -897,8 +897,8 @@
     "PlatingSide": {
       "description": "Which side of the model surface the shell and deck plating lies on (ADR 010).",
       "enum": [
-        "outside",
-        "inside"
+        "inside",
+        "outside"
       ],
       "title": "PlatingSide",
       "type": "string"

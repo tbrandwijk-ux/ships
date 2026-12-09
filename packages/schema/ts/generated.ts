@@ -7,7 +7,7 @@ export type Material = 'steel' | 'aluminium';
 /**
  * Which side of the model surface the shell and deck plating lies on (ADR 010).
  */
-export type PlatingSide = 'outside' | 'inside';
+export type PlatingSide = 'inside' | 'outside';
 export type StructuralSystem = 'transverse' | 'longitudinal';
 export type GridLineKind = 'frame' | 'buttock' | 'waterline';
 export type HullFormat = 'step' | 'iges';
@@ -19,7 +19,7 @@ export type OperationAuthor = 'human' | 'ai';
 /**
  * Which side of the model surface the shell and deck plating lies on (ADR 010).
  */
-export type PlatingSide1 = 'outside' | 'inside';
+export type PlatingSide1 = 'inside' | 'outside';
 export type ShellPartKind = 'hull' | 'deck';
 
 export interface Keel {
