@@ -1,0 +1,5 @@
+pnpm-lock.yaml
+packages/schema/ts/generated.ts
+packages/schema/schema.json
+docs/VISION.md
+**/.venv

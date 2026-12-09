@@ -1,3 +1,42 @@
 # Keel
 
-AI-native cloud modeller for ship structure.
+AI-native cloud modeller for ship structure: the hull shell goes in, the internal
+structure comes out. See [docs/VISION.md](docs/VISION.md) and [docs/adr](docs/adr).
+
+**Status: iteration 0 (foundation).** Upload a STEP or IGES hull and view it in the browser.
+
+## Run it
+
+With Docker:
+
+```sh
+docker compose up --build
+# open http://localhost:8080 and upload testdata/hulls/wigley.step
+```
+
+Without Docker (Python 3.12 + uv, Node 22 + pnpm):
+
+```sh
+uv sync --all-packages
+pnpm install
+uv run uvicorn keel_geometry.app:app --reload --port 8000   # terminal 1
+pnpm dev                                                      # terminal 2, http://localhost:5173
+```
+
+## Layout
+
+| Path                               | What                                                           |
+| ---------------------------------- | -------------------------------------------------------------- |
+| `apps/web`                         | React + react-three-fiber viewer                               |
+| `services/geometry`                | FastAPI + OCCT 8.0.1 (build123d/OCP): import, validation, glTF |
+| `services/rules`, `services/agent` | placeholders (iterations 4 and 5)                              |
+| `packages/schema`                  | shared data model, Pydantic → JSON Schema → TypeScript         |
+| `testdata/hulls`                   | regression hulls (`uv run keel-testhulls` regenerates Wigley)  |
+
+## Checks
+
+```sh
+uv run ruff check . && uv run ruff format --check . && uv run mypy packages/schema/src services/geometry/src
+uv run pytest
+pnpm lint && pnpm typecheck && pnpm test && pnpm format:check
+```
