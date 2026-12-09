@@ -304,3 +304,175 @@ select {
 .agent-steps li.error {
   color: #c92a2a;
 }
+
+/* Layout (iteration 5b): toolbar, feature tree, viewport, property panel. */
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  padding: 0 10px;
+  background: #fff;
+  border-bottom: 1px solid #e1e6eb;
+  flex: none;
+  z-index: 2;
+}
+.toolbar .brand {
+  margin-right: 10px;
+}
+.toolbar .doc {
+  max-width: 260px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toolbar .sep {
+  width: 1px;
+  height: 22px;
+  background: #e1e6eb;
+  margin: 0 6px;
+}
+.tool {
+  border: 1px solid transparent;
+  background: none;
+  border-radius: 6px;
+  padding: 5px 10px;
+  color: #1f2933;
+}
+.tool:hover:not(:disabled) {
+  background: #eef2f6;
+}
+.tool.on {
+  background: #e3edf7;
+  border-color: #b9d0e6;
+  color: #1c4f7c;
+}
+.tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.icon-tool {
+  font-size: 17px;
+  line-height: 1;
+  padding: 4px 8px;
+}
+.section-ctl {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.section-ctl input {
+  width: 160px;
+}
+.spinner {
+  margin-left: auto;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #c9d3dd;
+  border-top-color: #3e7cb1;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.view {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+}
+.empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.tree {
+  width: 220px;
+  flex: none;
+  overflow-y: auto;
+  background: #fff;
+  border-right: 1px solid #e1e6eb;
+  padding: 6px 0;
+  font-size: 13px;
+}
+.tree-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 4px 12px;
+  text-align: left;
+  color: #1f2933;
+}
+.tree-row:hover {
+  background: #f1f4f7;
+}
+.tree-row.active {
+  background: #e3edf7;
+  color: #1c4f7c;
+}
+.tree-icon {
+  width: 14px;
+  color: #7b8794;
+  text-align: center;
+  flex: none;
+}
+.tree-label {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tree-extra {
+  color: #7b8794;
+  font-size: 12px;
+}
+.member-row {
+  padding-left: 30px;
+}
+.tree-heading {
+  margin: 10px 12px 2px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #7b8794;
+}
+.panel {
+  width: 320px;
+  flex: none;
+  overflow-y: auto;
+  background: #f7f9fb;
+  border-left: 1px solid #e1e6eb;
+  padding: 10px;
+}
+.panel .card {
+  box-shadow: none;
+  border: 1px solid #e1e6eb;
+  max-width: none;
+}
+input.list {
+  width: 100%;
+  font: inherit;
+  padding: 2px 4px;
+}
+.panel .zones {
+  width: 100%;
+}
+.panel input.num {
+  width: 96px;
+}

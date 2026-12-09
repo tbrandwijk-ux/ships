@@ -1,27 +1,40 @@
 import type { ThreeEvent } from '@react-three/fiber';
-import { useGLTF } from '@react-three/drei';
-import { useEffect, useMemo } from 'react';
+import { TransformControls, useGLTF } from '@react-three/drei';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { addEdges } from './Studio';
 
 const HIGHLIGHT = new THREE.Color('#ff3d71');
 const UNCHECKED = '#b8c0c8';
+const CAP = '#2b3540';
+
+export type Axis = 'x' | 'y' | 'z';
 
 /**
  * Generated members, one glTF node per member (member id in the node's extras). glTF is Y-up, so
  * rotate back to ship axes like the hull. Clicking a member reports its id.
+ *
+ * Section view: a clipping plane at x = ``section`` (metres) removes everything fore of it;
+ * back faces drawn in a dark colour fill the cut solids, so plate thickness shows.
+ * Move: an arrow on the selected member along ``moveAxis``; the drag is reported in mm.
  */
 export function StructureModel({
   url,
   selected,
   onSelect,
   colors = null,
+  clip = null,
+  moveAxis = null,
+  onMove,
 }: {
   url: string;
   selected: string | null;
   onSelect: (id: string | null) => void;
   /** Colour per member id (e.g. rule-check status); members not in the map are grey. */
   colors?: Map<string, string> | null;
+  clip?: THREE.Plane | null;
+  moveAxis?: Axis | null;
+  onMove?: (deltaMm: number) => void;
 }) {
   const { scene } = useGLTF(url);
   const object = useMemo(() => {
@@ -35,6 +48,8 @@ export function StructureModel({
       mesh.material = (mesh.material as THREE.Material).clone();
       const m = mesh.material as THREE.MeshStandardMaterial;
       m.userData.baseColor = m.color.clone();
+      m.userData.transparent = m.transparent;
+      m.userData.opacity = m.opacity;
       m.envMapIntensity = 0.6;
       // Push faces back a little so their edge lines draw cleanly on top.
       m.polygonOffset = true;
@@ -42,6 +57,22 @@ export function StructureModel({
       m.polygonOffsetUnits = 1;
       if (m.transparent) m.depthWrite = false;
       addEdges(mesh, '#1f2a36', m.transparent ? 0.25 : 0.7);
+      // Section cap: the inside of the solid, only visible where the clip plane cuts it.
+      const cap = new THREE.Mesh(
+        mesh.geometry,
+        // Pushed well back so it never beats a front face, only shows through the cut.
+        new THREE.MeshBasicMaterial({
+          color: CAP,
+          side: THREE.BackSide,
+          polygonOffset: true,
+          polygonOffsetFactor: 8,
+          polygonOffsetUnits: 8,
+        }),
+      );
+      cap.raycast = () => {};
+      cap.visible = false;
+      cap.userData.cap = true;
+      mesh.add(cap);
     }
     return clone;
   }, [scene]);
@@ -49,7 +80,27 @@ export function StructureModel({
   useEffect(() => {
     object.traverse((o) => {
       const mesh = o as THREE.Mesh;
-      if (!mesh.isMesh) return;
+      if (!mesh.isMesh && !(o as THREE.LineSegments).isLineSegments) return;
+      const mat = mesh.material as THREE.Material;
+      mat.clippingPlanes = clip ? [clip] : null;
+      if (mesh.userData.cap) {
+        mesh.visible = clip !== null;
+        return;
+      }
+      if (!mesh.isMesh || mesh.userData.edges) return;
+      const m = mat as THREE.MeshStandardMaterial;
+      // In section everything is solid, so the cut shows real thickness.
+      m.transparent = clip ? false : (m.userData.transparent as boolean);
+      m.opacity = clip ? 1 : (m.userData.opacity as number);
+      m.depthWrite = !m.transparent;
+      m.needsUpdate = true;
+    });
+  }, [object, clip]);
+
+  useEffect(() => {
+    object.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || mesh.userData.cap) return;
       const m = mesh.material as THREE.MeshStandardMaterial;
       const id = memberId(mesh);
       if (id !== null && id === selected) m.color.copy(HIGHLIGHT);
@@ -57,6 +108,27 @@ export function StructureModel({
       else m.color.copy(m.userData.baseColor as THREE.Color);
     });
   }, [object, selected, colors]);
+
+  // Gizmo anchor: centre of the selected member, in world (ship axes, metres).
+  const selectedMesh = useMemo(() => {
+    let found: THREE.Object3D | null = null;
+    if (selected)
+      object.traverse((o) => {
+        if (!found && (o as THREE.Mesh).isMesh && memberId(o) === selected) found = o;
+      });
+    return found as THREE.Object3D | null;
+  }, [object, selected]);
+  const [anchor, setAnchor] = useState<THREE.Vector3 | null>(null);
+  const group = useRef<THREE.Group>(null);
+  const proxy = useRef<THREE.Group | null>(null);
+  const [proxyReady, setProxyReady] = useState(false);
+  const dragged = useRef<THREE.Object3D | null>(null);
+  useEffect(() => {
+    dragged.current = selectedMesh;
+    if (!selectedMesh || !group.current) return setAnchor(null);
+    group.current.updateMatrixWorld(true);
+    setAnchor(new THREE.Box3().setFromObject(selectedMesh).getCenter(new THREE.Vector3()));
+  }, [selectedMesh]);
 
   function onClick(e: ThreeEvent<MouseEvent>) {
     e.stopPropagation();
@@ -68,10 +140,57 @@ export function StructureModel({
     onSelect(hit ? memberId(hit.object) : null);
   }
 
+  function delta(): THREE.Vector3 {
+    return proxy.current && anchor
+      ? proxy.current.position.clone().sub(anchor)
+      : new THREE.Vector3();
+  }
+
   return (
-    <group rotation={[Math.PI / 2, 0, 0]}>
-      <primitive object={object} onClick={onClick} onPointerMissed={() => onSelect(null)} />
-    </group>
+    <>
+      <group ref={group} rotation={[Math.PI / 2, 0, 0]}>
+        <primitive object={object} onClick={onClick} onPointerMissed={() => onSelect(null)} />
+      </group>
+      {anchor && moveAxis && selectedMesh && (
+        <group
+          ref={(g) => {
+            proxy.current = g;
+            setProxyReady(g !== null);
+          }}
+          position={anchor}
+        />
+      )}
+      {anchor && moveAxis && selectedMesh && proxyReady && (
+        <TransformControls
+          object={proxy as React.RefObject<THREE.Object3D>}
+          mode="translate"
+          showX={moveAxis === 'x'}
+          showY={moveAxis === 'y'}
+          showZ={moveAxis === 'z'}
+          size={0.8}
+          onObjectChange={() => {
+            // Drag the member along (local axes of the Y-up glTF: ship y = -z, ship z = y).
+            const mesh = dragged.current;
+            if (!mesh) return;
+            const d = delta();
+            const u = mesh.userData as { p0?: THREE.Vector3 };
+            u.p0 ??= mesh.position.clone();
+            mesh.position.set(u.p0.x + d.x, u.p0.y + d.z, u.p0.z - d.y);
+          }}
+          onMouseUp={() => {
+            const d = delta()[moveAxis] * 1000;
+            const mesh = dragged.current;
+            if (mesh) {
+              const u = mesh.userData as { p0?: THREE.Vector3 };
+              if (u.p0) mesh.position.copy(u.p0);
+              u.p0 = undefined;
+            }
+            proxy.current?.position.copy(anchor);
+            if (Math.abs(d) > 1) onMove?.(d);
+          }}
+        />
+      )}
+    </>
   );
 }
 

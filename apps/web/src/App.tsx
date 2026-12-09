@@ -23,12 +23,15 @@ import {
   type GridOp,
 } from './api';
 import { AgentBar } from './components/AgentBar';
+import { FeatureTree, type Node } from './components/FeatureTree';
+import type { Axis } from './components/StructureModel';
 import { MemberCard } from './components/MemberCard';
 import { RulesCard } from './components/RulesCard';
 import { checksFor, memberColors } from './rules';
 import { StructureCard } from './components/StructureCard';
 import { GridCard } from './components/GridCard';
 import { ShellCard } from './components/ShellCard';
+import { mainDimensions, metres } from './format';
 import { Viewport } from './components/Viewport';
 
 export function App() {
@@ -42,6 +45,9 @@ export function App() {
   const [rules, setRules] = useState<RuleReport | null>(null);
   const [agent, setAgent] = useState<AgentStatus | null>(null);
   const [agentReply, setAgentReply] = useState<AgentReply | null>(null);
+  const [node, setNode] = useState<Node | null>(null);
+  const [section, setSection] = useState<number | null>(null);
+  const [fit, setFit] = useState(0);
 
   useEffect(() => {
     fetchAgentStatus()
@@ -185,119 +191,240 @@ export function App() {
 
   const member = structure?.members.find((m) => m.id === selected) ?? null;
   const h = grid?.history;
+  const frames = grid?.frames ?? [];
+  const moveAxis: Axis | null =
+    member && member.plane && !['shell_plate', 'deck_plate'].includes(member.kind)
+      ? member.plane.axis
+      : null;
+
+  // Drag in the viewport: transverse members snap to frames, the rest to 10 mm.
+  function onMove(deltaMm: number) {
+    if (!member?.plane) return;
+    const target = member.plane.position_mm + deltaMm;
+    const changes = {
+      frame: null as number | null,
+      position_mm: null as number | null,
+      thickness_mm: null,
+      web_height_mm: null,
+      profile: null,
+      material: null,
+    };
+    if (member.plane.axis === 'x') {
+      if (frames.length === 0) return;
+      const nearest = frames.reduce((a, b) =>
+        Math.abs(b.x - target) < Math.abs(a.x - target) ? b : a,
+      );
+      if (nearest.number === member.frame) return;
+      changes.frame = nearest.number;
+    } else {
+      changes.position_mm = Math.round(target / 10) * 10;
+    }
+    void onOperation({ kind: 'override_member', member_id: member.id, changes });
+  }
+
+  function toggleSection() {
+    if (section != null) return setSection(null);
+    if (!shell) return;
+    const turning = structure?.resolved.turning_frame;
+    const f = frames.find((fr) => fr.number === turning);
+    setSection(f ? f.x + 1 : (shell.bbox.min.x + shell.bbox.max.x) / 2);
+  }
+
+  const d = shell ? mainDimensions(shell.bbox) : null;
+  const panelNode = member ? null : node;
 
   return (
     <div className="app">
-      <Viewport
-        meshUrl={shell?.mesh_url ?? null}
-        gridLines={showGrid && grid ? grid.lines : null}
-        structureUrl={structure?.mesh_url ?? null}
-        selected={selected}
-        onSelect={setSelected}
-        memberColors={colors}
-      />
-      <div className="top-left">
+      <header className="toolbar">
         <span className="brand">Keel</span>
-        {shell && <ShellCard shell={shell} />}
-        {grid && (
-          <GridCard
-            view={grid}
-            busy={busy}
-            visible={showGrid}
-            onToggle={() => setShowGrid(!showGrid)}
-            onOperation={(op) => void onOperation(op)}
-          />
+        {shell && d && (
+          <span className="doc" title={shell.filename}>
+            {shell.filename}{' '}
+            <span className="muted">
+              {metres(d.length)} × {metres(d.beam)}
+            </span>
+          </span>
         )}
-        {structure && grid && (
-          <StructureCard
-            structure={structure}
-            grid={grid.grid}
-            busy={busy}
-            onOperation={(op) => void onOperation(op)}
-          />
+        <span className="sep" />
+        <button className="tool" disabled={busy} onClick={() => input.current?.click()}>
+          {shell ? 'Andere romp' : 'Romp laden'}
+        </button>
+        {shell && (
+          <button
+            className={`tool${structure ? ' on' : ''}`}
+            disabled={busy}
+            onClick={() => (structure ? setStructure(null) : void generate())}
+            title={structure ? 'Alleen de romp tonen' : 'Constructie genereren'}
+          >
+            {busy && !structure ? 'Genereren…' : 'Constructie'}
+          </button>
+        )}
+        {h && (
+          <>
+            <button
+              className="tool icon-tool"
+              aria-label="Ongedaan maken"
+              title="Ongedaan maken (⌘Z)"
+              disabled={busy || !h.can_undo}
+              onClick={() => void history('undo')}
+            >
+              ↶
+            </button>
+            <button
+              className="tool icon-tool"
+              aria-label="Opnieuw"
+              title="Opnieuw (⇧⌘Z)"
+              disabled={busy || !h.can_redo}
+              onClick={() => void history('redo')}
+            >
+              ↷
+            </button>
+          </>
+        )}
+        <span className="sep" />
+        {shell && (
+          <button className="tool" onClick={() => setFit(fit + 1)} title="Passend in beeld">
+            Passend
+          </button>
+        )}
+        {grid && (
+          <button className={`tool${showGrid ? ' on' : ''}`} onClick={() => setShowGrid(!showGrid)}>
+            Grid
+          </button>
+        )}
+        {shell && (
+          <button
+            className={`tool${section != null ? ' on' : ''}`}
+            onClick={toggleSection}
+            title="Doorsnede op een spant: toont de echte plaatdiktes"
+          >
+            Doorsnede
+          </button>
+        )}
+        {section != null && shell && (
+          <span className="section-ctl">
+            <input
+              type="range"
+              aria-label="Doorsnede x"
+              min={shell.bbox.min.x}
+              max={shell.bbox.max.x}
+              step={10}
+              value={section}
+              onChange={(e) => setSection(Number(e.target.value))}
+            />
+            <span className="muted small">x {Math.round(section)}</span>
+          </span>
         )}
         {structure && (
-          <RulesCard
-            report={rules && rules.state_key === stateKey ? rules : null}
-            visible={showRules}
-            busy={busy}
-            onToggle={() => setShowRules(!showRules)}
-            onOperation={(op) => void onOperation(op)}
-          />
-        )}
-      </div>
-      {member && (
-        <div className="top-right">
-          <MemberCard
-            member={member}
-            profiles={profiles}
-            busy={busy}
-            onOperation={(op) => void onOperation(op)}
-            onClose={() => setSelected(null)}
-            checks={showRules ? checksFor(rules, member.id) : []}
-          />
-        </div>
-      )}
-      <div className="bottom">
-        {error && <div className="issue error">{error}</div>}
-        {shell && (
-          <AgentBar
-            status={agent}
-            busy={busy}
-            reply={agentReply}
-            onAsk={(p) => void ask(p)}
-            onDismiss={() => setAgentReply(null)}
-          />
-        )}
-        <div className="row">
-          {h && (
-            <>
-              <button
-                className="icon"
-                aria-label="Ongedaan maken"
-                title="Ongedaan maken (⌘Z)"
-                disabled={busy || !h.can_undo}
-                onClick={() => void history('undo')}
-              >
-                ↶
-              </button>
-              <button
-                className="icon"
-                aria-label="Opnieuw"
-                title="Opnieuw (⇧⌘Z)"
-                disabled={busy || !h.can_redo}
-                onClick={() => void history('redo')}
-              >
-                ↷
-              </button>
-            </>
-          )}
-          {shell && (
-            <button
-              className="primary"
-              disabled={busy}
-              onClick={() => (structure ? setStructure(null) : void generate())}
-            >
-              {busy && !structure
-                ? 'Genereren…'
-                : structure
-                  ? 'Alleen romp'
-                  : 'Genereer constructie'}
-            </button>
-          )}
-          <button className="secondary" disabled={busy} onClick={() => input.current?.click()}>
-            {busy && !shell ? 'Bezig…' : shell ? 'Andere romp laden' : 'Romp laden (STEP / IGES)'}
+          <button
+            className={`tool${showRules ? ' on' : ''}`}
+            onClick={() => setShowRules(!showRules)}
+          >
+            Regelkleuren
           </button>
+        )}
+        {busy && <span className="spinner" aria-label="Bezig" />}
+      </header>
+      <div className="main">
+        {shell && (
+          <FeatureTree
+            shell={shell}
+            structure={structure}
+            node={node}
+            selected={selected}
+            colors={colors}
+            onNode={(n) => {
+              setSelected(null);
+              setNode(node === n ? null : n);
+              if (n === 'rules') setShowRules(true);
+            }}
+            onSelect={setSelected}
+          />
+        )}
+        <div className="view">
+          <Viewport
+            meshUrl={shell?.mesh_url ?? null}
+            gridLines={showGrid && grid ? grid.lines : null}
+            structureUrl={structure?.mesh_url ?? null}
+            selected={selected}
+            onSelect={setSelected}
+            memberColors={colors}
+            sectionMm={section}
+            moveAxis={moveAxis}
+            onMove={onMove}
+            fitSignal={fit}
+          />
+          {!shell && (
+            <div className="empty">
+              <button className="primary" disabled={busy} onClick={() => input.current?.click()}>
+                Romp laden (STEP / IGES)
+              </button>
+            </div>
+          )}
+          <div className="bottom">
+            {error && <div className="issue error">{error}</div>}
+            {shell && (
+              <AgentBar
+                status={agent}
+                busy={busy}
+                reply={agentReply}
+                onAsk={(p) => void ask(p)}
+                onDismiss={() => setAgentReply(null)}
+              />
+            )}
+          </div>
         </div>
-        <input
-          ref={input}
-          type="file"
-          accept=".step,.stp,.iges,.igs"
-          hidden
-          data-testid="file-input"
-          onChange={(e) => void onFile(e.target.files?.[0])}
-        />
+        {(member || panelNode) && (
+          <aside className="panel">
+            {member && (
+              <MemberCard
+                member={member}
+                profiles={profiles}
+                busy={busy}
+                onOperation={(op) => void onOperation(op)}
+                onClose={() => setSelected(null)}
+                checks={showRules ? checksFor(rules, member.id) : []}
+              />
+            )}
+            {panelNode === 'shell' && shell && <ShellCard shell={shell} />}
+            {panelNode === 'grid' && grid && (
+              <GridCard
+                view={grid}
+                busy={busy}
+                visible={showGrid}
+                onToggle={() => setShowGrid(!showGrid)}
+                onOperation={(op) => void onOperation(op)}
+              />
+            )}
+            {panelNode === 'structure' && grid && (
+              <StructureCard
+                structure={structure}
+                grid={grid.grid}
+                busy={busy}
+                onOperation={(op) => void onOperation(op)}
+                onGenerate={() => void generate()}
+              />
+            )}
+            {panelNode === 'rules' && structure && (
+              <RulesCard
+                report={rules && rules.state_key === stateKey ? rules : null}
+                visible={showRules}
+                busy={busy}
+                onToggle={() => setShowRules(!showRules)}
+                onOperation={(op) => void onOperation(op)}
+              />
+            )}
+          </aside>
+        )}
       </div>
+      <input
+        ref={input}
+        type="file"
+        accept=".step,.stp,.iges,.igs"
+        hidden
+        data-testid="file-input"
+        onChange={(e) => void onFile(e.target.files?.[0])}
+      />
     </div>
   );
 }

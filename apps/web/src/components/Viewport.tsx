@@ -1,10 +1,10 @@
 import { Bounds, GizmoHelper, GizmoViewport, Grid, OrbitControls } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
-import { Suspense } from 'react';
+import { Suspense, useMemo } from 'react';
 import * as THREE from 'three';
 import { GridLines } from './GridLines';
 import { HullModel } from './HullModel';
-import { StructureModel } from './StructureModel';
+import { StructureModel, type Axis } from './StructureModel';
 import { Studio } from './Studio';
 import type { GridLine } from '@keel/schema';
 
@@ -17,6 +17,10 @@ export function Viewport({
   selected,
   onSelect,
   memberColors = null,
+  sectionMm = null,
+  moveAxis = null,
+  onMove,
+  fitSignal = 0,
 }: {
   meshUrl: string | null;
   gridLines: GridLine[] | null;
@@ -24,12 +28,25 @@ export function Viewport({
   selected: string | null;
   onSelect: (id: string | null) => void;
   memberColors?: Map<string, string> | null;
+  /** Section view: keep everything aft of x = sectionMm. */
+  sectionMm?: number | null;
+  moveAxis?: Axis | null;
+  onMove?: (deltaMm: number) => void;
+  fitSignal?: number;
 }) {
+  const clip = useMemo(
+    () =>
+      sectionMm == null ? null : new THREE.Plane(new THREE.Vector3(-1, 0, 0), sectionMm / 1000),
+    [sectionMm],
+  );
   return (
     <Canvas
       camera={{ position: [-60, -80, 50], fov: 35, near: 0.1, far: 5000, up: [0, 0, 1] }}
       gl={{ antialias: true, alpha: true }}
       dpr={[1, 2]}
+      onCreated={({ gl }) => {
+        gl.localClippingEnabled = true;
+      }}
       style={{ background: 'linear-gradient(#fbfcfd, #dfe5eb)' }}
     >
       <Studio />
@@ -45,7 +62,13 @@ export function Viewport({
       {meshUrl && (
         <Suspense fallback={null}>
           <Bounds key={meshUrl} fit clip observe margin={1.2}>
-            <HullModel url={meshUrl} visible={!structureUrl} />
+            <HullModel
+              url={meshUrl}
+              visible={!structureUrl}
+              clip={clip}
+              fitSignal={fitSignal}
+              sectionMm={sectionMm}
+            />
           </Bounds>
         </Suspense>
       )}
@@ -56,6 +79,9 @@ export function Viewport({
             selected={selected}
             onSelect={onSelect}
             colors={memberColors}
+            clip={clip}
+            moveAxis={moveAxis}
+            onMove={onMove}
           />
         </Suspense>
       )}

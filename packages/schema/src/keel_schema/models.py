@@ -18,7 +18,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "0.6.0"
+SCHEMA_VERSION = "0.7.0"
 
 
 class _Model(BaseModel):
@@ -298,6 +298,11 @@ class GeneratorParams(_Model):
     deck_thickness_mm: float | None = Field(default=None, gt=0)
     bulkhead_thickness_mm: float | None = Field(default=None, gt=0)
     plating_side: PlatingSide = PlatingSide.INSIDE
+    turning_frame: int | None = Field(
+        default=None,
+        description="Keerspant: transverse members take their thickness towards this frame, "
+        "members on it are centred. None = the frame at the widest section of the hull.",
+    )
 
 
 class Structure(_Model):

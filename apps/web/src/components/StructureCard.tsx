@@ -1,6 +1,8 @@
 import type { GeneratorParams, Grid, Member, Structure } from '@keel/schema';
 import { useState } from 'react';
 import type { GridOp } from '../api';
+import { SpacingInput } from './SpacingInput';
+import { ListInput } from './ListInput';
 
 const KIND_LABEL: Record<string, string> = {
   shell_plate: 'Huid',
@@ -26,6 +28,32 @@ export function countByKind(members: Member[]): [string, number][] {
 }
 
 export function StructureCard({
+  structure,
+  grid,
+  busy,
+  onOperation,
+  onGenerate,
+}: {
+  structure: Structure | null;
+  grid: Grid;
+  busy: boolean;
+  onOperation: (op: GridOp) => void;
+  onGenerate: () => void;
+}) {
+  if (!structure)
+    return (
+      <div className="card">
+        <div className="card-title">Constructie</div>
+        <p className="muted small">Nog niet gegenereerd.</p>
+        <button className="primary" disabled={busy} onClick={onGenerate}>
+          Genereer constructie
+        </button>
+      </div>
+    );
+  return <StructureForm structure={structure} grid={grid} busy={busy} onOperation={onOperation} />;
+}
+
+function StructureForm({
   structure,
   grid,
   busy,
@@ -102,6 +130,50 @@ export function StructureCard({
               </select>
             </td>
           </tr>
+          <tr>
+            <td>Keerspant</td>
+            <td colSpan={2}>
+              <SpacingInput
+                label="Keerspant"
+                value={p.turning_frame ?? null}
+                placeholder={`Fr ${r.turning_frame ?? ''} (auto)`}
+                disabled={busy}
+                onCommit={(v) => set({ turning_frame: v == null ? null : Math.round(v) })}
+              />
+            </td>
+          </tr>
+          <tr>
+            <td>Zaathouten y (mm)</td>
+            <td colSpan={2}>
+              <ListInput
+                label="Zaathouten"
+                value={p.girder_y_mm ?? null}
+                placeholder={(r.girder_y_mm ?? []).join('; ')}
+                disabled={busy}
+                onCommit={(v) => set({ girder_y_mm: v })}
+              />
+            </td>
+          </tr>
+          {(
+            [
+              ['shell_thickness_mm', 'Huid t (mm)'],
+              ['deck_thickness_mm', 'Dek t (mm)'],
+              ['bulkhead_thickness_mm', 'Schot t (mm)'],
+            ] as const
+          ).map(([key, label]) => (
+            <tr key={key}>
+              <td>{label}</td>
+              <td colSpan={2}>
+                <SpacingInput
+                  label={label}
+                  value={p[key] ?? null}
+                  placeholder={`${r[key] ?? ''} (auto)`}
+                  disabled={busy}
+                  onCommit={(v) => set({ [key]: v })}
+                />
+              </td>
+            </tr>
+          ))}
           <tr>
             <td>Toevoegen</td>
             <td>

@@ -3,7 +3,7 @@
 AI-native cloud modeller for ship structure: the hull shell goes in, the internal
 structure comes out. See [docs/VISION.md](docs/VISION.md) and [docs/adr](docs/adr).
 
-**Status: iteration 5 (design agent).** Upload a closed STEP or IGES shell, set the grid, generate the main structure from about 10 parameters, then change members by hand (thickness, profile, move, delete, add). Every change is an operation with undo/redo, and hand changes survive regeneration. Members are real solids (plates with thickness, profiles with web and bulb or flange, ADR 010). A rule check after ISO 12215-5 colours members by result and shows the working per member (ADR 012; formulas still to be verified against the standard). A prompt bar lets Claude make the same edits from plain language, logged as AI operations (ADR 013; needs `KEEL_LLM_*` / AWS Bedrock credentials, EU region).
+**Status: iteration 5 + phase A of the modeller (ADR 014).** Layout like Onshape (toolbar, feature list, property panel), section view with real plate thickness, drag members along their plane, keerspant-based thickness sides. Upload a closed STEP or IGES shell, set the grid, generate the main structure from about 10 parameters, then change members by hand (thickness, profile, move, delete, add). Every change is an operation with undo/redo, and hand changes survive regeneration. Members are real solids (plates with thickness, profiles with web and bulb or flange, ADR 010). A rule check after ISO 12215-5 colours members by result and shows the working per member (ADR 012; formulas still to be verified against the standard). A prompt bar lets Claude make the same edits from plain language, logged as AI operations (ADR 013; needs `KEEL_LLM_*` / AWS Bedrock credentials, EU region).
 
 ## Run it
 

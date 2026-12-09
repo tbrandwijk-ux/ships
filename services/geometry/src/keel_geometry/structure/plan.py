@@ -75,8 +75,17 @@ def _round_to(value: float, step: float) -> float:
     return float(round(value / step) * step)
 
 
-def resolve(params: GeneratorParams, bbox: BoundingBox, grid: Grid) -> GeneratorParams:
-    """Fill every None parameter with a default derived from the main dimensions."""
+def resolve(
+    params: GeneratorParams,
+    bbox: BoundingBox,
+    grid: Grid,
+    widest_x: float | None = None,
+) -> GeneratorParams:
+    """Fill every None parameter with a default derived from the main dimensions.
+
+    ``widest_x`` is the x of the widest hull section (``widest_section_x``); it places the
+    default keerspant. Without it, the middle of the bounding box is used.
+    """
     d = dimensions(bbox)
     al = params.material is Material.ALUMINIUM
     factor = 1.25 if al else 1.0  # ASSUMPTION: aluminium ~25 % thicker than steel
@@ -118,6 +127,11 @@ def resolve(params: GeneratorParams, bbox: BoundingBox, grid: Grid) -> Generator
     if bulkheads is None:
         bulkheads = default_bulkhead_frames(bbox, grid)
 
+    turning = params.turning_frame
+    if turning is None:
+        x = widest_x if widest_x is not None else (bbox.min.x + bbox.max.x) / 2
+        turning = _nearest_frame([(f.number, f.x) for f in gridlib.frames(grid.frames)], x)
+
     return GeneratorParams(
         material=params.material,
         systems=systems,
@@ -132,6 +146,7 @@ def resolve(params: GeneratorParams, bbox: BoundingBox, grid: Grid) -> Generator
         deck_thickness_mm=deck_t,
         bulkhead_thickness_mm=bhd_t,
         plating_side=params.plating_side,
+        turning_frame=turning,
     )
 
 
@@ -305,33 +320,37 @@ def _x_ranges(grid: Grid, params: GeneratorParams) -> list[tuple[float, float]]:
     return ranges
 
 
-def orient(plans: list[MemberPlan], params: GeneratorParams, bbox: BoundingBox) -> list[MemberPlan]:
+def orient(
+    plans: list[MemberPlan], params: GeneratorParams, bbox: BoundingBox, grid: Grid
+) -> list[MemberPlan]:
     """Set the thickness side and web start of every member (after edits, so moved and added
     members follow the same rules).
 
-    ASSUMPTIONS (ADR 010), to be confirmed by the client:
-    - transverse plates (bulkheads, web frames) take their thickness towards amidships;
-    - transverse profiles (frames) have web and bulb/flange towards aft;
-    - bottom/deck longitudinals (y planes) towards the centreline, side longitudinals
-      (z planes) downwards;
-    - the centre girder is centred on the centreline, side girders thicken towards it;
+    Rules (ADR 010, keerspant rule decided by the client 2026-12-09):
+    - transverse members (bulkheads, web frames, frames) take their thickness towards the
+      keerspant (``params.turning_frame``); members on the keerspant are centred;
     - with plating inside the model surface, webs start at the inner side of the shell
       plating (shell thickness in from the model surface).
+    ASSUMPTIONS, to be confirmed by the client:
+    - bottom/deck longitudinals (y planes) towards the centreline, side longitudinals
+      (z planes) downwards;
+    - the centre girder is centred on the centreline, side girders thicken towards it.
     """
-    x_mid = (bbox.min.x + bbox.max.x) / 2
+    turning = params.turning_frame if params.turning_frame is not None else 0
+    x_turn = gridlib.frame_x(grid.frames, turning)
     inside = params.plating_side is PlatingSide.INSIDE
     start = (params.shell_thickness_mm or 0.0) if inside else 0.0
-    return [replace(p, side=_side(p, x_mid), ring_start_mm=start) for p in plans]
+    return [replace(p, side=_side(p, x_turn), ring_start_mm=start) for p in plans]
 
 
-def _side(p: MemberPlan, x_mid: float) -> int:
+def _side(p: MemberPlan, x_turn: float) -> int:
     if p.plane is None:
         return 1
     pos = p.plane.position_mm
     if p.plane.axis is PlaneAxis.X:
-        if p.profile is not None:
-            return -1
-        return 1 if pos < x_mid else -1
+        if abs(pos - x_turn) < 1.0:
+            return 0
+        return 1 if pos < x_turn else -1
     if p.plane.axis is PlaneAxis.Y:
         if p.kind is MemberKind.GIRDER and abs(pos) < 1:
             return 0

@@ -245,6 +245,10 @@ export interface GeneratorParams {
   systems: {
     [k: string]: StructuralSystem;
   };
+  /**
+   * Keerspant: transverse members take their thickness towards this frame, members on it are centred. None = the frame at the widest section of the hull.
+   */
+  turning_frame: number | null;
   web_frame_every: number;
   web_frame_height_mm: number | null;
 }
