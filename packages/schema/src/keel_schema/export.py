@@ -11,10 +11,14 @@ from pydantic.json_schema import models_json_schema
 
 from keel_schema.models import (
     SCHEMA_VERSION,
+    AddMember,
+    DeleteMember,
     GridView,
     Operation,
+    OverrideMember,
     Project,
     ResetGrid,
+    RestoreMember,
     SetFrameSpacing,
     SetGeneratorParams,
     SetLongitudinalSpacing,
@@ -34,6 +38,10 @@ ROOT_MODELS: list[type[BaseModel]] = [
     ResetGrid,
     SetGeneratorParams,
     Structure,
+    OverrideMember,
+    DeleteMember,
+    RestoreMember,
+    AddMember,
 ]
 
 

@@ -1,4 +1,9 @@
 import type {
+  AddMember,
+  DeleteMember,
+  OverrideMember,
+  Profile,
+  RestoreMember,
   GridView,
   SetGeneratorParams,
   Structure,
@@ -28,7 +33,15 @@ export async function uploadShell(file: File, fetchImpl: typeof fetch = fetch): 
   return (await res.json()) as Shell;
 }
 
-export type GridOp = SetFrameSpacing | SetLongitudinalSpacing | ResetGrid | SetGeneratorParams;
+export type GridOp =
+  | SetFrameSpacing
+  | SetLongitudinalSpacing
+  | ResetGrid
+  | SetGeneratorParams
+  | OverrideMember
+  | DeleteMember
+  | RestoreMember
+  | AddMember;
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -78,4 +91,16 @@ export async function fetchStructure(
   fetchImpl: typeof fetch = fetch,
 ): Promise<Structure> {
   return json<Structure>(await fetchImpl(`/api/shells/${shellId}/structure`));
+}
+
+export async function undo(shellId: string, fetchImpl: typeof fetch = fetch): Promise<GridView> {
+  return json<GridView>(await fetchImpl(`/api/shells/${shellId}/undo`, { method: 'POST' }));
+}
+
+export async function redo(shellId: string, fetchImpl: typeof fetch = fetch): Promise<GridView> {
+  return json<GridView>(await fetchImpl(`/api/shells/${shellId}/redo`, { method: 'POST' }));
+}
+
+export async function fetchProfiles(fetchImpl: typeof fetch = fetch): Promise<Profile[]> {
+  return json<Profile[]>(await fetchImpl('/api/profiles'));
 }

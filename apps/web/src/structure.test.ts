@@ -14,6 +14,8 @@ const m = (id: string, kind: Member['kind']): Member => ({
   web_height_mm: null,
   profile: null,
   area_m2: null,
+  source: 'generated',
+  overridden: [],
 });
 
 describe('countByKind', () => {

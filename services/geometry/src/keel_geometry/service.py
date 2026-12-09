@@ -5,18 +5,25 @@ from __future__ import annotations
 import logging
 import time
 import uuid
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from keel_schema import (
+    AddMember,
+    BoundingBox,
+    DeleteMember,
     GeneratorParams,
     Grid,
     GridLine,
     GridLineKind,
     GridOperation,
     GridView,
+    History,
     Operation,
     OperationAuthor,
+    OverrideMember,
     ResetGrid,
+    RestoreMember,
     SetFrameSpacing,
     SetGeneratorParams,
     SetLongitudinalSpacing,
@@ -24,13 +31,18 @@ from keel_schema import (
     Structure,
     VesselOperation,
 )
+from pydantic import TypeAdapter
 
 from keel_geometry import grid as gridlib
 from keel_geometry.analysis import analyse, bounding_box, classify_parts
+from keel_geometry.grid import GridError
 from keel_geometry.shell_io import read_bytes, read_shape
 from keel_geometry.slicing import TriMesh, section, triangulate
 from keel_geometry.store import ShellStore
+from keel_geometry.structure import profiles
+from keel_geometry.structure.edits import EditError, Edits, validate_add
 from keel_geometry.structure.generate import generate
+from keel_geometry.structure.plan import resolve
 from keel_geometry.tessellate import to_glb
 
 log = logging.getLogger("keel.geometry")
@@ -81,17 +93,95 @@ def _trimesh(shell_id: str, store: ShellStore) -> TriMesh:
     return TriMesh.load(str(path))
 
 
+@dataclass
+class VesselState:
+    grid: Grid
+    params: GeneratorParams
+    edits: Edits
+    head: int
+    total: int
+    discarded: set[int]
+
+    @property
+    def key(self) -> str:
+        return f"{self.head}-{len(self.discarded)}"
+
+    def history(self) -> History:
+        active = self._active_seqs()
+        return History(
+            head=self.head,
+            total=self.total,
+            can_undo=any(s <= self.head for s in active),
+            can_redo=any(s > self.head for s in active),
+        )
+
+    def _active_seqs(self) -> list[int]:
+        return [s for s in range(1, self.total + 1) if s not in self.discarded]
+
+
+_OP_ADAPTER: TypeAdapter[VesselOperation] = TypeAdapter(VesselOperation)
+
+
+def parse_operation(op: Operation) -> VesselOperation:
+    return _OP_ADAPTER.validate_python({"kind": op.kind, **op.params})
+
+
+def _apply(state: VesselState, op: VesselOperation, bbox: BoundingBox) -> None:
+    """Apply one operation to the state in place. Raises GridError/EditError when invalid."""
+    if isinstance(op, SetFrameSpacing):
+        state.grid = gridlib.set_frame_spacing(state.grid, op)
+    elif isinstance(op, SetLongitudinalSpacing):
+        state.grid = gridlib.set_longitudinal_spacing(state.grid, op)
+    elif isinstance(op, ResetGrid):
+        state.grid = gridlib.default_grid(bbox)
+    elif isinstance(op, SetGeneratorParams):
+        state.params = op.params
+    elif isinstance(op, OverrideMember):
+        if op.changes.profile is not None:
+            profiles.get(op.changes.profile)  # raises KeyError for unknown profiles
+        state.edits.override(op.member_id, op.changes)
+    elif isinstance(op, DeleteMember):
+        state.edits.delete(op.member_id)
+    elif isinstance(op, RestoreMember):
+        state.edits.restore(op.member_id)
+    elif isinstance(op, AddMember):
+        resolved = resolve(state.params, bbox, state.grid)
+        validate_add(op, resolved, bbox, state.grid)
+        assert op.member_id is not None
+        state.edits.added[op.member_id] = op
+
+
+def vessel_state(shell_id: str, store: ShellStore) -> VesselState:
+    """Replay the active part of the operation log (the log is the source of truth)."""
+    bbox = store.get(shell_id).bbox
+    ops = store.operations(shell_id)
+    head, discarded = store.get_history_state(shell_id)
+    state = VesselState(
+        grid=gridlib.default_grid(bbox),
+        params=GeneratorParams(),
+        edits=Edits(),
+        head=head,
+        total=len(ops),
+        discarded=discarded,
+    )
+    for rec in ops:
+        if rec.seq > head or rec.seq in discarded:
+            continue
+        try:
+            _apply(state, parse_operation(rec), bbox)
+        except (GridError, EditError, KeyError, ValueError) as exc:
+            log.warning("operation %d (%s) no longer applies: %s", rec.seq, rec.kind, exc)
+    return state
+
+
 def get_grid(shell_id: str, store: ShellStore) -> Grid:
-    grid = store.get_grid(shell_id)
-    if grid is None:
-        grid = gridlib.default_grid(store.get(shell_id).bbox)
-        store.save_grid(shell_id, grid)
-    return grid
+    return vessel_state(shell_id, store).grid
 
 
 def grid_view(shell_id: str, store: ShellStore) -> GridView:
     t0 = time.perf_counter()
-    grid = get_grid(shell_id, store)
+    state = vessel_state(shell_id, store)
+    grid = state.grid
     mesh = _trimesh(shell_id, store)
     bbox = store.get(shell_id).bbox
     frames = gridlib.frames(grid.frames)
@@ -141,6 +231,7 @@ def grid_view(shell_id: str, store: ShellStore) -> GridView:
         frames=frames,
         lines=lines,
         compute_ms=(time.perf_counter() - t0) * 1000,
+        history=state.history(),
     )
     log.info(
         "grid %s: %d frames, %d lines in %.0f ms",
@@ -159,17 +250,14 @@ def apply_operation(
     author: OperationAuthor = OperationAuthor.HUMAN,
     prompt: str | None = None,
 ) -> GridView:
-    grid = get_grid(shell_id, store)
-    if isinstance(op, SetFrameSpacing):
-        grid = gridlib.set_frame_spacing(grid, op)
-    elif isinstance(op, SetLongitudinalSpacing):
-        grid = gridlib.set_longitudinal_spacing(grid, op)
-    elif isinstance(op, ResetGrid):
-        grid = gridlib.default_grid(store.get(shell_id).bbox)
-    elif isinstance(op, SetGeneratorParams):
-        store.save_params(shell_id, op.params)
-    store.save_grid(shell_id, grid)
-    seq = len(store.operations(shell_id)) + 1
+    state = vessel_state(shell_id, store)
+    ops = store.operations(shell_id)
+    seq = len(ops) + 1
+    if isinstance(op, AddMember):
+        op = op.model_copy(update={"member_id": f"manual:{seq}"})
+    _apply(state, op, store.get(shell_id).bbox)  # validates; raises before anything is saved
+    # A new operation after an undo discards the undone ones (they stay in the log).
+    discarded = state.discarded | {r.seq for r in ops if r.seq > state.head}
     store.append_operation(
         shell_id,
         Operation(
@@ -182,23 +270,43 @@ def apply_operation(
             created_at=datetime.now(UTC),
         ),
     )
+    store.save_history_state(shell_id, seq, discarded)
     return grid_view(shell_id, store)
 
 
-def get_params(shell_id: str, store: ShellStore) -> GeneratorParams:
-    return store.get_params(shell_id) or GeneratorParams()
+def undo(shell_id: str, store: ShellStore) -> GridView:
+    head, discarded = store.get_history_state(shell_id)
+    active = [s for s in range(1, head + 1) if s not in discarded]
+    if active:
+        store.save_history_state(shell_id, active[-1] - 1, discarded)
+    return grid_view(shell_id, store)
+
+
+def redo(shell_id: str, store: ShellStore) -> GridView:
+    head, discarded = store.get_history_state(shell_id)
+    total = len(store.operations(shell_id))
+    nxt = next((s for s in range(head + 1, total + 1) if s not in discarded), None)
+    if nxt is not None:
+        store.save_history_state(shell_id, nxt, discarded)
+    return grid_view(shell_id, store)
+
+
+def operations(shell_id: str, store: ShellStore) -> list[Operation]:
+    head, discarded = store.get_history_state(shell_id)
+    return [
+        o.model_copy(update={"active": o.seq <= head and o.seq not in discarded})
+        for o in store.operations(shell_id)
+    ]
 
 
 def structure(shell_id: str, store: ShellStore, force: bool = False) -> Structure:
-    """Current structure; regenerated when any operation was applied since the last run."""
-    revision = len(store.operations(shell_id))
+    """Current structure; regenerated whenever the operation-log state changed."""
+    state = vessel_state(shell_id, store)
     cached = store.get_structure(shell_id)
-    if cached is not None and cached.revision == revision and not force:
+    if cached is not None and cached.state_key == state.key and not force:
         return cached
     shell = store.get(shell_id)
     shape = read_shape(store.source_path(shell_id), shell.format)
-    result, glb = generate(
-        shell, shape, get_grid(shell_id, store), get_params(shell_id, store), revision
-    )
+    result, glb = generate(shell, shape, state.grid, state.params, state.edits, state.key)
     store.save_structure(result, glb)
     return result

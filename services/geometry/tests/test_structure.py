@@ -152,6 +152,6 @@ def test_regenerates_after_grid_change(hulls_dir: Path, store: ShellStore) -> No
     before = structure(sid, store)
     apply_operation(sid, SetFrameSpacing(zone_id="mid", spacing_mm=800), store)
     after = structure(sid, store)
-    assert after.revision == before.revision + 1
+    assert after.state_key != before.state_key
     assert after.members != before.members
     assert structure(sid, store) is not None  # cached path

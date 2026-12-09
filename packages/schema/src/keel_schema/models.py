@@ -18,7 +18,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "0.3.0"
+SCHEMA_VERSION = "0.4.0"
 
 
 class _Model(BaseModel):
@@ -158,6 +158,7 @@ class GridView(_Model):
     frames: list[Frame]
     lines: list[GridLine]
     compute_ms: float
+    history: History | None = None
 
 
 class SetFrameSpacing(_Model):
@@ -237,6 +238,11 @@ class MemberPlane(_Model):
     position_mm: float
 
 
+class MemberSource(StrEnum):
+    GENERATED = "generated"
+    MANUAL = "manual"
+
+
 class Member(_Model):
     """One structural member. Geometry is derived from (shell, grid, parameters).
 
@@ -255,6 +261,10 @@ class Member(_Model):
     web_height_mm: float | None = None
     profile: Profile | None = None
     area_m2: float | None = Field(default=None, description="Molded area of the member face.")
+    source: MemberSource = MemberSource.GENERATED
+    overridden: list[str] = Field(
+        default_factory=list, description="Fields set by hand that override the generator."
+    )
 
 
 class GeneratorParams(_Model):
@@ -291,7 +301,10 @@ class Structure(_Model):
     mesh_url: str = Field(description="Binary glTF, one node per member (node name = id).")
     compute_ms: float
     issues: list[ShellIssue] = Field(default_factory=list)
-    revision: int = Field(description="Number of operations applied when this was generated.")
+    deleted: list[str] = Field(
+        default_factory=list, description="Generated member ids removed by hand (restorable)."
+    )
+    state_key: str = Field(description="Operation-log state this structure was generated for.")
 
 
 class SetGeneratorParams(_Model):
@@ -301,10 +314,73 @@ class SetGeneratorParams(_Model):
     params: GeneratorParams
 
 
+class MemberOverride(_Model):
+    """Hand changes to one member. They are kept by member id, so they survive a regeneration
+    (e.g. a new frame spacing). ``frame`` moves a transverse member to another frame;
+    ``position_mm`` moves a longitudinal member's plane."""
+
+    frame: int | None = None
+    position_mm: float | None = None
+    thickness_mm: float | None = Field(default=None, gt=0, le=200)
+    web_height_mm: float | None = Field(default=None, gt=0, le=5000)
+    profile: str | None = Field(default=None, description="Catalogue designation.")
+    material: Material | None = None
+
+
+class OverrideMember(_Model):
+    kind: Literal["override_member"] = "override_member"
+    member_id: str
+    changes: MemberOverride
+
+
+class DeleteMember(_Model):
+    kind: Literal["delete_member"] = "delete_member"
+    member_id: str
+
+
+class RestoreMember(_Model):
+    """Undo all hand changes to one member (overrides and deletion)."""
+
+    kind: Literal["restore_member"] = "restore_member"
+    member_id: str
+
+
+class AddMember(_Model):
+    """Add a member by hand. Transverse members are placed on a frame (they follow the frame
+    when the spacing changes); longitudinal members and girders on a y or z plane."""
+
+    kind: Literal["add_member"] = "add_member"
+    member_kind: MemberKind
+    member_id: str | None = Field(default=None, description="Assigned by the server.")
+    frame: int | None = None
+    axis: PlaneAxis | None = None
+    position_mm: float | None = None
+    thickness_mm: float | None = Field(default=None, gt=0, le=200)
+    web_height_mm: float | None = Field(default=None, gt=0, le=5000)
+    profile: str | None = None
+
+
 VesselOperation = Annotated[
-    SetFrameSpacing | SetLongitudinalSpacing | ResetGrid | SetGeneratorParams,
+    SetFrameSpacing
+    | SetLongitudinalSpacing
+    | ResetGrid
+    | SetGeneratorParams
+    | OverrideMember
+    | DeleteMember
+    | RestoreMember
+    | AddMember,
     Field(discriminator="kind"),
 ]
+
+
+class History(_Model):
+    """Position in the operation log. Undo moves ``head`` back, redo forward; a new
+    operation after an undo discards the undone ones (they stay in the log, marked)."""
+
+    head: int
+    total: int
+    can_undo: bool
+    can_redo: bool
 
 
 class Vessel(_Model):
@@ -333,6 +409,9 @@ class Operation(_Model):
     params: dict[str, Any] = Field(default_factory=dict)
     prompt: str | None = Field(default=None, description="User prompt, when author is ai.")
     created_at: datetime
+    active: bool = Field(
+        default=True, description="False when undone (or discarded by a later operation)."
+    )
 
 
 class Project(_Model):
@@ -341,3 +420,6 @@ class Project(_Model):
     name: str
     vessels: list[Vessel] = Field(default_factory=list)
     operations: list[Operation] = Field(default_factory=list)
+
+
+GridView.model_rebuild()

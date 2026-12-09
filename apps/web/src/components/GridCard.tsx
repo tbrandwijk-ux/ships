@@ -1,42 +1,6 @@
 import type { GridView } from '@keel/schema';
-import { useState } from 'react';
 import type { GridOp } from '../api';
-
-function SpacingInput({
-  value,
-  onCommit,
-  disabled,
-  label,
-}: {
-  value: number | null;
-  onCommit: (v: number | null) => void;
-  disabled: boolean;
-  label: string;
-}) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const shown = draft ?? (value == null ? '' : String(value));
-  function commit() {
-    if (draft == null) return;
-    const v = draft.trim() === '' ? null : Number(draft);
-    setDraft(null);
-    if (v !== value && (v == null || Number.isFinite(v))) onCommit(v);
-  }
-  return (
-    <input
-      aria-label={label}
-      className="num"
-      inputMode="numeric"
-      value={shown}
-      disabled={disabled}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-        if (e.key === 'Escape') setDraft(null);
-      }}
-    />
-  );
-}
+import { SpacingInput } from './SpacingInput';
 
 /** Frame table per zone and longitudinal spacing. Values in mm. */
 export function GridCard({

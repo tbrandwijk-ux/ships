@@ -1,4 +1,5 @@
 import type { GeneratorParams, Grid, Member, Structure } from '@keel/schema';
+import { useState } from 'react';
 import type { GridOp } from '../api';
 
 const KIND_LABEL: Record<string, string> = {
@@ -37,6 +38,8 @@ export function StructureCard({
 }) {
   const p = structure.params;
   const r = structure.resolved;
+  const [addKind, setAddKind] = useState<'bulkhead' | 'web_frame' | 'frame'>('bulkhead');
+  const [addFrame, setAddFrame] = useState('');
   function set(patch: Partial<GeneratorParams>) {
     onOperation({ kind: 'set_generator_params', params: { ...p, ...patch } });
   }
@@ -99,6 +102,47 @@ export function StructureCard({
               </select>
             </td>
           </tr>
+          <tr>
+            <td>Toevoegen</td>
+            <td>
+              <select
+                aria-label="Soort toevoegen"
+                value={addKind}
+                disabled={busy}
+                onChange={(e) => setAddKind(e.target.value as typeof addKind)}
+              >
+                <option value="bulkhead">Schot</option>
+                <option value="web_frame">Webspant</option>
+                <option value="frame">Spant</option>
+              </select>
+            </td>
+            <td>
+              <input
+                aria-label="Op spant"
+                className="num"
+                placeholder="Fr"
+                inputMode="numeric"
+                value={addFrame}
+                disabled={busy}
+                onChange={(e) => setAddFrame(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' || addFrame.trim() === '') return;
+                  onOperation({
+                    kind: 'add_member',
+                    member_kind: addKind,
+                    member_id: null,
+                    frame: Math.round(Number(addFrame)),
+                    axis: null,
+                    position_mm: null,
+                    thickness_mm: null,
+                    web_height_mm: null,
+                    profile: null,
+                  });
+                  setAddFrame('');
+                }}
+              />
+            </td>
+          </tr>
         </tbody>
       </table>
       <div className="kinds">
@@ -115,6 +159,11 @@ export function StructureCard({
             {i.message}
           </div>
         ))}
+      {structure.deleted.length > 0 && (
+        <div className="muted small">
+          {structure.deleted.length} verwijderd (ongedaan maken met ⌘Z)
+        </div>
+      )}
       <div className="muted small">
         {r.frame_profile} spanten · {r.longitudinal_profile} langs · huid {r.shell_thickness_mm} mm
         · {structure.compute_ms.toFixed(0)} ms
