@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { addEdges } from './Studio';
 
 const HIGHLIGHT = new THREE.Color('#ff3d71');
+const UNCHECKED = '#b8c0c8';
 
 /**
  * Generated members, one glTF node per member (member id in the node's extras). glTF is Y-up, so
@@ -14,10 +15,13 @@ export function StructureModel({
   url,
   selected,
   onSelect,
+  colors = null,
 }: {
   url: string;
   selected: string | null;
   onSelect: (id: string | null) => void;
+  /** Colour per member id (e.g. rule-check status); members not in the map are grey. */
+  colors?: Map<string, string> | null;
 }) {
   const { scene } = useGLTF(url);
   const object = useMemo(() => {
@@ -48,11 +52,11 @@ export function StructureModel({
       if (!mesh.isMesh) return;
       const m = mesh.material as THREE.MeshStandardMaterial;
       const id = memberId(mesh);
-      m.color.copy(
-        id !== null && id === selected ? HIGHLIGHT : (m.userData.baseColor as THREE.Color),
-      );
+      if (id !== null && id === selected) m.color.copy(HIGHLIGHT);
+      else if (colors) m.color.set((id !== null && colors.get(id)) || UNCHECKED);
+      else m.color.copy(m.userData.baseColor as THREE.Color);
     });
-  }, [object, selected]);
+  }, [object, selected, colors]);
 
   function onClick(e: ThreeEvent<MouseEvent>) {
     e.stopPropagation();

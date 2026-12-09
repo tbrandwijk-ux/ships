@@ -16,12 +16,14 @@ export function Viewport({
   structureUrl,
   selected,
   onSelect,
+  memberColors = null,
 }: {
   meshUrl: string | null;
   gridLines: GridLine[] | null;
   structureUrl: string | null;
   selected: string | null;
   onSelect: (id: string | null) => void;
+  memberColors?: Map<string, string> | null;
 }) {
   return (
     <Canvas
@@ -49,7 +51,12 @@ export function Viewport({
       )}
       {structureUrl && (
         <Suspense fallback={null}>
-          <StructureModel url={structureUrl} selected={selected} onSelect={onSelect} />
+          <StructureModel
+            url={structureUrl}
+            selected={selected}
+            onSelect={onSelect}
+            colors={memberColors}
+          />
         </Suspense>
       )}
       {gridLines && <GridLines lines={gridLines} />}

@@ -26,6 +26,10 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  /* Stay above the bottom bar; scroll when the cards are taller than the window. */
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  padding-bottom: 4px;
 }
 .brand {
   font-weight: 600;
@@ -225,4 +229,34 @@ select {
 }
 .member {
   min-width: 240px;
+}
+
+.checks {
+  margin-top: 6px;
+  max-width: 340px;
+}
+.check summary {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 12px;
+  cursor: pointer;
+  list-style: none;
+  padding: 2px 0;
+}
+.check-what {
+  flex: 1;
+}
+.check-num {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+}
+.card.rules {
+  max-width: 300px;
 }

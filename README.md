@@ -3,7 +3,7 @@
 AI-native cloud modeller for ship structure: the hull shell goes in, the internal
 structure comes out. See [docs/VISION.md](docs/VISION.md) and [docs/adr](docs/adr).
 
-**Status: iteration 3 (manual control).** Upload a closed STEP or IGES shell, set the grid, generate the main structure from about 10 parameters, then change members by hand (thickness, profile, move, delete, add). Every change is an operation with undo/redo, and hand changes survive regeneration. Members are real solids (plates with thickness, profiles with web and bulb or flange, ADR 010).
+**Status: iteration 4 (rule check).** Upload a closed STEP or IGES shell, set the grid, generate the main structure from about 10 parameters, then change members by hand (thickness, profile, move, delete, add). Every change is an operation with undo/redo, and hand changes survive regeneration. Members are real solids (plates with thickness, profiles with web and bulb or flange, ADR 010). A rule check after ISO 12215-5 colours members by result and shows the working per member (ADR 012; formulas still to be verified against the standard).
 
 ## Run it
 
