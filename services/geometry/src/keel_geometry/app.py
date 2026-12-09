@@ -92,7 +92,7 @@ def create_app(
     ``web_dir`` (env ``KEEL_WEB_DIR``) also serves the built web client from this process,
     used by the single-container demo deployment (ADR 005). ``demo_password``
     (env ``KEEL_DEMO_PASSWORD``) puts everything except /api/health behind HTTP Basic auth.
-    ``demo_hull`` (env ``KEEL_DEMO_HULL``, default the repo's Wigley hull) is served by
+    ``demo_hull`` (env ``KEEL_DEMO_HULL``, default the repo's superyacht test hull) is served by
     /api/demo so the client can show a model on start.
     """
     app = FastAPI(title="Keel geometry service", version="0.2.0")

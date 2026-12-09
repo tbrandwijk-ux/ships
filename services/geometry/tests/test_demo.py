@@ -39,13 +39,13 @@ def test_demo_password(store: ShellStore) -> None:
 
 
 def test_demo_hull_is_imported_once(hulls_dir: Path, store: ShellStore) -> None:
-    client = TestClient(create_app(store, demo_hull=hulls_dir / "wigley.step"))
+    client = TestClient(create_app(store, demo_hull=hulls_dir / "superyacht.step"))
     first = client.get("/api/demo")
     assert first.status_code == 200, first.text
-    assert first.json()["filename"] == "wigley.step"
+    assert first.json()["filename"] == "superyacht.step"
     assert client.get("/api/demo").json()["id"] == first.json()["id"]
     # A new app on the same store (a restart) reuses the imported shell.
-    again = TestClient(create_app(store, demo_hull=hulls_dir / "wigley.step"))
+    again = TestClient(create_app(store, demo_hull=hulls_dir / "superyacht.step"))
     assert again.get("/api/demo").json()["id"] == first.json()["id"]
     assert client.get(first.json()["mesh_url"]).status_code == 200
 
@@ -53,3 +53,15 @@ def test_demo_hull_is_imported_once(hulls_dir: Path, store: ShellStore) -> None:
 def test_no_demo_hull(tmp_path: Path, store: ShellStore) -> None:
     client = TestClient(create_app(store, demo_hull=tmp_path / "missing.step"))
     assert client.get("/api/demo").status_code == 404
+
+
+def test_changed_demo_hull_is_imported_again(
+    tmp_path: Path, hulls_dir: Path, store: ShellStore
+) -> None:
+    hull = tmp_path / "demo.step"
+    hull.write_bytes((hulls_dir / "wigley.step").read_bytes())
+    first = TestClient(create_app(store, demo_hull=hull)).get("/api/demo").json()
+    hull.write_bytes((hulls_dir / "superyacht.step").read_bytes())
+    second = TestClient(create_app(store, demo_hull=hull)).get("/api/demo").json()
+    assert second["id"] != first["id"]
+    assert second["stats"]["solid_count"] == 3
