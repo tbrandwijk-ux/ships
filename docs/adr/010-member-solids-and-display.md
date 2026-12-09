@@ -50,14 +50,14 @@ webs start on the model surface.
 
 The other sides are ASSUMPTIONS, asked to the client:
 
-| Member | Thickness side |
-|---|---|
-| Transverse plates (bulkheads, web frames) | Towards amidships |
-| Frames | Web and bulb towards aft |
-| Bottom and deck longitudinals (y planes) | Towards the centreline |
-| Side longitudinals (z planes) | Downwards |
-| Centre girder | Centred on the centreline |
-| Side girders | Towards the centreline |
+| Member                                    | Thickness side            |
+| ----------------------------------------- | ------------------------- |
+| Transverse plates (bulkheads, web frames) | Towards amidships         |
+| Frames                                    | Web and bulb towards aft  |
+| Bottom and deck longitudinals (y planes)  | Towards the centreline    |
+| Side longitudinals (z planes)             | Downwards                 |
+| Centre girder                             | Centred on the centreline |
+| Side girders                              | Towards the centreline    |
 
 These rules are applied after hand edits (`plan.orient`), so moved and added members follow
 them too.
