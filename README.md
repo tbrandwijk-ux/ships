@@ -23,6 +23,18 @@ uv run uvicorn keel_geometry.app:app --reload --port 8000   # terminal 1
 pnpm dev                                                      # terminal 2, http://localhost:5173
 ```
 
+## Online demo
+
+Every push to `main` deploys to Fly.io (Amsterdam) via `.github/workflows/deploy-demo.yml`,
+as one container (`deploy/demo.Dockerfile`). One-time setup, see
+[ADR 005](docs/adr/005-online-demo.md):
+
+1. Create a Fly.io account and an access token (dashboard → Account → Access Tokens).
+2. Add it to the GitHub repository as secret `FLY_API_TOKEN`
+   (Settings → Secrets and variables → Actions).
+3. Optional: add secret `KEEL_DEMO_PASSWORD` for a password prompt (any user name).
+4. Run the "Deploy demo" workflow (Actions tab). The demo is at `https://keel-demo.fly.dev`.
+
 ## Layout
 
 | Path                               | What                                                           |

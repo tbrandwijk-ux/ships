@@ -44,3 +44,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose build
+      - run: docker build -f deploy/demo.Dockerfile -t keel-demo .
