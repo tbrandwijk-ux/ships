@@ -1,6 +1,6 @@
 import type { Shell } from '@keel/schema';
-import { useRef, useState } from 'react';
-import { uploadShell } from './api';
+import { useEffect, useRef, useState } from 'react';
+import { fetchDemoShell, uploadShell } from './api';
 import { ShellCard } from './components/ShellCard';
 import { Viewport } from './components/Viewport';
 
@@ -9,6 +9,21 @@ export function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+
+  // Show the demo hull on start, unless the user has loaded one in the meantime.
+  useEffect(() => {
+    let cancelled = false;
+    fetchDemoShell()
+      .then((s) => {
+        if (s && !cancelled) setShell((current) => current ?? s);
+      })
+      .catch(() => {
+        // No demo is fine: the user can still load a hull.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   async function onFile(file: File | undefined) {
     if (!file) return;

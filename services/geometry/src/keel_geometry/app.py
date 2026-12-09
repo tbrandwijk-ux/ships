@@ -18,6 +18,7 @@ from keel_schema import SCHEMA_VERSION, Shell
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Scope
 
+from keel_geometry.demo import default_demo_hull, demo_shell
 from keel_geometry.service import import_shell
 from keel_geometry.shell_io import ImportFailedError, UnsupportedFormatError
 from keel_geometry.store import ShellStore
@@ -64,17 +65,22 @@ def create_app(
     store: ShellStore | None = None,
     web_dir: Path | None = None,
     demo_password: str | None = None,
+    demo_hull: Path | None = None,
 ) -> FastAPI:
     """Build the app.
 
     ``web_dir`` (env ``KEEL_WEB_DIR``) also serves the built web client from this process,
     used by the single-container demo deployment (ADR 005). ``demo_password``
     (env ``KEEL_DEMO_PASSWORD``) puts everything except /api/health behind HTTP Basic auth.
+    ``demo_hull`` (env ``KEEL_DEMO_HULL``, default the repo's Wigley hull) is served by
+    /api/demo so the client can show a model on start.
     """
     app = FastAPI(title="Keel geometry service", version="0.1.0")
     shell_store = store or ShellStore()
     if web_dir is None and os.environ.get("KEEL_WEB_DIR"):
         web_dir = Path(os.environ["KEEL_WEB_DIR"])
+    if demo_hull is None:
+        demo_hull = default_demo_hull()
     if demo_password is None:
         demo_password = os.environ.get("KEEL_DEMO_PASSWORD") or None
 
@@ -110,6 +116,12 @@ def create_app(
             raise HTTPException(415, str(exc)) from exc
         except ImportFailedError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+    @app.get("/api/demo")
+    def get_demo() -> Shell:
+        if demo_hull is None or not demo_hull.exists():
+            raise HTTPException(404, "No demo hull configured.")
+        return demo_shell(shell_store, demo_hull)
 
     @app.get("/api/shells/{shell_id}")
     def get_shell(shell_id: str) -> Shell:

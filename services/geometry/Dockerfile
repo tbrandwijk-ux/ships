@@ -10,7 +10,9 @@ COPY pyproject.toml uv.lock .python-version ./
 COPY packages/schema packages/schema
 COPY services/geometry services/geometry
 RUN uv sync --frozen --no-dev --package keel-geometry
-ENV PATH=/opt/venv/bin:$PATH KEEL_DATA_DIR=/data
+# Demo hull that the web client shows on start (GET /api/demo).
+COPY testdata/hulls/wigley.step /srv/demo/wigley.step
+ENV PATH=/opt/venv/bin:$PATH KEEL_DATA_DIR=/data KEEL_DEMO_HULL=/srv/demo/wigley.step
 VOLUME /data
 EXPOSE 8000
 CMD ["uvicorn", "keel_geometry.app:app", "--host", "0.0.0.0", "--port", "8000"]

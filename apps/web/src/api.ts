@@ -19,3 +19,11 @@ export async function uploadShell(file: File, fetchImpl: typeof fetch = fetch): 
   }
   return (await res.json()) as Shell;
 }
+
+/** The demo hull, or null when the service has none configured. */
+export async function fetchDemoShell(fetchImpl: typeof fetch = fetch): Promise<Shell | null> {
+  const res = await fetchImpl('/api/demo');
+  if (res.status === 404) return null;
+  if (!res.ok) throw new ApiError(`${res.status} ${res.statusText}`);
+  return (await res.json()) as Shell;
+}
