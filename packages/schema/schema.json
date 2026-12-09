@@ -57,6 +57,157 @@
       "title": "FrameTable",
       "type": "object"
     },
+    "GeneratorParams": {
+      "additionalProperties": false,
+      "description": "The ~10 parameters the deterministic generator needs. None = derive a default.\n\nASSUMPTIONS for all defaults are listed in ADR 007.",
+      "properties": {
+        "bulkhead_frames": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "bulkhead_thickness_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "deck_thickness_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "frame_profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Catalogue designation."
+        },
+        "girder_height_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "girder_y_mm": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Bottom girders incl. centre girder (y = 0)."
+        },
+        "longitudinal_profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "material": {
+          "$ref": "#/$defs/Material",
+          "default": "steel"
+        },
+        "shell_thickness_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "systems": {
+          "additionalProperties": {
+            "$ref": "#/$defs/StructuralSystem"
+          },
+          "description": "Structural system per zone id; missing = default.",
+          "type": "object"
+        },
+        "web_frame_every": {
+          "default": 4,
+          "maximum": 20,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "web_frame_height_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "material",
+        "systems",
+        "web_frame_every",
+        "bulkhead_frames",
+        "girder_y_mm",
+        "girder_height_mm",
+        "web_frame_height_mm",
+        "frame_profile",
+        "longitudinal_profile",
+        "shell_thickness_mm",
+        "deck_thickness_mm",
+        "bulkhead_thickness_mm"
+      ],
+      "title": "GeneratorParams",
+      "type": "object"
+    },
     "Grid": {
       "additionalProperties": false,
       "properties": {
@@ -204,6 +355,157 @@
       "title": "LongitudinalTable",
       "type": "object"
     },
+    "Material": {
+      "enum": [
+        "steel",
+        "aluminium"
+      ],
+      "title": "Material",
+      "type": "string"
+    },
+    "Member": {
+      "additionalProperties": false,
+      "description": "One structural member. Geometry is derived from (shell, grid, parameters).\n\nPlates carry a thickness, profiles a section. Web frames and girders are plates with a\nweb height (their depth measured from the shell).",
+      "properties": {
+        "area_m2": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Molded area of the member face."
+        },
+        "frame": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "description": "Stable id, e.g. 'frame:42', 'long:y:1300', 'bhd:12'.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/MemberKind"
+        },
+        "material": {
+          "$ref": "#/$defs/Material"
+        },
+        "name": {
+          "type": "string"
+        },
+        "plane": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MemberPlane"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Profile"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "thickness_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "web_height_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "zone_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "material",
+        "zone_id",
+        "frame",
+        "plane",
+        "thickness_mm",
+        "web_height_mm",
+        "profile",
+        "area_m2"
+      ],
+      "title": "Member",
+      "type": "object"
+    },
+    "MemberKind": {
+      "enum": [
+        "shell_plate",
+        "deck_plate",
+        "bulkhead",
+        "frame",
+        "web_frame",
+        "longitudinal",
+        "girder"
+      ],
+      "title": "MemberKind",
+      "type": "string"
+    },
+    "MemberPlane": {
+      "additionalProperties": false,
+      "description": "Molded plane of a planar member: coordinate[axis] == position_mm.",
+      "properties": {
+        "axis": {
+          "$ref": "#/$defs/PlaneAxis"
+        },
+        "position_mm": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "axis",
+        "position_mm"
+      ],
+      "title": "MemberPlane",
+      "type": "object"
+    },
     "Operation": {
       "additionalProperties": false,
       "description": "One entry in the shared operation log (human and AI edits alike).\n\nNot used yet in iteration 0; defined now so the log format is fixed early.",
@@ -260,6 +562,76 @@
         "ai"
       ],
       "title": "OperationAuthor",
+      "type": "string"
+    },
+    "PlaneAxis": {
+      "enum": [
+        "x",
+        "y",
+        "z"
+      ],
+      "title": "PlaneAxis",
+      "type": "string"
+    },
+    "Profile": {
+      "additionalProperties": false,
+      "description": "A stiffener cross-section. Dimensions in mm.",
+      "properties": {
+        "designation": {
+          "description": "e.g. 'HP 160x8', 'L 150x90x10', 'FB 100x8'.",
+          "type": "string"
+        },
+        "flange_thickness_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "flange_width_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "height_mm": {
+          "type": "number"
+        },
+        "type": {
+          "$ref": "#/$defs/ProfileType"
+        },
+        "web_thickness_mm": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "designation",
+        "type",
+        "height_mm",
+        "web_thickness_mm",
+        "flange_width_mm",
+        "flange_thickness_mm"
+      ],
+      "title": "Profile",
+      "type": "object"
+    },
+    "ProfileType": {
+      "enum": [
+        "HP",
+        "L",
+        "T",
+        "FB"
+      ],
+      "title": "ProfileType",
       "type": "string"
     },
     "Project": {
@@ -338,6 +710,26 @@
         "spacing_mm"
       ],
       "title": "SetFrameSpacing",
+      "type": "object"
+    },
+    "SetGeneratorParams": {
+      "additionalProperties": false,
+      "description": "Replace the generator parameters (None fields fall back to defaults).",
+      "properties": {
+        "kind": {
+          "const": "set_generator_params",
+          "default": "set_generator_params",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/GeneratorParams"
+        }
+      },
+      "required": [
+        "kind",
+        "params"
+      ],
+      "title": "SetGeneratorParams",
       "type": "object"
     },
     "SetLongitudinalSpacing": {
@@ -545,6 +937,64 @@
       "title": "ShellStats",
       "type": "object"
     },
+    "StructuralSystem": {
+      "enum": [
+        "transverse",
+        "longitudinal"
+      ],
+      "title": "StructuralSystem",
+      "type": "string"
+    },
+    "Structure": {
+      "additionalProperties": false,
+      "description": "Generated structure for one shell, with the parameters it came from.",
+      "properties": {
+        "compute_ms": {
+          "type": "number"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/ShellIssue"
+          },
+          "type": "array"
+        },
+        "members": {
+          "items": {
+            "$ref": "#/$defs/Member"
+          },
+          "type": "array"
+        },
+        "mesh_url": {
+          "description": "Binary glTF, one node per member (node name = id).",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/GeneratorParams"
+        },
+        "resolved": {
+          "$ref": "#/$defs/GeneratorParams"
+        },
+        "revision": {
+          "description": "Number of operations applied when this was generated.",
+          "type": "integer"
+        },
+        "shell_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "shell_id",
+        "params",
+        "resolved",
+        "members",
+        "mesh_url",
+        "compute_ms",
+        "issues",
+        "revision"
+      ],
+      "title": "Structure",
+      "type": "object"
+    },
     "Vec3": {
       "additionalProperties": false,
       "properties": {
@@ -586,6 +1036,17 @@
         "name": {
           "type": "string"
         },
+        "params": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GeneratorParams"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "shell": {
           "anyOf": [
             {
@@ -602,7 +1063,8 @@
         "id",
         "name",
         "shell",
-        "grid"
+        "grid",
+        "params"
       ],
       "title": "Vessel",
       "type": "object"
@@ -651,6 +1113,9 @@
     "FrameTable": {
       "$ref": "#/$defs/FrameTable"
     },
+    "GeneratorParams": {
+      "$ref": "#/$defs/GeneratorParams"
+    },
     "Grid": {
       "$ref": "#/$defs/Grid"
     },
@@ -669,11 +1134,32 @@
     "LongitudinalTable": {
       "$ref": "#/$defs/LongitudinalTable"
     },
+    "Material": {
+      "$ref": "#/$defs/Material"
+    },
+    "Member": {
+      "$ref": "#/$defs/Member"
+    },
+    "MemberKind": {
+      "$ref": "#/$defs/MemberKind"
+    },
+    "MemberPlane": {
+      "$ref": "#/$defs/MemberPlane"
+    },
     "Operation": {
       "$ref": "#/$defs/Operation"
     },
     "OperationAuthor": {
       "$ref": "#/$defs/OperationAuthor"
+    },
+    "PlaneAxis": {
+      "$ref": "#/$defs/PlaneAxis"
+    },
+    "Profile": {
+      "$ref": "#/$defs/Profile"
+    },
+    "ProfileType": {
+      "$ref": "#/$defs/ProfileType"
     },
     "Project": {
       "$ref": "#/$defs/Project"
@@ -683,6 +1169,9 @@
     },
     "SetFrameSpacing": {
       "$ref": "#/$defs/SetFrameSpacing"
+    },
+    "SetGeneratorParams": {
+      "$ref": "#/$defs/SetGeneratorParams"
     },
     "SetLongitudinalSpacing": {
       "$ref": "#/$defs/SetLongitudinalSpacing"
@@ -701,6 +1190,12 @@
     },
     "ShellStats": {
       "$ref": "#/$defs/ShellStats"
+    },
+    "StructuralSystem": {
+      "$ref": "#/$defs/StructuralSystem"
+    },
+    "Structure": {
+      "$ref": "#/$defs/Structure"
     },
     "Vec3": {
       "$ref": "#/$defs/Vec3"

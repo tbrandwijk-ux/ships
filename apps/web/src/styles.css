@@ -146,3 +146,55 @@ button {
   outline: none;
   border-color: #3e7cb1;
 }
+select {
+  font: inherit;
+  padding: 1px 2px;
+  border: 1px solid #d3dae1;
+  border-radius: 4px;
+  background: #fff;
+}
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+  max-width: 260px;
+}
+.chip {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #eef2f6;
+}
+.chip.bulkhead {
+  background: #fbe3c2;
+}
+.chip.frame,
+.chip.web_frame {
+  background: #d6e4f5;
+}
+.chip.longitudinal {
+  background: #d4eedb;
+}
+.chip.girder {
+  background: #e5dcf0;
+}
+.top-right {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+.secondary {
+  border: 1px solid #1f2933;
+  border-radius: 20px;
+  padding: 9px 18px;
+  background: #fff;
+  color: #1f2933;
+}
+.secondary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.bottom .row {
+  gap: 8px;
+}

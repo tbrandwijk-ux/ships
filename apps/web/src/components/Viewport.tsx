@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import * as THREE from 'three';
 import { GridLines } from './GridLines';
 import { HullModel } from './HullModel';
+import { StructureModel } from './StructureModel';
 import type { GridLine } from '@keel/schema';
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
@@ -11,9 +12,15 @@ THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 export function Viewport({
   meshUrl,
   gridLines,
+  structureUrl,
+  selected,
+  onSelect,
 }: {
   meshUrl: string | null;
   gridLines: GridLine[] | null;
+  structureUrl: string | null;
+  selected: string | null;
+  onSelect: (id: string | null) => void;
 }) {
   return (
     <Canvas camera={{ position: [-60, -80, 50], fov: 35, near: 0.1, far: 5000, up: [0, 0, 1] }}>
@@ -32,8 +39,13 @@ export function Viewport({
       {meshUrl && (
         <Suspense fallback={null}>
           <Bounds key={meshUrl} fit clip observe margin={1.2}>
-            <HullModel url={meshUrl} />
+            <HullModel url={meshUrl} visible={!structureUrl} />
           </Bounds>
+        </Suspense>
+      )}
+      {structureUrl && (
+        <Suspense fallback={null}>
+          <StructureModel url={structureUrl} selected={selected} onSelect={onSelect} />
         </Suspense>
       )}
       {gridLines && <GridLines lines={gridLines} />}
