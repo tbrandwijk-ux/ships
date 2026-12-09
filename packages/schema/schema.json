@@ -1,5 +1,5 @@
 {
-  "$comment": "Generated from keel_schema 0.6.0. Do not edit.",
+  "$comment": "Generated from keel_schema 0.7.0. Do not edit.",
   "$defs": {
     "AddMember": {
       "additionalProperties": false,
@@ -479,6 +479,18 @@
           "description": "Structural system per zone id; missing = default.",
           "type": "object"
         },
+        "turning_frame": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Keerspant: transverse members take their thickness towards this frame, members on it are centred. None = the frame at the widest section of the hull."
+        },
         "web_frame_every": {
           "default": 4,
           "maximum": 20,
@@ -511,7 +523,8 @@
         "shell_thickness_mm",
         "deck_thickness_mm",
         "bulkhead_thickness_mm",
-        "plating_side"
+        "plating_side",
+        "turning_frame"
       ],
       "title": "GeneratorParams",
       "type": "object"
@@ -1155,7 +1168,7 @@
           "type": "array"
         },
         "schema_version": {
-          "default": "0.6.0",
+          "default": "0.7.0",
           "type": "string"
         },
         "vessels": {

@@ -6,11 +6,13 @@ export function SpacingInput({
   onCommit,
   disabled,
   label,
+  placeholder,
 }: {
   value: number | null;
   onCommit: (v: number | null) => void;
   disabled: boolean;
   label: string;
+  placeholder?: string;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
   const shown = draft ?? (value == null ? '' : String(value));
@@ -25,6 +27,7 @@ export function SpacingInput({
       aria-label={label}
       className="num"
       inputMode="numeric"
+      placeholder={placeholder}
       value={shown}
       disabled={disabled}
       onChange={(e) => setDraft(e.target.value)}

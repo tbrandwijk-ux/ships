@@ -41,7 +41,7 @@ from keel_geometry.analysis import analyse, bounding_box, classify_parts
 from keel_geometry.grid import GridError
 from keel_geometry.rules.check import check as check_rules
 from keel_geometry.shell_io import read_bytes, read_shape
-from keel_geometry.slicing import TriMesh, section, triangulate
+from keel_geometry.slicing import TriMesh, section, triangulate, widest_section_x
 from keel_geometry.store import ShellStore
 from keel_geometry.structure import profiles
 from keel_geometry.structure.edits import EditError, Edits, validate_add
@@ -54,7 +54,7 @@ log = logging.getLogger("keel.geometry")
 # Bump to rebuild stored hull meshes (tessellation settings) and structures (generator)
 # the next time they are requested.
 MESH_VERSION = "2"
-GENERATOR_VERSION = "2"
+GENERATOR_VERSION = "3"
 
 
 def import_shell(data: bytes, filename: str, store: ShellStore) -> Shell:
@@ -334,7 +334,10 @@ def structure(shell_id: str, store: ShellStore, force: bool = False) -> Structur
         return cached
     shell = store.get(shell_id)
     shape = read_shape(store.source_path(shell_id), shell.format)
-    result, glb = generate(shell, shape, state.grid, state.params, state.edits, state.key)
+    widest = widest_section_x(_trimesh(shell_id, store))
+    result, glb = generate(
+        shell, shape, state.grid, state.params, state.edits, state.key, widest_x=widest
+    )
     store.save_structure(result, glb)
     return result
 

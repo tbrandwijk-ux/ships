@@ -137,3 +137,19 @@ def section(mesh: TriMesh, axis: int, value: float) -> list[list[float]]:
 def polyline_length(flat: list[float]) -> float:
     p = np.asarray(flat).reshape(-1, 3)
     return float(np.linalg.norm(np.diff(p, axis=0), axis=1).sum())
+
+
+def widest_section_x(mesh: TriMesh, bins: int = 200) -> float:
+    """x of the widest hull section: where the half-breadth stops growing and starts to
+    shrink (the default keerspant). The middle of the plateau within 0.2 % of the maximum,
+    so a parallel midbody gives its centre."""
+    v = mesh.vertices
+    x0, x1 = float(v[:, 0].min()), float(v[:, 0].max())
+    if x1 - x0 < 1e-6:
+        return x0
+    idx = np.minimum(((v[:, 0] - x0) / (x1 - x0) * bins).astype(np.int64), bins - 1)
+    half = np.zeros(bins)
+    np.maximum.at(half, idx, np.abs(v[:, 1]))
+    top = np.flatnonzero(half >= 0.998 * half.max())
+    mid = (top[0] + top[-1] + 1) / 2
+    return float(x0 + mid / bins * (x1 - x0))

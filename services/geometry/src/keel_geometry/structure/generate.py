@@ -174,14 +174,15 @@ def generate(
     params: GeneratorParams,
     edits: Edits,
     state_key: str,
+    widest_x: float | None = None,
 ) -> tuple[Structure, bytes]:
     t0 = time.perf_counter()
     issues: list[ShellIssue] = []
-    resolved = resolve(params, shell.bbox, grid_)
+    resolved = resolve(params, shell.bbox, grid_, widest_x)
     plans, overridden, manual = apply_edits(
         plan(resolved, shell.bbox, grid_), edits, resolved, shell.bbox, grid_
     )
-    plans = orient(plans, resolved, shell.bbox)
+    plans = orient(plans, resolved, shell.bbox, grid_)
 
     solid = as_solid(shape)
     geoms: list[geometry.MemberGeometry] = []

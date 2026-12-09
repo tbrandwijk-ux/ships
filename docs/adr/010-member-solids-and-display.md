@@ -48,16 +48,20 @@ plating are thickened inward, and webs start one shell thickness in from the mod
 `outside` is kept for models drawn on the moulded line, where the plating goes outward and
 webs start on the model surface.
 
-The other sides are ASSUMPTIONS, asked to the client:
+Transverse members were **decided by the client** too (2026-12-09): bulkheads, web frames
+and frames take their thickness (frames: web and bulb) **towards the keerspant**
+(`GeneratorParams.turning_frame`). Members on the keerspant itself are centred. Without an
+input, the keerspant is the frame nearest the widest hull section (`widest_section_x`: the
+middle of the plateau where the half-breadth stops growing and starts shrinking).
 
-| Member                                    | Thickness side            |
-| ----------------------------------------- | ------------------------- |
-| Transverse plates (bulkheads, web frames) | Towards amidships         |
-| Frames                                    | Web and bulb towards aft  |
-| Bottom and deck longitudinals (y planes)  | Towards the centreline    |
-| Side longitudinals (z planes)             | Downwards                 |
-| Centre girder                             | Centred on the centreline |
-| Side girders                              | Towards the centreline    |
+The remaining sides are ASSUMPTIONS, asked to the client:
+
+| Member                                   | Thickness side            |
+| ---------------------------------------- | ------------------------- |
+| Bottom and deck longitudinals (y planes) | Towards the centreline    |
+| Side longitudinals (z planes)            | Downwards                 |
+| Centre girder                            | Centred on the centreline |
+| Side girders                             | Towards the centreline    |
 
 These rules are applied after hand edits (`plan.orient`), so moved and added members follow
 them too.
