@@ -19,6 +19,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY pyproject.toml uv.lock .python-version ./
+# Third-party dependencies first (only the lockfile and pyproject files), so this big layer
+# stays cached and is not pushed again when only our own code changes.
+COPY packages/schema/pyproject.toml packages/schema/
+COPY services/geometry/pyproject.toml services/geometry/
+RUN uv sync --frozen --no-dev --package keel-geometry --no-install-workspace
 COPY packages/schema packages/schema
 COPY services/geometry services/geometry
 RUN uv sync --frozen --no-dev --package keel-geometry
