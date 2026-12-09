@@ -2,6 +2,7 @@ import type { ThreeEvent } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { addEdges } from './Studio';
 
 const HIGHLIGHT = new THREE.Color('#ff3d71');
 
@@ -21,16 +22,23 @@ export function StructureModel({
   const { scene } = useGLTF(url);
   const object = useMemo(() => {
     const clone = scene.clone(true);
+    const meshes: THREE.Mesh[] = [];
     clone.traverse((o) => {
-      const mesh = o as THREE.Mesh;
-      if (mesh.isMesh) {
-        // Own material per mesh so highlighting one member does not colour the rest.
-        mesh.material = (mesh.material as THREE.Material).clone();
-        const m = mesh.material as THREE.MeshStandardMaterial;
-        m.userData.baseColor = m.color.clone();
-        if (m.transparent) m.depthWrite = false;
-      }
+      if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
     });
+    for (const mesh of meshes) {
+      // Own material per mesh so highlighting one member does not colour the rest.
+      mesh.material = (mesh.material as THREE.Material).clone();
+      const m = mesh.material as THREE.MeshStandardMaterial;
+      m.userData.baseColor = m.color.clone();
+      m.envMapIntensity = 0.6;
+      // Push faces back a little so their edge lines draw cleanly on top.
+      m.polygonOffset = true;
+      m.polygonOffsetFactor = 1;
+      m.polygonOffsetUnits = 1;
+      if (m.transparent) m.depthWrite = false;
+      addEdges(mesh, '#1f2a36', m.transparent ? 0.25 : 0.7);
+    }
     return clone;
   }, [scene]);
 

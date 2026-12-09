@@ -2,11 +2,13 @@
 
 Nominal dimensions of common marine profiles (mm). Bulb flats follow the usual
 EN 10067 series; angles are unequal angles as used on ships; flat bars are common sizes.
-Bulb dimensions are nominal (height x web thickness); the bulb itself is not modelled yet.
-Section properties for rule checks are computed in the rules engine (iteration 4).
+Bulb dimensions are nominal (height x web thickness). The bulb is modelled as an equivalent
+rectangle (see ``flange``), used both for the solid and for section properties.
 """
 
 from __future__ import annotations
+
+from dataclasses import dataclass
 
 from keel_schema import Profile, ProfileType
 
@@ -80,3 +82,30 @@ def smallest_with_height(kind: ProfileType, min_height_mm: float) -> Profile:
         if p.height_mm >= min_height_mm:
             return p
     return options[-1]
+
+
+@dataclass(frozen=True)
+class Flange:
+    """Rectangle on top of the web: width across the web, thickness along the web height.
+    ``symmetric``: centred on the web (T); otherwise to one side of it (L, HP)."""
+
+    width_mm: float
+    thickness_mm: float
+    symmetric: bool
+
+
+# ASSUMPTION (ADR 010): an HP bulb is an equivalent rectangle 3.5 tw wide and 0.12 h deep.
+# That adds ~0.3 h tw of area to the web, which matches EN 10067 bulb areas within ~10 %.
+HP_BULB_WIDTH_FACTOR = 3.5
+HP_BULB_DEPTH_FACTOR = 0.12
+
+
+def flange(p: Profile) -> Flange | None:
+    if p.type is ProfileType.HP:
+        return Flange(
+            HP_BULB_WIDTH_FACTOR * p.web_thickness_mm, HP_BULB_DEPTH_FACTOR * p.height_mm, False
+        )
+    if p.type in (ProfileType.L, ProfileType.T):
+        assert p.flange_width_mm is not None and p.flange_thickness_mm is not None
+        return Flange(p.flange_width_mm, p.flange_thickness_mm, p.type is ProfileType.T)
+    return None

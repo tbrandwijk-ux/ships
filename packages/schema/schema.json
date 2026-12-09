@@ -1,5 +1,5 @@
 {
-  "$comment": "Generated from keel_schema 0.4.0. Do not edit.",
+  "$comment": "Generated from keel_schema 0.4.1. Do not edit.",
   "$defs": {
     "AddMember": {
       "additionalProperties": false,
@@ -281,6 +281,10 @@
           "$ref": "#/$defs/Material",
           "default": "steel"
         },
+        "plating_side": {
+          "$ref": "#/$defs/PlatingSide",
+          "default": "inside"
+        },
         "shell_thickness_mm": {
           "anyOf": [
             {
@@ -331,7 +335,8 @@
         "longitudinal_profile",
         "shell_thickness_mm",
         "deck_thickness_mm",
-        "bulkhead_thickness_mm"
+        "bulkhead_thickness_mm",
+        "plating_side"
       ],
       "title": "GeneratorParams",
       "type": "object"
@@ -613,6 +618,18 @@
           ],
           "default": null
         },
+        "volume_m3": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Volume of the member solid."
+        },
         "web_height_mm": {
           "anyOf": [
             {
@@ -648,6 +665,7 @@
         "web_height_mm",
         "profile",
         "area_m2",
+        "volume_m3",
         "source",
         "overridden"
       ],
@@ -876,6 +894,15 @@
       "title": "PlaneAxis",
       "type": "string"
     },
+    "PlatingSide": {
+      "description": "Which side of the model surface the shell and deck plating lies on (ADR 010).",
+      "enum": [
+        "inside",
+        "outside"
+      ],
+      "title": "PlatingSide",
+      "type": "string"
+    },
     "Profile": {
       "additionalProperties": false,
       "description": "A stiffener cross-section. Dimensions in mm.",
@@ -953,7 +980,7 @@
           "type": "array"
         },
         "schema_version": {
-          "default": "0.4.0",
+          "default": "0.4.1",
           "type": "string"
         },
         "vessels": {
@@ -1503,6 +1530,9 @@
     },
     "PlaneAxis": {
       "$ref": "#/$defs/PlaneAxis"
+    },
+    "PlatingSide": {
+      "$ref": "#/$defs/PlatingSide"
     },
     "Profile": {
       "$ref": "#/$defs/Profile"

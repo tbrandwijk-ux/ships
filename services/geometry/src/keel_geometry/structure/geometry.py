@@ -1,12 +1,17 @@
 """Member geometry from plans, with OCCT (exact B-rep).
 
-Recipe per planar member (ADR 007):
+Recipe per planar member (ADR 007, solids in ADR 010):
 1. Section the closed shell solid with the member plane -> planar face(s) bounded by the
-   molded lines of hull and deck.
-2. ``ring_depth_mm`` set: keep a ring of that depth along the boundary (2D inward offset of
-   the outer wire, used as a hole). That is a frame/web/longitudinal web in its plane.
-3. ``x_range``/``z_max`` set: clip with a box (longitudinals per zone, bottom girders).
-Shell and deck plates are the shell faces themselves.
+   moulded lines of hull and deck.
+2. Web: plates (bulkheads, girders) keep the whole face; rings (frames, web frames,
+   longitudinals) keep a band along the boundary, from ``ring_start_mm`` to the web depth
+   (2D inward offsets of the outer wire).
+3. Solid: the web face is extruded along the plane normal by its thickness, on the side the
+   plan says. A profile adds its flange or bulb as a second band at the top of the web,
+   extruded by the flange width. In a planar member every profile part is a rectangle in
+   (inward offset, normal) coordinates, so this is the profile swept along the moulded line.
+4. ``x_range``/``z_max`` set: clip with a box (longitudinals per zone, bottom girders).
+Shell and deck plates are the shell faces thickened by the plate thickness.
 
 Faces are tessellated here so a worker process returns plain arrays.
 """
@@ -17,12 +22,25 @@ import logging
 from dataclasses import dataclass
 
 import numpy as np
-from build123d import Align, Box, Compound, Face, Kind, Location, Shape, Wire
+from build123d import (
+    Align,
+    Box,
+    Compound,
+    Face,
+    Kind,
+    Location,
+    Shape,
+    Solid,
+    Vector,
+    Wire,
+    extrude,
+)
 from numpy.typing import NDArray
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Section
 from OCP.gp import gp_Dir, gp_Pln, gp_Pnt
 
 from keel_geometry.slicing import TriMesh, triangulate
+from keel_geometry.structure import profiles
 from keel_geometry.structure.plan import MemberPlan
 
 log = logging.getLogger("keel.structure")
@@ -31,12 +49,16 @@ _AXES = {"x": (1.0, 0.0, 0.0), "y": (0.0, 1.0, 0.0), "z": (0.0, 0.0, 1.0)}
 _BIG = 1e7
 WIRE_TOLERANCE_MM = 0.5
 NO_INTERSECTION = "no intersection with the shell"
+# Members are many and mostly flat: coarser than the hull, relative to each member's size.
+MEMBER_DEFLECTION = 3e-4
+MEMBER_ANGULAR = 0.15
 
 
 @dataclass(frozen=True)
 class MemberGeometry:
     id: str
-    area_mm2: float
+    area_mm2: float  # moulded area of the member face(s)
+    volume_mm3: float
     mesh: TriMesh
     error: str | None = None
 
@@ -56,10 +78,16 @@ def _plane_faces(solid: Shape, axis: str, position: float) -> list[Face]:
     if not wires:
         return []
     # Nested wires (e.g. a section through a hull with an opening) become holes.
-    wires.sort(key=lambda w: Face(w).area, reverse=True)
-    faces: list[Face] = []
+    # Degenerate wires (e.g. a tangent touch at a deckhouse) don't make a face: drop them.
+    made: list[tuple[Wire, Face]] = []
     for w in wires:
-        face = Face(w)
+        try:
+            made.append((w, Face(w)))
+        except Exception:
+            log.debug("dropped a section wire that makes no face")
+    made.sort(key=lambda wf: wf[1].area, reverse=True)
+    faces: list[Face] = []
+    for w, face in made:
         parent = next((f for f in faces if f.is_inside(w.center())), None)
         if parent is None:
             faces.append(face)
@@ -69,24 +97,96 @@ def _plane_faces(solid: Shape, axis: str, position: float) -> list[Face]:
     return faces
 
 
-def _ring(face: Face, depth: float) -> Face:
-    """Band of the given depth along the boundary. Sections too small for a ring (near the
-    ends of the ship) are kept whole: there the member fills the section."""
-    outer = face.outer_wire()
-    for candidate in (outer, _polygonised(outer)):
-        try:
-            inner = candidate.offset_2d(-depth, kind=Kind.INTERSECTION)
-            inner_area = Face(inner).area
-        except Exception:
-            continue
-        if 0 < inner_area < face.area:
-            return Face(outer, [inner])
-    return face
+class _Offsets:
+    """Inward offsets of a face's outer wire, each computed once, with their areas."""
+
+    def __init__(self, face: Face) -> None:
+        self.outer = face.outer_wire()
+        self._cache: dict[float, tuple[Wire, float] | None] = {0.0: (self.outer, face.area)}
+        self._polygon: Wire | None = None
+
+    def at(self, depth: float) -> tuple[Wire, float] | None:
+        depth = max(depth, 0.0)
+        if depth not in self._cache:
+            self._cache[depth] = self._compute(depth)
+        return self._cache[depth]
+
+    def _compute(self, depth: float) -> tuple[Wire, float] | None:
+        # Polygon first: offsetting a 150 mm polygon is ~5x faster than offsetting the exact
+        # B-spline section, and the B-spline offset fails on roughly a quarter of curved
+        # sections anyway. The exact wire is the fallback.
+        if self._polygon is None:
+            self._polygon = _polygonised(self.outer)
+        for candidate in (self._polygon, self.outer):
+            try:
+                inner = candidate.offset_2d(-depth, kind=Kind.INTERSECTION)
+                area = Face(inner).area
+            except Exception:
+                continue
+            if area > 0:
+                return inner, area
+        return None
+
+    def band(self, start: float, end: float) -> Face | None:
+        """Band along the boundary between two inward offsets. Sections too small for a band
+        (near the ends of the ship) are filled: there the member fills the section."""
+        outer = self.at(start)
+        if outer is None:
+            return None
+        inner = self.at(end)
+        if inner is None or not inner[1] < outer[1]:
+            return Face(outer[0])
+        return Face(outer[0], [inner[0]])
 
 
-def _polygonised(wire: Wire, step_mm: float = 50.0) -> Wire:
-    """Polygon through the wire. OCCT's 2D offset of B-spline sections fails in roughly a
-    quarter of the cases on curved hulls; offsetting a fine polygon almost never does."""
+def _slab(face: Face, normal: Vector, lo: float, hi: float) -> Solid:
+    """The face extruded along the normal from lo to hi (mm)."""
+    base = face.moved(Location(normal * lo)) if lo else face
+    return extrude(base, amount=hi - lo, dir=normal)
+
+
+def _interval(side: int, width: float, anchor: float = 0.0) -> tuple[float, float]:
+    """Thickness interval from the moulded plane: one-sided (+1/-1) or centred (0)."""
+    if side == 0:
+        return anchor - width / 2, anchor + width / 2
+    return (0.0, width) if side > 0 else (-width, 0.0)
+
+
+@dataclass(frozen=True)
+class _Layer:
+    """A face in the moulded plane and the thickness interval it is extruded over."""
+
+    face: Face
+    lo: float
+    hi: float
+    web: bool
+
+
+def _layers(face: Face, p: MemberPlan) -> list[_Layer]:
+    start = p.ring_start_mm
+    off = _Offsets(face)
+    if p.profile is not None:
+        prof = p.profile
+        h, tw = prof.height_mm, prof.web_thickness_mm
+        web = off.band(start, start + h)
+        if web is None:
+            return []
+        lo, hi = _interval(p.side, tw)
+        out = [_Layer(web, lo, hi, True)]
+        fl = profiles.flange(prof)
+        top = off.band(start + h - fl.thickness_mm, start + h) if fl else None
+        if fl is not None and top is not None and top.area < web.area:
+            side = 0 if fl.symmetric else p.side
+            out.append(_Layer(top, *_interval(side, fl.width_mm, (lo + hi) / 2), False))
+        return out
+    web = face if p.ring_depth_mm is None else off.band(start, start + p.ring_depth_mm)
+    if web is None:
+        return []
+    return [_Layer(web, *_interval(p.side, p.thickness_mm or 10.0), True)]
+
+
+def _polygonised(wire: Wire, step_mm: float = 150.0) -> Wire:
+    """Polygon through the wire (sag < 2 mm at R = 2 m). Offsetting it almost never fails."""
     pts = []
     for e in wire.order_edges():
         n = max(4, int(e.length / step_mm))
@@ -105,32 +205,99 @@ def _clip(shape: Shape, x_range: tuple[float, float] | None, z_max: float | None
     return shape & box
 
 
-def member_shape(solid: Shape, p: MemberPlan) -> Shape | None:
+def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape] | None:
+    """(moulded area, member solid) or None when the plane misses the shell."""
     assert p.plane is not None
     faces = _plane_faces(solid, p.plane.axis.value, p.plane.position_mm)
     if not faces:
         return None
-    if p.ring_depth_mm is not None:
-        faces = [_ring(f, p.ring_depth_mm) for f in faces]
-    shape: Shape = faces[0] if len(faces) == 1 else Compound(faces)
-    shape = _clip(shape, p.x_range, p.z_max)
-    return shape if shape.faces() else None
+    normal = Vector(*_AXES[p.plane.axis.value])
+    area = 0.0
+    parts: list[Solid] = []
+    for layer in (layer for f in faces for layer in _layers(f, p)):
+        # Clip the planar face, then extrude: far cheaper than clipping solids.
+        for clipped in _clip(layer.face, p.x_range, p.z_max).faces():
+            if layer.web:
+                area += clipped.area
+            parts.append(_slab(clipped, normal, layer.lo, layer.hi))
+    if not parts:
+        return None
+    return area, parts[0] if len(parts) == 1 else Compound(parts)
 
 
 def build(solid: Shape, p: MemberPlan) -> MemberGeometry:
     try:
-        shape = member_shape(solid, p)
+        result = member_shape(solid, p)
     except Exception as exc:  # OCCT failures: report per member, keep going
         log.warning("member %s failed: %s", p.id, exc)
-        return MemberGeometry(p.id, 0.0, _empty(), error=str(exc) or type(exc).__name__)
-    if shape is None:
-        return MemberGeometry(p.id, 0.0, _empty(), error=NO_INTERSECTION)
-    return MemberGeometry(p.id, sum(f.area for f in shape.faces()), triangulate(shape))
+        return MemberGeometry(p.id, 0.0, 0.0, _empty(), error=str(exc) or type(exc).__name__)
+    if result is None:
+        return MemberGeometry(p.id, 0.0, 0.0, _empty(), error=NO_INTERSECTION)
+    area, shape = result
+    return MemberGeometry(
+        p.id, area, shape.volume, triangulate(shape, MEMBER_DEFLECTION, MEMBER_ANGULAR)
+    )
 
 
-def build_faces(solid: Shape, faces: list[Face], member_id: str) -> MemberGeometry:
-    compound = Compound(faces)
-    return MemberGeometry(member_id, sum(f.area for f in faces), triangulate(compound))
+def thicken_faces(faces: list[Face], member_id: str, thickness: float) -> MemberGeometry:
+    """Plates from shell faces: each face thickened along its normal (outward for a solid's
+    faces when thickness > 0). OCCT can't offset some B-spline faces (degenerate edges at a
+    bow or stern); those are thickened on their mesh instead, which is display-only: the
+    volume is then area x thickness."""
+    solids: list[Shape] = []
+    meshes: list[TriMesh] = []
+    volume = 0.0
+    failed = 0
+    for f in faces:
+        try:
+            solid = Solid.thicken(f, thickness)
+            solids.append(solid)
+            volume += solid.volume
+        except Exception:
+            failed += 1
+            surface = triangulate(f, 2 * MEMBER_DEFLECTION, 2 * MEMBER_ANGULAR)
+            meshes.append(_thicken_mesh(surface, thickness))
+            volume += f.area * abs(thickness)
+    if failed:
+        log.info("%s: %d of %d faces thickened on the mesh", member_id, failed, len(faces))
+    if solids:
+        meshes.append(triangulate(Compound(solids), MEMBER_DEFLECTION, MEMBER_ANGULAR))
+    return MemberGeometry(member_id, sum(f.area for f in faces), volume, _concat(meshes))
+
+
+def _thicken_mesh(mesh: TriMesh, thickness: float) -> TriMesh:
+    """A closed slab from a surface mesh: the surface, its offset along the vertex normals
+    and walls along the open borders."""
+    v, t = mesh.vertices, mesh.triangles
+    if len(t) == 0:
+        return mesh
+    fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+    vn = np.zeros_like(v)
+    for k in range(3):
+        np.add.at(vn, t[:, k], fn)
+    vn /= np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-12)
+    n = len(v)
+    verts = np.vstack([v, v + vn * thickness])
+    tris = [t[:, ::-1], t + n]
+    edges = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])
+    key = np.sort(edges, axis=1)
+    _, inverse, counts = np.unique(key, axis=0, return_inverse=True, return_counts=True)
+    border = edges[counts[inverse.reshape(-1)] == 1]
+    if len(border):
+        a, b = border[:, 0], border[:, 1]
+        tris += [np.column_stack([a, b, b + n]), np.column_stack([a, b + n, a + n])]
+    return TriMesh(verts, np.vstack(tris).astype(np.int64))
+
+
+def _concat(meshes: list[TriMesh]) -> TriMesh:
+    meshes = [m for m in meshes if len(m.triangles)]
+    if not meshes:
+        return _empty()
+    offsets = np.cumsum([0] + [len(m.vertices) for m in meshes[:-1]])
+    return TriMesh(
+        np.vstack([m.vertices for m in meshes]),
+        np.vstack([m.triangles + o for m, o in zip(meshes, offsets, strict=True)]),
+    )
 
 
 def _empty() -> TriMesh:

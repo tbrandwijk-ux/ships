@@ -47,6 +47,11 @@ from keel_geometry.tessellate import to_glb
 
 log = logging.getLogger("keel.geometry")
 
+# Bump to rebuild stored hull meshes (tessellation settings) and structures (generator)
+# the next time they are requested.
+MESH_VERSION = "2"
+GENERATOR_VERSION = "2"
+
 
 def import_shell(data: bytes, filename: str, store: ShellStore) -> Shell:
     t0 = time.perf_counter()
@@ -70,11 +75,12 @@ def import_shell(data: bytes, filename: str, store: ShellStore) -> Shell:
         stats=stats,
         issues=issues,
         parts=classify_parts(shape),
-        mesh_url=f"/api/shells/{shell_id}/mesh.glb",
+        mesh_url=f"/api/shells/{shell_id}/mesh.glb?v={MESH_VERSION}",
         import_ms=(t1 - t0) * 1000,
         tessellation_ms=(t3 - t2) * 1000,
     )
     store.save(shell, data)
+    (store.dir_for(shell_id) / "mesh.version").write_text(MESH_VERSION)
     log.info(
         "imported %s: %d faces, import %.0f ms, tessellation %.0f ms",
         filename,
@@ -85,12 +91,26 @@ def import_shell(data: bytes, filename: str, store: ShellStore) -> Shell:
     return shell
 
 
+def ensure_meshes(shell_id: str, store: ShellStore) -> Shell:
+    """Rebuild the display mesh and slicing mesh of shells stored with older settings.
+    Returns the shell with its current mesh URL."""
+    shell = store.get(shell_id)
+    marker = store.dir_for(shell_id) / "mesh.version"
+    current = marker.read_text().strip() if marker.exists() else ""
+    if current != MESH_VERSION or not store.trimesh_path(shell_id).exists():
+        shape = read_shape(store.source_path(shell_id), shell.format)
+        to_glb(shape, store.mesh_path(shell_id))
+        triangulate(shape).save(str(store.trimesh_path(shell_id)))
+        marker.write_text(MESH_VERSION)
+        log.info("rebuilt meshes of %s (mesh version %s)", shell_id, MESH_VERSION)
+    return shell.model_copy(
+        update={"mesh_url": f"/api/shells/{shell_id}/mesh.glb?v={MESH_VERSION}"}
+    )
+
+
 def _trimesh(shell_id: str, store: ShellStore) -> TriMesh:
-    path = store.trimesh_path(shell_id)
-    if not path.exists():  # shells imported before iteration 1
-        shell = store.get(shell_id)
-        triangulate(read_shape(store.source_path(shell_id), shell.format)).save(str(path))
-    return TriMesh.load(str(path))
+    ensure_meshes(shell_id, store)
+    return TriMesh.load(str(store.trimesh_path(shell_id)))
 
 
 @dataclass
@@ -104,7 +124,7 @@ class VesselState:
 
     @property
     def key(self) -> str:
-        return f"{self.head}-{len(self.discarded)}"
+        return f"g{GENERATOR_VERSION}-{self.head}-{len(self.discarded)}"
 
     def history(self) -> History:
         active = self._active_seqs()

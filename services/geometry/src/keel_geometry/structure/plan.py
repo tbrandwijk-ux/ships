@@ -10,7 +10,7 @@ rule engine (iteration 4) and for the client's own practice.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from keel_schema import (
     BoundingBox,
@@ -20,6 +20,7 @@ from keel_schema import (
     MemberKind,
     MemberPlane,
     PlaneAxis,
+    PlatingSide,
     Profile,
     ProfileType,
     StructuralSystem,
@@ -48,6 +49,11 @@ class MemberPlan:
     ring_depth_mm: float | None = None  # None = full section face
     x_range: tuple[float, float] | None = None
     z_max: float | None = None
+    # Solid recipe (see geometry.py): which way the thickness goes from the moulded plane
+    # (+1 along the plane normal, -1 against it, 0 centred) and where the web starts,
+    # measured inward from the shell's moulded line.
+    side: int = 1
+    ring_start_mm: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -125,6 +131,7 @@ def resolve(params: GeneratorParams, bbox: BoundingBox, grid: Grid) -> Generator
         shell_thickness_mm=shell_t,
         deck_thickness_mm=deck_t,
         bulkhead_thickness_mm=bhd_t,
+        plating_side=params.plating_side,
     )
 
 
@@ -296,3 +303,37 @@ def _x_ranges(grid: Grid, params: GeneratorParams) -> list[tuple[float, float]]:
         else:
             ranges.append((x0, x1))
     return ranges
+
+
+def orient(plans: list[MemberPlan], params: GeneratorParams, bbox: BoundingBox) -> list[MemberPlan]:
+    """Set the thickness side and web start of every member (after edits, so moved and added
+    members follow the same rules).
+
+    ASSUMPTIONS (ADR 010), to be confirmed by the client:
+    - transverse plates (bulkheads, web frames) take their thickness towards amidships;
+    - transverse profiles (frames) have web and bulb/flange towards aft;
+    - bottom/deck longitudinals (y planes) towards the centreline, side longitudinals
+      (z planes) downwards;
+    - the centre girder is centred on the centreline, side girders thicken towards it;
+    - with plating inside the model surface, webs start at the inner side of the shell
+      plating (shell thickness in from the model surface).
+    """
+    x_mid = (bbox.min.x + bbox.max.x) / 2
+    inside = params.plating_side is PlatingSide.INSIDE
+    start = (params.shell_thickness_mm or 0.0) if inside else 0.0
+    return [replace(p, side=_side(p, x_mid), ring_start_mm=start) for p in plans]
+
+
+def _side(p: MemberPlan, x_mid: float) -> int:
+    if p.plane is None:
+        return 1
+    pos = p.plane.position_mm
+    if p.plane.axis is PlaneAxis.X:
+        if p.profile is not None:
+            return -1
+        return 1 if pos < x_mid else -1
+    if p.plane.axis is PlaneAxis.Y:
+        if p.kind is MemberKind.GIRDER and abs(pos) < 1:
+            return 0
+        return -1 if pos > 0 else 1
+    return -1

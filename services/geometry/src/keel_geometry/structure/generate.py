@@ -19,6 +19,7 @@ from keel_schema import (
     Member,
     MemberKind,
     MemberSource,
+    PlatingSide,
     Shell,
     ShellIssue,
     ShellPartKind,
@@ -30,7 +31,7 @@ from keel_geometry.structure import geometry
 from keel_geometry.structure.edits import Edits
 from keel_geometry.structure.edits import apply as apply_edits
 from keel_geometry.structure.glb import Node, write_glb
-from keel_geometry.structure.plan import MemberPlan, plan, resolve
+from keel_geometry.structure.plan import MemberPlan, orient, plan, resolve
 
 log = logging.getLogger("keel.structure")
 
@@ -74,9 +75,21 @@ _cache: OrderedDict[GeomKey, geometry.MemberGeometry] = OrderedDict()
 
 
 def geom_key(shell_id: str, p: MemberPlan) -> GeomKey:
-    """Everything that changes a member's shape (not its scantlings)."""
+    """Everything that changes a member's solid."""
     plane = (p.plane.axis.value, p.plane.position_mm) if p.plane else None
-    return (shell_id, p.id, plane, p.ring_depth_mm, p.x_range, p.z_max)
+    prof = p.profile.designation if p.profile else None
+    return (
+        shell_id,
+        p.id,
+        plane,
+        p.ring_depth_mm,
+        p.x_range,
+        p.z_max,
+        p.thickness_mm,
+        prof,
+        p.side,
+        p.ring_start_mm,
+    )
 
 
 _CACHE_SIZE = 5000
@@ -125,7 +138,7 @@ def build_all(
 
 def as_solid(shape: Shape) -> Solid | None:
     """The hull solid: the only solid, or the largest one when the file also holds
-    superstructure solids (e.g. the superyacht test hull, ADR 009)."""
+    superstructure solids (e.g. the superyacht test hull, ADR 011)."""
     solids = shape.solids()
     if solids:
         return max(solids, key=lambda s: abs(s.volume))
@@ -168,6 +181,7 @@ def generate(
     plans, overridden, manual = apply_edits(
         plan(resolved, shell.bbox, grid_), edits, resolved, shell.bbox, grid_
     )
+    plans = orient(plans, resolved, shell.bbox)
 
     solid = as_solid(shape)
     geoms: list[geometry.MemberGeometry] = []
@@ -191,10 +205,15 @@ def generate(
         (ShellPartKind.HULL, MemberKind.SHELL_PLATE, "Huidbeplating", resolved.shell_thickness_mm),
         (ShellPartKind.DECK, MemberKind.DECK_PLATE, "Dekbeplating", resolved.deck_thickness_mm),
     ]
+    sign = 1.0 if resolved.plating_side is PlatingSide.OUTSIDE else -1.0
     for part, kind, name, t in plate_specs:
         if not faces[part]:
             continue
-        g = geometry.build_faces(shape, faces[part], f"plate:{part.value}")
+        key: GeomKey = (shell.id, f"plate:{part.value}", t, sign)
+        g = _cache.get(key)
+        if g is None:
+            g = geometry.thicken_faces(faces[part], f"plate:{part.value}", sign * (t or 10.0))
+            _cache[key] = g
         members.append(
             Member(
                 id=g.id,
@@ -203,6 +222,7 @@ def generate(
                 material=resolved.material,
                 thickness_mm=t,
                 area_m2=g.area_mm2 / 1e6,
+                volume_m3=g.volume_mm3 / 1e9,
             )
         )
         nodes.append(Node(g.id, g.mesh, KINDS.index(kind), {"kind": kind.value, "id": g.id}))
@@ -228,6 +248,7 @@ def generate(
                 web_height_mm=p.web_height_mm,
                 profile=p.profile,
                 area_m2=g.area_mm2 / 1e6,
+                volume_m3=g.volume_mm3 / 1e9,
                 source=MemberSource.MANUAL if p.id in manual else MemberSource.GENERATED,
                 overridden=overridden.get(p.id, []),
             )

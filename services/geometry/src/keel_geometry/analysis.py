@@ -91,7 +91,7 @@ def analyse(shape: Shape) -> tuple[ShellStats, list[ShellIssue]]:
 # A face counts as deck when its normal at the centre is within ~18 degrees of +z and it
 # lies in the upper half of the body (solid) it belongs to, or of the whole shape when it has
 # no solids. Per body, so a main deck under a tall superstructure still counts as deck.
-# ASSUMPTION (ADR 006, ADR 009): good enough for flat and cambered decks; sheer-heavy or
+# ASSUMPTION (ADR 006, ADR 011): good enough for flat and cambered decks; sheer-heavy or
 # stepped decks can be reassigned by hand later.
 DECK_NORMAL_MIN_Z = 0.95
 
