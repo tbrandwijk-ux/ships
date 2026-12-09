@@ -9,7 +9,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from keel_schema import Grid, Operation, Shell
+from keel_schema import GeneratorParams, Grid, Operation, Shell, Structure
 
 DEFAULT_DIR = Path(os.environ.get("KEEL_DATA_DIR", ".data"))
 
@@ -65,3 +65,23 @@ class ShellStore:
     def append_operation(self, shell_id: str, op: Operation) -> None:
         with (self.dir_for(shell_id) / "operations.jsonl").open("a") as fh:
             fh.write(op.model_dump_json() + "\n")
+
+    def get_params(self, shell_id: str) -> GeneratorParams | None:
+        path = self.dir_for(shell_id) / "params.json"
+        return GeneratorParams.model_validate_json(path.read_text()) if path.exists() else None
+
+    def save_params(self, shell_id: str, params: GeneratorParams) -> None:
+        (self.dir_for(shell_id) / "params.json").write_text(params.model_dump_json(indent=2))
+
+    def members_mesh_path(self, shell_id: str) -> Path:
+        return self.dir_for(shell_id) / "members.glb"
+
+    def get_structure(self, shell_id: str) -> Structure | None:
+        path = self.dir_for(shell_id) / "structure.json"
+        return Structure.model_validate_json(path.read_text()) if path.exists() else None
+
+    def save_structure(self, structure: Structure, glb: bytes) -> None:
+        self.members_mesh_path(structure.shell_id).write_bytes(glb)
+        (self.dir_for(structure.shell_id) / "structure.json").write_text(
+            structure.model_dump_json()
+        )

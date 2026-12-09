@@ -1,0 +1,298 @@
+"""Member planning: which members exist, where, and with which scantlings.
+
+Pure functions on (bounding box, grid, parameters); no geometry kernel, so this is fast and
+easy to test. Geometry is made from the plan in ``geometry.py``.
+
+Every default below is an ASSUMPTION documented in ADR 007. They are placeholders for the
+rule engine (iteration 4) and for the client's own practice.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+from keel_schema import (
+    BoundingBox,
+    GeneratorParams,
+    Grid,
+    Material,
+    MemberKind,
+    MemberPlane,
+    PlaneAxis,
+    Profile,
+    ProfileType,
+    StructuralSystem,
+)
+
+from keel_geometry import grid as gridlib
+from keel_geometry.structure import profiles
+
+LONGITUDINAL_SYSTEM_MIN_LENGTH_M = 60.0
+END_MARGIN_MM = 1.0  # frames this close to the hull ends get no member
+
+
+@dataclass(frozen=True)
+class MemberPlan:
+    id: str
+    kind: MemberKind
+    name: str
+    material: Material
+    plane: MemberPlane | None = None
+    zone_id: str | None = None
+    frame: int | None = None
+    thickness_mm: float | None = None
+    web_height_mm: float | None = None
+    profile: Profile | None = None
+    # Geometry recipe (see geometry.py): ring depth from the shell, x-clip and z-clip.
+    ring_depth_mm: float | None = None  # None = full section face
+    x_range: tuple[float, float] | None = None
+    z_max: float | None = None
+
+
+@dataclass(frozen=True)
+class Dimensions:
+    length_m: float
+    beam_m: float
+    depth_m: float
+
+
+def dimensions(bbox: BoundingBox) -> Dimensions:
+    return Dimensions(
+        length_m=(bbox.max.x - bbox.min.x) / 1000,
+        beam_m=(bbox.max.y - bbox.min.y) / 1000,
+        depth_m=(bbox.max.z - bbox.min.z) / 1000,
+    )
+
+
+def _round_to(value: float, step: float) -> float:
+    return float(round(value / step) * step)
+
+
+def resolve(params: GeneratorParams, bbox: BoundingBox, grid: Grid) -> GeneratorParams:
+    """Fill every None parameter with a default derived from the main dimensions."""
+    d = dimensions(bbox)
+    al = params.material is Material.ALUMINIUM
+    factor = 1.25 if al else 1.0  # ASSUMPTION: aluminium ~25 % thicker than steel
+
+    shell_t = params.shell_thickness_mm or max(4.0, round((5.5 + 0.04 * d.length_m) * factor))
+    deck_t = params.deck_thickness_mm or max(4.0, shell_t - 1)
+    bhd_t = params.bulkhead_thickness_mm or max(4.0, shell_t - 1.5)
+
+    systems = dict(params.systems)
+    for z in grid.frames.zones:
+        if z.id not in systems:
+            longitudinal = z.id == "mid" and d.length_m >= LONGITUDINAL_SYSTEM_MIN_LENGTH_M
+            systems[z.id] = (
+                StructuralSystem.LONGITUDINAL if longitudinal else StructuralSystem.TRANSVERSE
+            )
+
+    girder_h = params.girder_height_mm or max(
+        400.0, _round_to(250 + 20 * d.beam_m + 50 * 0.6 * d.depth_m, 50)
+    )
+    girder_y = params.girder_y_mm
+    if girder_y is None:
+        girder_y = [0.0]
+        if d.beam_m > 8:
+            q = _round_to(d.beam_m * 1000 / 4, 50)
+            girder_y = [-q, 0.0, q]
+
+    web_h = params.web_frame_height_mm or max(200.0, _round_to(0.1 * d.depth_m * 1000, 50))
+    ptype = ProfileType.FB if al else ProfileType.HP
+    frame_profile = (
+        params.frame_profile
+        or profiles.smallest_with_height(ptype, 20 * d.depth_m + 60).designation
+    )
+    long_profile = (
+        params.longitudinal_profile
+        or profiles.smallest_with_height(ptype, 15 * d.depth_m + 60).designation
+    )
+
+    bulkheads = params.bulkhead_frames
+    if bulkheads is None:
+        bulkheads = default_bulkhead_frames(bbox, grid)
+
+    return GeneratorParams(
+        material=params.material,
+        systems=systems,
+        web_frame_every=params.web_frame_every,
+        bulkhead_frames=sorted(set(bulkheads)),
+        girder_y_mm=sorted(girder_y),
+        girder_height_mm=girder_h,
+        web_frame_height_mm=web_h,
+        frame_profile=frame_profile,
+        longitudinal_profile=long_profile,
+        shell_thickness_mm=shell_t,
+        deck_thickness_mm=deck_t,
+        bulkhead_thickness_mm=bhd_t,
+    )
+
+
+def _nearest_frame(frames: list[tuple[int, float]], x: float) -> int:
+    return min(frames, key=lambda f: abs(f[1] - x))[0]
+
+
+def default_bulkhead_frames(bbox: BoundingBox, grid: Grid) -> list[int]:
+    """Aft peak and collision bulkhead, plus evenly spaced ones in between.
+
+    ASSUMPTION (ADR 007): collision bulkhead at 0.065 L from the fore end (SOLAS range
+    0.05-0.08 L from the FP), aft peak bulkhead at 0.08 L from the aft end, total number of
+    transverse bulkheads 3 below 65 m, 4 below 85 m, then one more per 20 m.
+    """
+    d = dimensions(bbox)
+    length = bbox.max.x - bbox.min.x
+    frames = [(f.number, f.x) for f in gridlib.frames(grid.frames)]
+    frames = [f for f in frames if bbox.min.x < f[1] < bbox.max.x]
+    if len(frames) < 3:
+        return []
+    collision = _nearest_frame(frames, bbox.max.x - 0.065 * length)
+    aft_peak = _nearest_frame(frames, bbox.min.x + 0.08 * length)
+    if d.length_m < 65:
+        total = 3
+    elif d.length_m < 85:
+        total = 4
+    else:
+        total = 4 + math.ceil((d.length_m - 85) / 20)
+    xs = dict(frames)
+    inner = total - 2
+    out = {aft_peak, collision}
+    for k in range(1, inner + 1):
+        x = xs[aft_peak] + (xs[collision] - xs[aft_peak]) * k / (inner + 1)
+        out.add(_nearest_frame(frames, x))
+    return sorted(out)
+
+
+def plan(params: GeneratorParams, bbox: BoundingBox, grid: Grid) -> list[MemberPlan]:
+    """All members for resolved parameters (call ``resolve`` first)."""
+    assert params.bulkhead_frames is not None and params.girder_y_mm is not None
+    mat = params.material
+    out: list[MemberPlan] = []
+    bulkheads = set(params.bulkhead_frames)
+    frame_profile = profiles.get(params.frame_profile or "")
+    long_profile = profiles.get(params.longitudinal_profile or "")
+    zones = {z.id: z for z in grid.frames.zones}
+
+    # Transverse members, frame by frame.
+    for fr in gridlib.frames(grid.frames):
+        if not bbox.min.x + END_MARGIN_MM < fr.x < bbox.max.x - END_MARGIN_MM:
+            continue
+        zone = zones[fr.zone_id]
+        system = params.systems.get(zone.id, StructuralSystem.TRANSVERSE)
+        plane = MemberPlane(axis=PlaneAxis.X, position_mm=fr.x)
+        if fr.number in bulkheads:
+            out.append(
+                MemberPlan(
+                    id=f"bhd:{fr.number}",
+                    kind=MemberKind.BULKHEAD,
+                    name=f"Schot Fr {fr.number}",
+                    material=mat,
+                    plane=plane,
+                    zone_id=zone.id,
+                    frame=fr.number,
+                    thickness_mm=params.bulkhead_thickness_mm,
+                )
+            )
+        elif (fr.number - zone.from_frame) % params.web_frame_every == 0:
+            out.append(
+                MemberPlan(
+                    id=f"web:{fr.number}",
+                    kind=MemberKind.WEB_FRAME,
+                    name=f"Webspant Fr {fr.number}",
+                    material=mat,
+                    plane=plane,
+                    zone_id=zone.id,
+                    frame=fr.number,
+                    thickness_mm=params.bulkhead_thickness_mm,
+                    web_height_mm=params.web_frame_height_mm,
+                    ring_depth_mm=params.web_frame_height_mm,
+                )
+            )
+        elif system is StructuralSystem.TRANSVERSE:
+            out.append(
+                MemberPlan(
+                    id=f"frame:{fr.number}",
+                    kind=MemberKind.FRAME,
+                    name=f"Spant Fr {fr.number}",
+                    material=mat,
+                    plane=plane,
+                    zone_id=zone.id,
+                    frame=fr.number,
+                    profile=frame_profile,
+                    ring_depth_mm=frame_profile.height_mm,
+                )
+            )
+
+    # Longitudinals in zones with a longitudinal system (merged over adjacent zones).
+    long_ranges = _x_ranges(grid, params)
+    lt = grid.longitudinals
+    beam_half = (bbox.max.y - bbox.min.y) / 2
+    depth = bbox.max.z - bbox.min.z
+    for x0, x1 in long_ranges:
+        tag = f"{round(x0)}"
+        # Bottom and deck longitudinals: y planes over the flat part of the bottom.
+        for y in gridlib.plane_positions(-0.8 * beam_half, 0.8 * beam_half, lt.y_spacing_mm):
+            if any(abs(y - g) < 1 for g in params.girder_y_mm):
+                continue
+            out.append(
+                MemberPlan(
+                    id=f"long:y:{round(y)}:{tag}",
+                    kind=MemberKind.LONGITUDINAL,
+                    name=f"Langsspant y {round(y)}",
+                    material=mat,
+                    plane=MemberPlane(axis=PlaneAxis.Y, position_mm=y),
+                    profile=long_profile,
+                    ring_depth_mm=long_profile.height_mm,
+                    x_range=(x0, x1),
+                )
+            )
+        # Side longitudinals: z planes between bilge and deck.
+        z_lo = bbox.min.z + 0.15 * depth
+        z_hi = bbox.min.z + 0.9 * depth
+        for z in gridlib.plane_positions(z_lo, z_hi, lt.z_spacing_mm):
+            out.append(
+                MemberPlan(
+                    id=f"long:z:{round(z)}:{tag}",
+                    kind=MemberKind.LONGITUDINAL,
+                    name=f"Langsspant z {round(z)}",
+                    material=mat,
+                    plane=MemberPlane(axis=PlaneAxis.Z, position_mm=z),
+                    profile=long_profile,
+                    ring_depth_mm=long_profile.height_mm,
+                    x_range=(x0, x1),
+                )
+            )
+
+    # Bottom girders over the full length.
+    for y in params.girder_y_mm:
+        if not bbox.min.y < y < bbox.max.y:
+            continue
+        name = "Middenzaathout" if abs(y) < 1 else f"Zijzaathout y {round(y)}"
+        out.append(
+            MemberPlan(
+                id=f"girder:{round(y)}",
+                kind=MemberKind.GIRDER,
+                name=name,
+                material=mat,
+                plane=MemberPlane(axis=PlaneAxis.Y, position_mm=y),
+                thickness_mm=params.bulkhead_thickness_mm,
+                web_height_mm=params.girder_height_mm,
+                z_max=bbox.min.z + (params.girder_height_mm or 0),
+            )
+        )
+    return out
+
+
+def _x_ranges(grid: Grid, params: GeneratorParams) -> list[tuple[float, float]]:
+    ranges: list[tuple[float, float]] = []
+    for z in grid.frames.zones:
+        if params.systems.get(z.id) is not StructuralSystem.LONGITUDINAL:
+            continue
+        x0, x1 = (
+            gridlib.frame_x(grid.frames, z.from_frame),
+            gridlib.frame_x(grid.frames, z.to_frame),
+        )
+        if ranges and abs(ranges[-1][1] - x0) < 1e-6:
+            ranges[-1] = (ranges[-1][0], x1)
+        else:
+            ranges.append((x0, x1))
+    return ranges

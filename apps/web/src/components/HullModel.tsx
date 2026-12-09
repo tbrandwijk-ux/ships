@@ -17,7 +17,7 @@ const hullMaterial = new THREE.MeshStandardMaterial({
  * glTF from the service is in metres and Y-up. We rotate back to ship axes
  * (x forward, y to port, z up) so the scene matches the data model (ADR 004).
  */
-export function HullModel({ url }: { url: string }) {
+export function HullModel({ url, visible = true }: { url: string; visible?: boolean }) {
   const { scene } = useGLTF(url);
   const object = useMemo(() => {
     const clone = scene.clone(true);
@@ -32,7 +32,7 @@ export function HullModel({ url }: { url: string }) {
     bounds.refresh().clip().fit();
   }, [bounds, object]);
   return (
-    <group rotation={[Math.PI / 2, 0, 0]}>
+    <group rotation={[Math.PI / 2, 0, 0]} visible={visible}>
       <primitive object={object} />
     </group>
   );

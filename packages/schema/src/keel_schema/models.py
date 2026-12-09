@@ -18,7 +18,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "0.2.0"
+SCHEMA_VERSION = "0.3.0"
 
 
 class _Model(BaseModel):
@@ -186,11 +186,133 @@ GridOperation = Annotated[
 ]
 
 
+class Material(StrEnum):
+    STEEL = "steel"
+    ALUMINIUM = "aluminium"
+
+
+class StructuralSystem(StrEnum):
+    TRANSVERSE = "transverse"  # ordinary frames on every frame, web frames every n
+    LONGITUDINAL = "longitudinal"  # longitudinals, web frames every n, no ordinary frames
+
+
+class ProfileType(StrEnum):
+    HP = "HP"  # bulb flat
+    L = "L"  # angle
+    T = "T"  # tee (fabricated)
+    FB = "FB"  # flat bar
+
+
+class Profile(_Model):
+    """A stiffener cross-section. Dimensions in mm."""
+
+    designation: str = Field(description="e.g. 'HP 160x8', 'L 150x90x10', 'FB 100x8'.")
+    type: ProfileType
+    height_mm: float
+    web_thickness_mm: float
+    flange_width_mm: float | None = None
+    flange_thickness_mm: float | None = None
+
+
+class MemberKind(StrEnum):
+    SHELL_PLATE = "shell_plate"
+    DECK_PLATE = "deck_plate"
+    BULKHEAD = "bulkhead"
+    FRAME = "frame"  # ordinary transverse frame incl. its deck beam
+    WEB_FRAME = "web_frame"  # deep transverse ring
+    LONGITUDINAL = "longitudinal"  # stiffener along the shell or deck
+    GIRDER = "girder"  # bottom girder (centre or side)
+
+
+class PlaneAxis(StrEnum):
+    X = "x"
+    Y = "y"
+    Z = "z"
+
+
+class MemberPlane(_Model):
+    """Molded plane of a planar member: coordinate[axis] == position_mm."""
+
+    axis: PlaneAxis
+    position_mm: float
+
+
+class Member(_Model):
+    """One structural member. Geometry is derived from (shell, grid, parameters).
+
+    Plates carry a thickness, profiles a section. Web frames and girders are plates with a
+    web height (their depth measured from the shell).
+    """
+
+    id: str = Field(description="Stable id, e.g. 'frame:42', 'long:y:1300', 'bhd:12'.")
+    kind: MemberKind
+    name: str
+    material: Material
+    zone_id: str | None = None
+    frame: int | None = None
+    plane: MemberPlane | None = None
+    thickness_mm: float | None = None
+    web_height_mm: float | None = None
+    profile: Profile | None = None
+    area_m2: float | None = Field(default=None, description="Molded area of the member face.")
+
+
+class GeneratorParams(_Model):
+    """The ~10 parameters the deterministic generator needs. None = derive a default.
+
+    ASSUMPTIONS for all defaults are listed in ADR 007.
+    """
+
+    material: Material = Material.STEEL
+    systems: dict[str, StructuralSystem] = Field(
+        default_factory=dict, description="Structural system per zone id; missing = default."
+    )
+    web_frame_every: int = Field(default=4, ge=1, le=20)
+    bulkhead_frames: list[int] | None = None
+    girder_y_mm: list[float] | None = Field(
+        default=None, description="Bottom girders incl. centre girder (y = 0)."
+    )
+    girder_height_mm: float | None = Field(default=None, gt=0)
+    web_frame_height_mm: float | None = Field(default=None, gt=0)
+    frame_profile: str | None = Field(default=None, description="Catalogue designation.")
+    longitudinal_profile: str | None = None
+    shell_thickness_mm: float | None = Field(default=None, gt=0)
+    deck_thickness_mm: float | None = Field(default=None, gt=0)
+    bulkhead_thickness_mm: float | None = Field(default=None, gt=0)
+
+
+class Structure(_Model):
+    """Generated structure for one shell, with the parameters it came from."""
+
+    shell_id: str
+    params: GeneratorParams
+    resolved: GeneratorParams = Field(description="params with every default filled in.")
+    members: list[Member]
+    mesh_url: str = Field(description="Binary glTF, one node per member (node name = id).")
+    compute_ms: float
+    issues: list[ShellIssue] = Field(default_factory=list)
+    revision: int = Field(description="Number of operations applied when this was generated.")
+
+
+class SetGeneratorParams(_Model):
+    """Replace the generator parameters (None fields fall back to defaults)."""
+
+    kind: Literal["set_generator_params"] = "set_generator_params"
+    params: GeneratorParams
+
+
+VesselOperation = Annotated[
+    SetFrameSpacing | SetLongitudinalSpacing | ResetGrid | SetGeneratorParams,
+    Field(discriminator="kind"),
+]
+
+
 class Vessel(_Model):
     id: str
     name: str
     shell: Shell | None = None
     grid: Grid | None = None
+    params: GeneratorParams | None = None
 
 
 class OperationAuthor(StrEnum):

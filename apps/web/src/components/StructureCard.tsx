@@ -1,0 +1,124 @@
+import type { GeneratorParams, Grid, Member, Structure } from '@keel/schema';
+import type { GridOp } from '../api';
+
+const KIND_LABEL: Record<string, string> = {
+  shell_plate: 'Huid',
+  deck_plate: 'Dek',
+  bulkhead: 'Schotten',
+  frame: 'Spanten',
+  web_frame: 'Webspanten',
+  longitudinal: 'Langsspanten',
+  girder: 'Zaathouten',
+};
+
+export function kindLabel(kind: string): string {
+  return KIND_LABEL[kind] ?? kind;
+}
+
+/** Counts per member kind, in display order. */
+export function countByKind(members: Member[]): [string, number][] {
+  const counts = new Map<string, number>();
+  for (const m of members) counts.set(m.kind, (counts.get(m.kind) ?? 0) + 1);
+  return Object.keys(KIND_LABEL)
+    .filter((k) => counts.has(k))
+    .map((k) => [k, counts.get(k)!]);
+}
+
+export function StructureCard({
+  structure,
+  grid,
+  busy,
+  onOperation,
+}: {
+  structure: Structure;
+  grid: Grid;
+  busy: boolean;
+  onOperation: (op: GridOp) => void;
+}) {
+  const p = structure.params;
+  const r = structure.resolved;
+  function set(patch: Partial<GeneratorParams>) {
+    onOperation({ kind: 'set_generator_params', params: { ...p, ...patch } });
+  }
+  return (
+    <div className="card">
+      <div className="card-title">Constructie</div>
+      <table className="zones">
+        <tbody>
+          <tr>
+            <td>Materiaal</td>
+            <td colSpan={2}>
+              <select
+                aria-label="Materiaal"
+                value={p.material}
+                disabled={busy}
+                onChange={(e) => set({ material: e.target.value as GeneratorParams['material'] })}
+              >
+                <option value="steel">Staal</option>
+                <option value="aluminium">Aluminium</option>
+              </select>
+            </td>
+          </tr>
+          {grid.frames.zones.map((z) => (
+            <tr key={z.id}>
+              <td>{z.name}</td>
+              <td colSpan={2}>
+                <select
+                  aria-label={`Systeem ${z.name}`}
+                  value={r.systems[z.id] ?? 'transverse'}
+                  disabled={busy}
+                  onChange={(e) =>
+                    set({
+                      systems: {
+                        ...p.systems,
+                        [z.id]: e.target.value as 'transverse' | 'longitudinal',
+                      },
+                    })
+                  }
+                >
+                  <option value="transverse">Dwarsgebouwd</option>
+                  <option value="longitudinal">Langsgebouwd</option>
+                </select>
+              </td>
+            </tr>
+          ))}
+          <tr>
+            <td>Webspant elke</td>
+            <td colSpan={2}>
+              <select
+                aria-label="Webspant elke"
+                value={p.web_frame_every}
+                disabled={busy}
+                onChange={(e) => set({ web_frame_every: Number(e.target.value) })}
+              >
+                {[2, 3, 4, 5, 6, 8].map((n) => (
+                  <option key={n} value={n}>
+                    {n} spanten
+                  </option>
+                ))}
+              </select>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div className="kinds">
+        {countByKind(structure.members).map(([k, n]) => (
+          <span key={k} className={`chip ${k}`}>
+            {kindLabel(k)} {n}
+          </span>
+        ))}
+      </div>
+      {structure.issues
+        .filter((i) => i.severity !== 'info')
+        .map((i) => (
+          <div key={i.code} className={`issue ${i.severity}`}>
+            {i.message}
+          </div>
+        ))}
+      <div className="muted small">
+        {r.frame_profile} spanten · {r.longitudinal_profile} langs · huid {r.shell_thickness_mm} mm
+        · {structure.compute_ms.toFixed(0)} ms
+      </div>
+    </div>
+  );
+}

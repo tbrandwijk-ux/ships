@@ -3,7 +3,7 @@
 AI-native cloud modeller for ship structure: the hull shell goes in, the internal
 structure comes out. See [docs/VISION.md](docs/VISION.md) and [docs/adr](docs/adr).
 
-**Status: iteration 1 (shell & grid).** Upload a STEP or IGES hull, see hull and deck faces, set the frame spacing per zone and the longitudinal spacing, and watch the grid lines on the shell update live.
+**Status: iteration 2 (structure generator).** Upload a closed STEP or IGES shell, set the grid, and generate the main structure (frames, web frames, longitudinals, bulkheads, girders, plating) from about 10 parameters. Click a member to see its scantlings.
 
 ## Run it
 

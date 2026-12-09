@@ -16,8 +16,10 @@ from keel_schema.models import (
     Project,
     ResetGrid,
     SetFrameSpacing,
+    SetGeneratorParams,
     SetLongitudinalSpacing,
     Shell,
+    Structure,
     Vessel,
 )
 
@@ -30,6 +32,8 @@ ROOT_MODELS: list[type[BaseModel]] = [
     SetFrameSpacing,
     SetLongitudinalSpacing,
     ResetGrid,
+    SetGeneratorParams,
+    Structure,
 ]
 
 
@@ -41,6 +45,8 @@ def _strip_property_titles(node: object) -> None:
             for prop in props.values():
                 if isinstance(prop, dict):
                     prop.pop("title", None)
+                    if "$ref" in prop:  # a described $ref makes json2ts emit a duplicate type
+                        prop.pop("description", None)
         for value in node.values():
             _strip_property_titles(value)
     elif isinstance(node, list):

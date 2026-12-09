@@ -8,6 +8,7 @@ import uuid
 from datetime import UTC, datetime
 
 from keel_schema import (
+    GeneratorParams,
     Grid,
     GridLine,
     GridLineKind,
@@ -17,8 +18,11 @@ from keel_schema import (
     OperationAuthor,
     ResetGrid,
     SetFrameSpacing,
+    SetGeneratorParams,
     SetLongitudinalSpacing,
     Shell,
+    Structure,
+    VesselOperation,
 )
 
 from keel_geometry import grid as gridlib
@@ -26,6 +30,7 @@ from keel_geometry.analysis import analyse, bounding_box, classify_parts
 from keel_geometry.shell_io import read_bytes, read_shape
 from keel_geometry.slicing import TriMesh, section, triangulate
 from keel_geometry.store import ShellStore
+from keel_geometry.structure.generate import generate
 from keel_geometry.tessellate import to_glb
 
 log = logging.getLogger("keel.geometry")
@@ -149,7 +154,7 @@ def grid_view(shell_id: str, store: ShellStore) -> GridView:
 
 def apply_operation(
     shell_id: str,
-    op: GridOperation,
+    op: VesselOperation | GridOperation,
     store: ShellStore,
     author: OperationAuthor = OperationAuthor.HUMAN,
     prompt: str | None = None,
@@ -161,6 +166,8 @@ def apply_operation(
         grid = gridlib.set_longitudinal_spacing(grid, op)
     elif isinstance(op, ResetGrid):
         grid = gridlib.default_grid(store.get(shell_id).bbox)
+    elif isinstance(op, SetGeneratorParams):
+        store.save_params(shell_id, op.params)
     store.save_grid(shell_id, grid)
     seq = len(store.operations(shell_id)) + 1
     store.append_operation(
@@ -176,3 +183,22 @@ def apply_operation(
         ),
     )
     return grid_view(shell_id, store)
+
+
+def get_params(shell_id: str, store: ShellStore) -> GeneratorParams:
+    return store.get_params(shell_id) or GeneratorParams()
+
+
+def structure(shell_id: str, store: ShellStore, force: bool = False) -> Structure:
+    """Current structure; regenerated when any operation was applied since the last run."""
+    revision = len(store.operations(shell_id))
+    cached = store.get_structure(shell_id)
+    if cached is not None and cached.revision == revision and not force:
+        return cached
+    shell = store.get(shell_id)
+    shape = read_shape(store.source_path(shell_id), shell.format)
+    result, glb = generate(
+        shell, shape, get_grid(shell_id, store), get_params(shell_id, store), revision
+    )
+    store.save_structure(result, glb)
+    return result

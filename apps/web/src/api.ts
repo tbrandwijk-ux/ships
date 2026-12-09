@@ -1,5 +1,7 @@
 import type {
   GridView,
+  SetGeneratorParams,
+  Structure,
   ResetGrid,
   SetFrameSpacing,
   SetLongitudinalSpacing,
@@ -26,7 +28,7 @@ export async function uploadShell(file: File, fetchImpl: typeof fetch = fetch): 
   return (await res.json()) as Shell;
 }
 
-export type GridOp = SetFrameSpacing | SetLongitudinalSpacing | ResetGrid;
+export type GridOp = SetFrameSpacing | SetLongitudinalSpacing | ResetGrid | SetGeneratorParams;
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -69,4 +71,11 @@ export async function fetchDemoShell(fetchImpl: typeof fetch = fetch): Promise<S
   const res = await fetchImpl('/api/demo');
   if (res.status === 404) return null;
   return json<Shell>(res);
+}
+
+export async function fetchStructure(
+  shellId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Structure> {
+  return json<Structure>(await fetchImpl(`/api/shells/${shellId}/structure`));
 }

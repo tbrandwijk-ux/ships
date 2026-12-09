@@ -8,7 +8,9 @@ from pathlib import Path
 from build123d import export_step
 
 from keel_geometry.shell_io import write_iges
+from keel_geometry.testhulls.midship import midship_block
 from keel_geometry.testhulls.wigley import wigley
+from keel_geometry.testhulls.yacht import yacht
 
 
 def main() -> None:
@@ -17,7 +19,9 @@ def main() -> None:
     hull = wigley()
     export_step(hull, str(out / "wigley.step"), timestamp="2026-01-01T00:00:00")
     write_iges(hull, out / "wigley.iges")
-    print(f"wrote {out / 'wigley.step'} and {out / 'wigley.iges'}")
+    export_step(yacht(), str(out / "yacht20.step"), timestamp="2026-01-01T00:00:00")
+    export_step(midship_block(), str(out / "midship.step"), timestamp="2026-01-01T00:00:00")
+    print(f"wrote wigley.step/.iges, yacht20.step and midship.step to {out}")
 
 
 if __name__ == "__main__":
