@@ -1,0 +1,20 @@
+{
+  "name": "@keel/schema",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "ts/index.ts",
+  "types": "ts/index.ts",
+  "scripts": {
+    "generate": "uv run keel-schema-export schema.json && json2ts -i schema.json -o ts/generated.ts --no-additionalProperties --bannerComment \"/* Generated from packages/schema (Pydantic). Do not edit; run pnpm --filter @keel/schema generate. */\" && prettier --write ts/generated.ts",
+    "typecheck": "tsc --noEmit -p .",
+    "lint": "echo 'schema: nothing to lint'",
+    "test": "echo 'schema: tested in Python'",
+    "build": "echo 'schema: source-only package'"
+  },
+  "devDependencies": {
+    "json-schema-to-typescript": "^15.0.3",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2"
+  }
+}

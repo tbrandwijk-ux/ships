@@ -1,0 +1,102 @@
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+}
+body {
+  font:
+    14px/1.4 system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  color: #1f2933;
+}
+.app {
+  position: relative;
+  height: 100%;
+}
+.top-left {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.brand {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 10px 12px;
+  min-width: 220px;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+}
+.card-title {
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.card-row {
+  color: #52606d;
+}
+.details {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 8px 0 0;
+}
+.details dt {
+  color: #7b8794;
+}
+.details dd {
+  margin: 0;
+}
+.bottom {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+}
+.primary {
+  border: 0;
+  border-radius: 20px;
+  padding: 10px 20px;
+  background: #1f2933;
+  color: #fff;
+}
+.primary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.link {
+  border: 0;
+  background: none;
+  padding: 4px 0 0;
+  color: #3e7cb1;
+}
+.issue {
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  margin-top: 4px;
+}
+.issue.warning {
+  background: #fff4d6;
+}
+.issue.error {
+  background: #fde2e1;
+}

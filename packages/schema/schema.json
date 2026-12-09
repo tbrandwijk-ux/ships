@@ -1,0 +1,335 @@
+{
+  "$comment": "Generated from keel_schema 0.1.0. Do not edit.",
+  "$defs": {
+    "BoundingBox": {
+      "additionalProperties": false,
+      "description": "Axis-aligned bounding box in millimetres, ship axes.",
+      "properties": {
+        "max": {
+          "$ref": "#/$defs/Vec3"
+        },
+        "min": {
+          "$ref": "#/$defs/Vec3"
+        }
+      },
+      "required": [
+        "min",
+        "max"
+      ],
+      "title": "BoundingBox",
+      "type": "object"
+    },
+    "HullFormat": {
+      "enum": [
+        "step",
+        "iges"
+      ],
+      "title": "HullFormat",
+      "type": "string"
+    },
+    "Operation": {
+      "additionalProperties": false,
+      "description": "One entry in the shared operation log (human and AI edits alike).\n\nNot used yet in iteration 0; defined now so the log format is fixed early.",
+      "properties": {
+        "author": {
+          "$ref": "#/$defs/OperationAuthor"
+        },
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "description": "Operation type, e.g. 'import_shell', 'set_frame_spacing'.",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "prompt": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "User prompt, when author is ai."
+        },
+        "seq": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "seq",
+        "author",
+        "kind",
+        "params",
+        "prompt",
+        "created_at"
+      ],
+      "title": "Operation",
+      "type": "object"
+    },
+    "OperationAuthor": {
+      "enum": [
+        "human",
+        "ai"
+      ],
+      "title": "OperationAuthor",
+      "type": "string"
+    },
+    "Project": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "operations": {
+          "items": {
+            "$ref": "#/$defs/Operation"
+          },
+          "type": "array"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "type": "string"
+        },
+        "vessels": {
+          "items": {
+            "$ref": "#/$defs/Vessel"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "id",
+        "name",
+        "vessels",
+        "operations"
+      ],
+      "title": "Project",
+      "type": "object"
+    },
+    "Shell": {
+      "additionalProperties": false,
+      "description": "The imported hull/deck/superstructure surfaces. Read-only after import.",
+      "properties": {
+        "bbox": {
+          "$ref": "#/$defs/BoundingBox"
+        },
+        "filename": {
+          "type": "string"
+        },
+        "format": {
+          "$ref": "#/$defs/HullFormat"
+        },
+        "id": {
+          "type": "string"
+        },
+        "import_ms": {
+          "type": "number"
+        },
+        "imported_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "issues": {
+          "items": {
+            "$ref": "#/$defs/ShellIssue"
+          },
+          "type": "array"
+        },
+        "mesh_url": {
+          "description": "URL of the binary glTF tessellation (metres, Y-up).",
+          "type": "string"
+        },
+        "stats": {
+          "$ref": "#/$defs/ShellStats"
+        },
+        "tessellation_ms": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "filename",
+        "format",
+        "imported_at",
+        "bbox",
+        "stats",
+        "issues",
+        "mesh_url",
+        "tessellation_ms",
+        "import_ms"
+      ],
+      "title": "Shell",
+      "type": "object"
+    },
+    "ShellIssue": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "description": "Stable machine-readable code, e.g. 'open_shell'.",
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "severity",
+        "code",
+        "message"
+      ],
+      "title": "ShellIssue",
+      "type": "object"
+    },
+    "ShellStats": {
+      "additionalProperties": false,
+      "properties": {
+        "closed": {
+          "description": "True if every shell in the import is closed (watertight).",
+          "type": "boolean"
+        },
+        "face_count": {
+          "type": "integer"
+        },
+        "shell_count": {
+          "type": "integer"
+        },
+        "solid_count": {
+          "type": "integer"
+        },
+        "surface_area_m2": {
+          "type": "number"
+        },
+        "volume_m3": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Enclosed volume, only when the shell is closed."
+        }
+      },
+      "required": [
+        "face_count",
+        "shell_count",
+        "solid_count",
+        "surface_area_m2",
+        "closed",
+        "volume_m3"
+      ],
+      "title": "ShellStats",
+      "type": "object"
+    },
+    "Vec3": {
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "z": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "title": "Vec3",
+      "type": "object"
+    },
+    "Vessel": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "shell": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Shell"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "shell"
+      ],
+      "title": "Vessel",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "BoundingBox": {
+      "$ref": "#/$defs/BoundingBox"
+    },
+    "HullFormat": {
+      "$ref": "#/$defs/HullFormat"
+    },
+    "Operation": {
+      "$ref": "#/$defs/Operation"
+    },
+    "OperationAuthor": {
+      "$ref": "#/$defs/OperationAuthor"
+    },
+    "Project": {
+      "$ref": "#/$defs/Project"
+    },
+    "Shell": {
+      "$ref": "#/$defs/Shell"
+    },
+    "ShellIssue": {
+      "$ref": "#/$defs/ShellIssue"
+    },
+    "ShellStats": {
+      "$ref": "#/$defs/ShellStats"
+    },
+    "Vec3": {
+      "$ref": "#/$defs/Vec3"
+    },
+    "Vessel": {
+      "$ref": "#/$defs/Vessel"
+    }
+  },
+  "title": "Keel",
+  "type": "object"
+}

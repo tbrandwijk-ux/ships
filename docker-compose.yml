@@ -1,0 +1,36 @@
+# Local stack: http://localhost:8080
+services:
+  web:
+    build: { context: ., dockerfile: apps/web/Dockerfile }
+    ports: ['8080:80']
+    depends_on:
+      geometry: { condition: service_healthy }
+
+  geometry:
+    build: { context: ., dockerfile: services/geometry/Dockerfile }
+    ports: ['8000:8000']
+    volumes: [geometry-data:/data]
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')",
+        ]
+      interval: 5s
+      retries: 20
+
+  # Not used yet in iteration 0. Projects and the operation log move here in iteration 3.
+  postgres:
+    image: postgres:17-alpine
+    profiles: ['db']
+    environment:
+      POSTGRES_USER: keel
+      POSTGRES_PASSWORD: keel
+      POSTGRES_DB: keel
+    volumes: [pg-data:/var/lib/postgresql/data]
+
+volumes:
+  geometry-data:
+  pg-data:
