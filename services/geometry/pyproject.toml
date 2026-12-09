@@ -11,6 +11,8 @@ dependencies = [
   "fastapi>=0.115",
   "uvicorn[standard]>=0.32",
   "python-multipart>=0.0.18",
+  # LLM client for the design agent (ADR 013). The bedrock extra adds SigV4 signing.
+  "anthropic[bedrock]>=2.18",
 ]
 
 [project.scripts]
