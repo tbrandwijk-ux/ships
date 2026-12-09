@@ -63,3 +63,10 @@ export async function applyOperation(
     }),
   );
 }
+
+/** The demo hull, or null when the service has none configured. */
+export async function fetchDemoShell(fetchImpl: typeof fetch = fetch): Promise<Shell | null> {
+  const res = await fetchImpl('/api/demo');
+  if (res.status === 404) return null;
+  return json<Shell>(res);
+}

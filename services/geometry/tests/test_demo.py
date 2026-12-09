@@ -36,3 +36,20 @@ def test_demo_password(store: ShellStore) -> None:
     assert client.get("/api/shells/nope", headers=_auth("wrong")).status_code == 401
     assert client.get("/api/shells/nope", headers={"Authorization": "Basic !!"}).status_code == 401
     assert client.get("/api/shells/nope", headers=_auth("sloep")).status_code == 404
+
+
+def test_demo_hull_is_imported_once(hulls_dir: Path, store: ShellStore) -> None:
+    client = TestClient(create_app(store, demo_hull=hulls_dir / "wigley.step"))
+    first = client.get("/api/demo")
+    assert first.status_code == 200, first.text
+    assert first.json()["filename"] == "wigley.step"
+    assert client.get("/api/demo").json()["id"] == first.json()["id"]
+    # A new app on the same store (a restart) reuses the imported shell.
+    again = TestClient(create_app(store, demo_hull=hulls_dir / "wigley.step"))
+    assert again.get("/api/demo").json()["id"] == first.json()["id"]
+    assert client.get(first.json()["mesh_url"]).status_code == 200
+
+
+def test_no_demo_hull(tmp_path: Path, store: ShellStore) -> None:
+    client = TestClient(create_app(store, demo_hull=tmp_path / "missing.step"))
+    assert client.get("/api/demo").status_code == 404

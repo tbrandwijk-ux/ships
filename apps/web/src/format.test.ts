@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { uploadShell } from './api';
+import { fetchDemoShell, uploadShell } from './api';
 import { mainDimensions } from './format';
 
 describe('mainDimensions', () => {
@@ -21,5 +21,12 @@ describe('uploadShell', () => {
     await expect(uploadShell(new File(['x'], 'a.3dm'), fakeFetch)).rejects.toThrow(
       'Unsupported file type',
     );
+  });
+});
+
+describe('fetchDemoShell', () => {
+  it('returns null when the service has no demo hull', async () => {
+    const fakeFetch = (async () => new Response('{}', { status: 404 })) as typeof fetch;
+    await expect(fetchDemoShell(fakeFetch)).resolves.toBeNull();
   });
 });
