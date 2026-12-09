@@ -18,7 +18,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "0.4.0"
+SCHEMA_VERSION = "0.4.1"
 
 
 class _Model(BaseModel):
@@ -261,10 +261,18 @@ class Member(_Model):
     web_height_mm: float | None = None
     profile: Profile | None = None
     area_m2: float | None = Field(default=None, description="Molded area of the member face.")
+    volume_m3: float | None = Field(default=None, description="Volume of the member solid.")
     source: MemberSource = MemberSource.GENERATED
     overridden: list[str] = Field(
         default_factory=list, description="Fields set by hand that override the generator."
     )
+
+
+class PlatingSide(StrEnum):
+    """Which side of the model surface the shell and deck plating lies on (ADR 010)."""
+
+    OUTSIDE = "outside"  # model = moulded line = inner side of plating (steel practice)
+    INSIDE = "inside"  # model = outer side of plating
 
 
 class GeneratorParams(_Model):
@@ -289,6 +297,7 @@ class GeneratorParams(_Model):
     shell_thickness_mm: float | None = Field(default=None, gt=0)
     deck_thickness_mm: float | None = Field(default=None, gt=0)
     bulkhead_thickness_mm: float | None = Field(default=None, gt=0)
+    plating_side: PlatingSide = PlatingSide.OUTSIDE
 
 
 class Structure(_Model):

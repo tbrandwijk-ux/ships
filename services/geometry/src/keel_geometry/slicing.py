@@ -2,7 +2,7 @@
 
 Why a mesh and not exact B-rep sections (ADR 006): exact OCCT plane sections cost
 ~25-60 ms per plane on a modest hull (8 s for 150 frames), far from "live". The mesh used
-here is OCCT's own triangulation at a chordal deviation of 1e-4 of the diagonal; on the
+here is OCCT's own triangulation at a chordal deviation of 2e-5 of the diagonal; on the
 Wigley hull the midship girth differs < 0.05 % from the analytic value. Members generated in
 iteration 2 use exact sections.
 """
@@ -16,10 +16,11 @@ from build123d import Shape
 from numpy.typing import NDArray
 from OCP.BRep import BRep_Tool
 from OCP.BRepMesh import BRepMesh_IncrementalMesh
+from OCP.TopAbs import TopAbs_REVERSED
 from OCP.TopLoc import TopLoc_Location
 
-RELATIVE_DEFLECTION = 1e-4
-ANGULAR_DEFLECTION = 0.2
+RELATIVE_DEFLECTION = 2e-5
+ANGULAR_DEFLECTION = 0.05
 
 
 @dataclass(frozen=True)
@@ -36,9 +37,11 @@ class TriMesh:
         return cls(vertices=data["vertices"], triangles=data["triangles"])
 
 
-def triangulate(shape: Shape) -> TriMesh:
-    deflection = max(shape.bounding_box().diagonal * RELATIVE_DEFLECTION, 0.1)
-    BRepMesh_IncrementalMesh(shape.wrapped, deflection, False, ANGULAR_DEFLECTION, True)
+def triangulate(
+    shape: Shape, relative: float = RELATIVE_DEFLECTION, angular: float = ANGULAR_DEFLECTION
+) -> TriMesh:
+    deflection = max(shape.bounding_box().diagonal * relative, 0.1)
+    BRepMesh_IncrementalMesh(shape.wrapped, deflection, False, angular, True)
     verts: list[NDArray[np.float64]] = []
     tris: list[NDArray[np.int64]] = []
     offset = 0
@@ -54,6 +57,8 @@ def triangulate(shape: Shape) -> TriMesh:
             p = tri.Node(i + 1).Transformed(trsf)
             v[i] = (p.X(), p.Y(), p.Z())
         t = np.array([tri.Triangle(i + 1).Get() for i in range(tri.NbTriangles())], np.int64)
+        if face.wrapped.Orientation() == TopAbs_REVERSED:
+            t = t[:, ::-1]  # keep triangle normals pointing out of the solid
         verts.append(v)
         tris.append(t - 1 + offset)
         offset += n

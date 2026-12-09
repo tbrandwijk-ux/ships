@@ -138,6 +138,12 @@ export function MemberCard({
               <td>{member.area_m2.toFixed(2)} m²</td>
             </tr>
           )}
+          {member.volume_m3 != null && (
+            <tr>
+              <td>Gewicht</td>
+              <td>{formatWeight(member.volume_m3 * DENSITY[member.material])}</td>
+            </tr>
+          )}
         </tbody>
       </table>
       {editable && (
@@ -165,4 +171,11 @@ export function MemberCard({
       )}
     </div>
   );
+}
+
+/** kg/m³. ASSUMPTION: mild steel and 5xxx aluminium. */
+const DENSITY: Record<string, number> = { steel: 7850, aluminium: 2700 };
+
+function formatWeight(kg: number): string {
+  return kg >= 1000 ? `${(kg / 1000).toFixed(2)} t` : `${kg.toFixed(0)} kg`;
 }

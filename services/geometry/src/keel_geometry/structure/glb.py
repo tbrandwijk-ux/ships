@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import NDArray
 
 from keel_geometry.slicing import TriMesh
 
@@ -27,6 +28,20 @@ class Node:
 
 def _pad(b: bytes, fill: bytes = b"\x00") -> bytes:
     return b + fill * ((4 - len(b) % 4) % 4)
+
+
+def _vertex_normals(pos: NDArray[np.float32], tris: NDArray[np.int64]) -> NDArray[np.float32]:
+    """Area-weighted vertex normals. Vertices are shared within one B-rep face only, so this
+    is smooth across a curved face and sharp at plate edges, like a CAD viewer."""
+    a, b, c = pos[tris[:, 0]], pos[tris[:, 1]], pos[tris[:, 2]]
+    fn = np.cross(b - a, c - a)
+    vn = np.zeros_like(pos)
+    for k in range(3):
+        np.add.at(vn, tris[:, k], fn)
+    length = np.linalg.norm(vn, axis=1, keepdims=True)
+    length[length == 0] = 1.0
+    out: NDArray[np.float32] = (vn / length).astype(np.float32)
+    return out
 
 
 def write_glb(
@@ -65,6 +80,11 @@ def write_glb(
             }
         )
         pa = len(accessors) - 1
+        nv = add_view(_vertex_normals(pos, node.mesh.triangles).tobytes(), 34962)
+        accessors.append(
+            {"bufferView": nv, "componentType": 5126, "count": len(pos), "type": "VEC3"}
+        )
+        na = len(accessors) - 1
         iv = add_view(idx.tobytes(), 34963)
         accessors.append(
             {"bufferView": iv, "componentType": 5125, "count": len(idx), "type": "SCALAR"}
@@ -73,7 +93,11 @@ def write_glb(
         meshes.append(
             {
                 "primitives": [
-                    {"attributes": {"POSITION": pa}, "indices": ia, "material": node.material}
+                    {
+                        "attributes": {"POSITION": pa, "NORMAL": na},
+                        "indices": ia,
+                        "material": node.material,
+                    }
                 ]
             }
         )
@@ -92,8 +116,8 @@ def write_glb(
                 **({"alphaMode": "BLEND"} if rgba[3] < 1 else {}),
                 "pbrMetallicRoughness": {
                     "baseColorFactor": list(rgba),
-                    "metallicFactor": 0.1,
-                    "roughnessFactor": 0.7,
+                    "metallicFactor": 0.35,
+                    "roughnessFactor": 0.55,
                 },
             }
             for name, rgba in materials

@@ -1,11 +1,13 @@
 import { useBounds, useGLTF } from '@react-three/drei';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { addEdges } from './Studio';
 
 const hullMaterial = new THREE.MeshStandardMaterial({
-  color: '#c9d3dc',
-  metalness: 0.1,
-  roughness: 0.6,
+  color: '#c3ccd6',
+  metalness: 0.3,
+  roughness: 0.45,
+  envMapIntensity: 0.7,
   side: THREE.DoubleSide,
   // Push the surface back a little so grid lines on it don't z-fight.
   polygonOffset: true,
@@ -22,7 +24,11 @@ export function HullModel({ url, visible = true }: { url: string; visible?: bool
   const object = useMemo(() => {
     const clone = scene.clone(true);
     clone.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = hullMaterial;
+      const mesh = o as THREE.Mesh;
+      if (mesh.isMesh && !mesh.userData.edges) {
+        mesh.material = hullMaterial;
+        addEdges(mesh, '#3b4652', 0.55);
+      }
     });
     return clone;
   }, [scene]);

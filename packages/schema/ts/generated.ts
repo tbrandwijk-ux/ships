@@ -4,6 +4,10 @@ export type PlaneAxis = 'x' | 'y' | 'z';
 export type MemberKind =
   'shell_plate' | 'deck_plate' | 'bulkhead' | 'frame' | 'web_frame' | 'longitudinal' | 'girder';
 export type Material = 'steel' | 'aluminium';
+/**
+ * Which side of the model surface the shell and deck plating lies on (ADR 010).
+ */
+export type PlatingSide = 'outside' | 'inside';
 export type StructuralSystem = 'transverse' | 'longitudinal';
 export type GridLineKind = 'frame' | 'buttock' | 'waterline';
 export type HullFormat = 'step' | 'iges';
@@ -12,6 +16,10 @@ export type ProfileType = 'HP' | 'L' | 'T' | 'FB';
 export type MemberSource = 'generated' | 'manual';
 export type MemberSource1 = 'generated' | 'manual';
 export type OperationAuthor = 'human' | 'ai';
+/**
+ * Which side of the model surface the shell and deck plating lies on (ADR 010).
+ */
+export type PlatingSide1 = 'outside' | 'inside';
 export type ShellPartKind = 'hull' | 'deck';
 
 export interface Keel {
@@ -38,6 +46,7 @@ export interface Keel {
   OperationAuthor?: OperationAuthor;
   OverrideMember?: OverrideMember;
   PlaneAxis?: PlaneAxis;
+  PlatingSide?: PlatingSide1;
   Profile?: Profile;
   ProfileType?: ProfileType;
   Project?: Project;
@@ -138,6 +147,7 @@ export interface GeneratorParams {
   girder_y_mm: number[] | null;
   longitudinal_profile: string | null;
   material: Material;
+  plating_side: PlatingSide;
   shell_thickness_mm: number | null;
   /**
    * Structural system per zone id; missing = default.
@@ -232,6 +242,10 @@ export interface Member {
   profile: Profile | null;
   source: MemberSource;
   thickness_mm: number | null;
+  /**
+   * Volume of the member solid.
+   */
+  volume_m3: number | null;
   web_height_mm: number | null;
   zone_id: string | null;
 }

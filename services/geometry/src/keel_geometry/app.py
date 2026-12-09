@@ -31,6 +31,7 @@ from keel_geometry.demo import default_demo_hull, demo_shell
 from keel_geometry.grid import GridError
 from keel_geometry.service import (
     apply_operation,
+    ensure_meshes,
     grid_view,
     import_shell,
     operations,
@@ -149,18 +150,19 @@ def create_app(
     def get_demo() -> Shell:
         if demo_hull is None or not demo_hull.exists():
             raise HTTPException(404, "No demo hull configured.")
-        return demo_shell(shell_store, demo_hull)
+        return ensure_meshes(demo_shell(shell_store, demo_hull).id, shell_store)
 
     @app.get("/api/shells/{shell_id}")
     def get_shell(shell_id: str) -> Shell:
         try:
-            return shell_store.get(shell_id)
+            return ensure_meshes(shell_id, shell_store)
         except KeyError as exc:
             raise HTTPException(404, "Shell not found.") from exc
 
     @app.get("/api/shells/{shell_id}/mesh.glb")
     def get_mesh(shell_id: str) -> FileResponse:
         try:
+            ensure_meshes(shell_id, shell_store)
             path = shell_store.mesh_path(shell_id)
         except KeyError as exc:
             raise HTTPException(404, "Shell not found.") from exc

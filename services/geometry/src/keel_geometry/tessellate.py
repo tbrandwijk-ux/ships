@@ -6,10 +6,11 @@ from pathlib import Path
 
 from build123d import Shape, Unit, export_gltf
 
-# Chordal deviation relative to the model size. 1e-4 of the diagonal is ~14 mm on a
-# 100 m ship: smooth enough to judge fairness by eye, small enough to load fast.
-RELATIVE_DEFLECTION = 1e-4
-ANGULAR_DEFLECTION = 0.2
+# Chordal deviation relative to the model size: 2e-5 of the diagonal is ~2 mm on a 100 m
+# ship, plus at most ~3 degrees between facets, so the shading is smooth enough to judge
+# fairness by eye and the grid lines (cut from the same settings) lie on the surface.
+RELATIVE_DEFLECTION = 2e-5
+ANGULAR_DEFLECTION = 0.05
 
 
 def to_glb(shape: Shape, path: Path) -> None:
