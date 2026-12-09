@@ -20,6 +20,7 @@ from keel_schema import (
     GridView,
     Operation,
     Profile,
+    RuleReport,
     Shell,
     Structure,
     VesselOperation,
@@ -36,6 +37,7 @@ from keel_geometry.service import (
     import_shell,
     operations,
     redo,
+    rules,
     structure,
     undo,
 )
@@ -205,6 +207,13 @@ def create_app(
     def get_structure(shell_id: str) -> Structure:
         try:
             return structure(shell_id, shell_store)
+        except KeyError as exc:
+            raise HTTPException(404, "Shell not found.") from exc
+
+    @app.get("/api/shells/{shell_id}/rules")
+    def get_rules(shell_id: str) -> RuleReport:
+        try:
+            return rules(shell_id, shell_store)
         except KeyError as exc:
             raise HTTPException(404, "Shell not found.") from exc
 

@@ -11,4 +11,4 @@ Read `docs/VISION.md` (product brief, in Dutch) and `docs/adr/` before larger ch
   `pnpm --filter @keel/schema generate`. Never edit `ts/generated.ts` by hand.
 - Keep the UI minimal: no new panel unless an iteration goal asks for it.
 - Checks: `uv run ruff check . && uv run ruff format --check . && uv run mypy packages/schema/src services/geometry/src && uv run pytest`
-  and `pnpm lint && pnpm typecheck && pnpm test`.
+  and `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test` (format:check covers Markdown too).

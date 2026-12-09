@@ -12,3 +12,11 @@ export function mainDimensions(bbox: BoundingBox): { length: number; beam: numbe
 export function metres(value: number): string {
   return `${value.toLocaleString('nl-NL', { maximumFractionDigits: 2 })} m`;
 }
+
+/** Dutch number formatting with a fixed number of decimals. */
+export function formatNumber(value: number, digits = 1): string {
+  return value.toLocaleString('nl-NL', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}

@@ -19,9 +19,11 @@ from keel_schema.models import (
     Project,
     ResetGrid,
     RestoreMember,
+    RuleReport,
     SetFrameSpacing,
     SetGeneratorParams,
     SetLongitudinalSpacing,
+    SetRuleParams,
     Shell,
     Structure,
     Vessel,
@@ -42,6 +44,8 @@ ROOT_MODELS: list[type[BaseModel]] = [
     DeleteMember,
     RestoreMember,
     AddMember,
+    SetRuleParams,
+    RuleReport,
 ]
 
 

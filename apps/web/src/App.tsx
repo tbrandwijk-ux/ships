@@ -1,10 +1,11 @@
-import type { GridView, Profile, Shell, Structure } from '@keel/schema';
-import { useEffect, useRef, useState } from 'react';
+import type { GridView, Profile, RuleReport, Shell, Structure } from '@keel/schema';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyOperation,
   fetchDemoShell,
   fetchGrid,
   fetchProfiles,
+  fetchRules,
   fetchStructure,
   redo,
   undo,
@@ -12,6 +13,8 @@ import {
   type GridOp,
 } from './api';
 import { MemberCard } from './components/MemberCard';
+import { RulesCard } from './components/RulesCard';
+import { checksFor, memberColors } from './rules';
 import { StructureCard } from './components/StructureCard';
 import { GridCard } from './components/GridCard';
 import { ShellCard } from './components/ShellCard';
@@ -24,6 +27,8 @@ export function App() {
   const [structure, setStructure] = useState<Structure | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [showRules, setShowRules] = useState(false);
+  const [rules, setRules] = useState<RuleReport | null>(null);
 
   useEffect(() => {
     fetchProfiles()
@@ -73,6 +78,23 @@ export function App() {
     };
   }, [shell]);
 
+  // Keep the rule check in step with the structure while it is shown.
+  const stateKey = structure?.state_key ?? null;
+  useEffect(() => {
+    if (!shell || !stateKey || !showRules) return;
+    let cancelled = false;
+    fetchRules(shell.id)
+      .then((r) => !cancelled && setRules(r))
+      .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [shell, stateKey, showRules]);
+  const colors = useMemo(
+    () => (showRules && rules && rules.state_key === stateKey ? memberColors(rules) : null),
+    [showRules, rules, stateKey],
+  );
+
   async function onFile(file: File | undefined) {
     if (!file) return;
     const s = await run(() => uploadShell(file));
@@ -80,6 +102,7 @@ export function App() {
       setGrid(null);
       setStructure(null);
       setSelected(null);
+      setRules(null);
       setShell(s);
     }
     if (input.current) input.current.value = '';
@@ -138,6 +161,7 @@ export function App() {
         structureUrl={structure?.mesh_url ?? null}
         selected={selected}
         onSelect={setSelected}
+        memberColors={colors}
       />
       <div className="top-left">
         <span className="brand">Keel</span>
@@ -159,6 +183,15 @@ export function App() {
             onOperation={(op) => void onOperation(op)}
           />
         )}
+        {structure && (
+          <RulesCard
+            report={rules && rules.state_key === stateKey ? rules : null}
+            visible={showRules}
+            busy={busy}
+            onToggle={() => setShowRules(!showRules)}
+            onOperation={(op) => void onOperation(op)}
+          />
+        )}
       </div>
       {member && (
         <div className="top-right">
@@ -168,6 +201,7 @@ export function App() {
             busy={busy}
             onOperation={(op) => void onOperation(op)}
             onClose={() => setSelected(null)}
+            checks={showRules ? checksFor(rules, member.id) : []}
           />
         </div>
       )}
