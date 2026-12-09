@@ -121,9 +121,11 @@ def build_all(
 
 
 def as_solid(shape: Shape) -> Solid | None:
+    """The hull solid: the only solid, or the largest one when the file also holds
+    superstructure solids (e.g. the superyacht test hull, ADR 009)."""
     solids = shape.solids()
     if solids:
-        return solids[0] if len(solids) == 1 else None
+        return max(solids, key=lambda s: abs(s.volume))
     shells = shape.shells()
     if len(shells) == 1 and is_closed(shells[0]):
         return Solid(shells[0])
@@ -134,17 +136,18 @@ def _plate_faces(shape: Shape, shell: Shell) -> dict[ShellPartKind, list[Face]]:
     # Same rule as analysis.classify_parts, applied to faces.
     from keel_geometry.analysis import DECK_NORMAL_MIN_Z
 
-    bb = shape.bounding_box()
-    mid_z = (bb.min.Z + bb.max.Z) / 2
     out: dict[ShellPartKind, list[Face]] = {ShellPartKind.HULL: [], ShellPartKind.DECK: []}
-    for f in shape.faces():
-        c = f.center()
-        try:
-            nz = f.normal_at(c).Z
-        except Exception:
-            nz = 0.0
-        kind = ShellPartKind.DECK if nz >= DECK_NORMAL_MIN_Z and mid_z < c.Z else ShellPartKind.HULL
-        out[kind].append(f)
+    for body in shape.solids() or [shape]:
+        bb = body.bounding_box()
+        mid_z = (bb.min.Z + bb.max.Z) / 2
+        for f in body.faces():
+            c = f.center()
+            try:
+                nz = f.normal_at(c).Z
+            except Exception:
+                nz = 0.0
+            is_deck = nz >= DECK_NORMAL_MIN_Z and mid_z < c.Z
+            out[ShellPartKind.DECK if is_deck else ShellPartKind.HULL].append(f)
     return out
 
 

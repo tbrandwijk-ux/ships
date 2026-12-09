@@ -108,3 +108,11 @@ def test_import_and_grid(hulls_dir: Path, store: ShellStore) -> None:
     zs = [z for poly in mid.polylines for z in poly[2::3]]
     assert min(zs) == pytest.approx(0, abs=50)
     assert max(zs) == pytest.approx(10_100, abs=1)
+
+
+def test_generator_uses_hull_solid_and_main_deck(yacht: Compound) -> None:
+    from keel_geometry.structure.generate import as_solid
+
+    hull = as_solid(yacht)
+    assert hull is not None
+    assert hull.volume == pytest.approx(_part(yacht, "hull").volume)
