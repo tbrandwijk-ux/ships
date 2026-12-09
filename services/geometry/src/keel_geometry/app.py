@@ -15,13 +15,13 @@ from fastapi import Body, FastAPI, File, HTTPException, Request, Response, Uploa
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
-from keel_schema import SCHEMA_VERSION, GridOperation, GridView, Operation, Shell
+from keel_schema import SCHEMA_VERSION, GridView, Operation, Shell, Structure, VesselOperation
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Scope
 
 from keel_geometry.demo import default_demo_hull, demo_shell
 from keel_geometry.grid import GridError
-from keel_geometry.service import apply_operation, grid_view, import_shell
+from keel_geometry.service import apply_operation, grid_view, import_shell, structure
 from keel_geometry.shell_io import ImportFailedError, UnsupportedFormatError
 from keel_geometry.store import ShellStore
 
@@ -152,13 +152,30 @@ def create_app(
             raise HTTPException(404, "Shell not found.") from exc
 
     @app.post("/api/shells/{shell_id}/operations")
-    def post_operation(shell_id: str, op: Annotated[GridOperation, Body()]) -> GridView:
+    def post_operation(shell_id: str, op: Annotated[VesselOperation, Body()]) -> GridView:
         try:
             return apply_operation(shell_id, op, shell_store)
         except KeyError as exc:
             raise HTTPException(404, "Shell not found.") from exc
         except GridError as exc:
             raise HTTPException(422, str(exc)) from exc
+
+    @app.get("/api/shells/{shell_id}/structure")
+    def get_structure(shell_id: str) -> Structure:
+        try:
+            return structure(shell_id, shell_store)
+        except KeyError as exc:
+            raise HTTPException(404, "Shell not found.") from exc
+
+    @app.get("/api/shells/{shell_id}/structure.glb")
+    def get_structure_mesh(shell_id: str) -> FileResponse:
+        try:
+            path = shell_store.members_mesh_path(shell_id)
+        except KeyError as exc:
+            raise HTTPException(404, "Shell not found.") from exc
+        if not path.exists():
+            raise HTTPException(404, "No structure generated yet.")
+        return FileResponse(path, media_type="model/gltf-binary")
 
     @app.get("/api/shells/{shell_id}/operations")
     def list_operations(shell_id: str) -> list[Operation]:

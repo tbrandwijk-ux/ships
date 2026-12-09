@@ -3,7 +3,7 @@
 A more realistic test model than the Wigley hull: transom stern, raked stem with a flared
 bow, rising keel line aft and forward, a main deck with sheer, and a two-tier deckhouse.
 Generated in code (own work, licence-free). It is a plausible shape, not a designed yacht:
-the numbers below are rough proportions, see ADR 007 for every ASSUMPTION.
+the numbers below are rough proportions, see ADR 009 for every ASSUMPTION.
 
 Coordinates (ADR 004): millimetres, x forward from the transom (x = 0), y to port, z up from
 the baseline (underside of keel). Output is a compound of named solids, so the parts are
@@ -38,7 +38,7 @@ from build123d import (
 
 @dataclass(frozen=True)
 class YachtParams:
-    """Main dimensions in mm. ASSUMPTION (ADR 007): rough 50 m motor-yacht proportions."""
+    """Main dimensions in mm. ASSUMPTION (ADR 009): rough 50 m motor-yacht proportions."""
 
     loa: float = 50_000.0  # transom to top of stem
     forefoot_x: float = 46_500.0  # where the keel line meets the stem
@@ -161,7 +161,7 @@ class House:
     side_inset: float  # how far each side top sits inboard (tumblehome)
 
 
-# ASSUMPTION (ADR 007): deckhouse on the main deck from 30 % to 74 % of LOA, bridge deck
+# ASSUMPTION (ADR 009): deckhouse on the main deck from 30 % to 74 % of LOA, bridge deck
 # house on top of it, each about 2.6 m deck-to-deck.
 MAIN_HOUSE = House(
     x_aft=14_000.0,

@@ -1,6 +1,15 @@
-import type { GridView, Shell } from '@keel/schema';
+import type { GridView, Shell, Structure } from '@keel/schema';
 import { useEffect, useRef, useState } from 'react';
-import { applyOperation, fetchDemoShell, fetchGrid, uploadShell, type GridOp } from './api';
+import {
+  applyOperation,
+  fetchDemoShell,
+  fetchGrid,
+  fetchStructure,
+  uploadShell,
+  type GridOp,
+} from './api';
+import { MemberCard } from './components/MemberCard';
+import { StructureCard } from './components/StructureCard';
 import { GridCard } from './components/GridCard';
 import { ShellCard } from './components/ShellCard';
 import { Viewport } from './components/Viewport';
@@ -9,6 +18,8 @@ export function App() {
   const [shell, setShell] = useState<Shell | null>(null);
   const [grid, setGrid] = useState<GridView | null>(null);
   const [showGrid, setShowGrid] = useState(true);
+  const [structure, setStructure] = useState<Structure | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -57,6 +68,8 @@ export function App() {
     const s = await run(() => uploadShell(file));
     if (s) {
       setGrid(null);
+      setStructure(null);
+      setSelected(null);
       setShell(s);
     }
     if (input.current) input.current.value = '';
@@ -66,13 +79,29 @@ export function App() {
     if (!shell) return;
     const g = await run(() => applyOperation(shell.id, op));
     if (g) setGrid(g);
+    // Keep a shown structure in step with the grid and parameters.
+    if (g && structure) await generate();
   }
+
+  async function generate() {
+    if (!shell) return;
+    const s = await run(() => fetchStructure(shell.id));
+    if (s) {
+      setStructure(s);
+      setShowGrid(false);
+    }
+  }
+
+  const member = structure?.members.find((m) => m.id === selected) ?? null;
 
   return (
     <div className="app">
       <Viewport
         meshUrl={shell?.mesh_url ?? null}
         gridLines={showGrid && grid ? grid.lines : null}
+        structureUrl={structure?.mesh_url ?? null}
+        selected={selected}
+        onSelect={setSelected}
       />
       <div className="top-left">
         <span className="brand">Keel</span>
@@ -86,12 +115,40 @@ export function App() {
             onOperation={(op) => void onOperation(op)}
           />
         )}
+        {structure && grid && (
+          <StructureCard
+            structure={structure}
+            grid={grid.grid}
+            busy={busy}
+            onOperation={(op) => void onOperation(op)}
+          />
+        )}
       </div>
+      {member && (
+        <div className="top-right">
+          <MemberCard member={member} onClose={() => setSelected(null)} />
+        </div>
+      )}
       <div className="bottom">
         {error && <div className="issue error">{error}</div>}
-        <button className="primary" disabled={busy} onClick={() => input.current?.click()}>
-          {busy && !shell ? 'Bezig…' : shell ? 'Andere romp laden' : 'Romp laden (STEP / IGES)'}
-        </button>
+        <div className="row">
+          {shell && (
+            <button
+              className="primary"
+              disabled={busy}
+              onClick={() => (structure ? setStructure(null) : void generate())}
+            >
+              {busy && !structure
+                ? 'Genereren…'
+                : structure
+                  ? 'Alleen romp'
+                  : 'Genereer constructie'}
+            </button>
+          )}
+          <button className="secondary" disabled={busy} onClick={() => input.current?.click()}>
+            {busy && !shell ? 'Bezig…' : shell ? 'Andere romp laden' : 'Romp laden (STEP / IGES)'}
+          </button>
+        </div>
         <input
           ref={input}
           type="file"

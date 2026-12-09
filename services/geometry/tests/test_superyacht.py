@@ -1,4 +1,4 @@
-"""Superyacht test hull: generator, committed STEP file, import and grid (ADR 007)."""
+"""Superyacht test hull: generator, committed STEP file, import and grid (ADR 009)."""
 
 from pathlib import Path
 
@@ -42,7 +42,7 @@ def test_main_dimensions(yacht: Compound) -> None:
 
 
 def test_plausible_displacement(yacht: Compound) -> None:
-    # ASSUMPTION (ADR 007): a 50 m displacement motor yacht displaces roughly 450-700 t.
+    # ASSUMPTION (ADR 009): a 50 m displacement motor yacht displaces roughly 450-700 t.
     hull = _part(yacht, "hull")
     T = DEFAULT.draft
     below = hull.intersect(Pos(DEFAULT.loa / 2, 0, T / 2) * Box(2 * DEFAULT.loa, 20_000, T))

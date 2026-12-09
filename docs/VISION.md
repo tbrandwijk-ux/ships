@@ -30,6 +30,11 @@ Een cloud-based, lean, AI-native 3D-modeller **specifiek voor scheepsconstructie
 
 **Non-goals voor de eerste versies:** romp-fairing/ontwerp (we importeren de romp), outfitting/piping/elektra, nesting en productie-output, FEA, klassegoedkeuring, multi-user realtime samenwerking.
 
+**Scope-aanscherping (9 dec 2026, ADR 008):** het startpunt is een **compleet huidmodel inclusief opbouw**. Rompontwerp en fairing vallen erbuiten. Keel volgt de gebruikelijke fases in de scheepsbouw:
+1. *Basic (klasse-)engineering:* **hoofdconstructie**. Dit is fase 1 van Keel (iteraties 2 t/m 5).
+2. *Detail engineering:* knieën en eindverbindingen, uitsparingen, lasholletjes, watergaten, luchtgaten, kragen, opdelingen (naden en stuiken), las- en diktecorrecties. Dit is fase 2 van Keel.
+3. *Productie-engineering:* de huid en constructie opdelen in onderdelen die binnen het beschikbare plaatmateriaal en de nesting passen, toeslagen, afschuiningen, snijdata en stuklijsten. Dit is fase 3 van Keel.
+
 ## 3. Vooronderzoek (dec 2026)
 
 ### Kernel: OpenCascade (OCCT 8.0.x)
@@ -111,7 +116,11 @@ Start met **ISO 12215-5** (tot 24 m) voor staal en aluminium. Elke check retourn
 - **4 Regelmotor v1:** ISO 12215-5, staal/alu, ±2 % tegen handberekening.
 - **5 AI-agent v1:** DSL + tools, agent-loop met regelcheck-feedback, logging voorstel → correctie.
 - **6 Data & leren:** importer voor de aangeleverde dataset, retrieval, evaluatie.
-- **Backlog:** opbouwconstructie, uitsparingen en knieën, composiet, klassebureau-regels, gewicht/zwaartepunt, STEP/DXF-export, samenwerking, `occt-wasm`.
+- **Daarna, per fase (ADR 008):**
+  - *Hoofdconstructie afronden:* opbouwconstructie, dubbele bodem, dekdragers en pijlers, gewicht en zwaartepunt, composiet, klassebureau-regels.
+  - *Detail engineering:* knieën en eindverbindingen, uitsparingen en kragen, lasholletjes, water- en luchtgaten, naden en stuiken, las- en diktecorrecties.
+  - *Productie-engineering:* onderdelen en samenstellingen, plaatopdeling naar beschikbaar materiaal, nesting, toeslagen en afschuiningen, snijdata (DXF/NC), stuklijsten.
+  - *Platform:* samenwerking, `occt-wasm` in de browser.
 
 ## 10. Werkafspraken
 

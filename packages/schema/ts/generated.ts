@@ -1,7 +1,14 @@
 /* Generated from packages/schema (Pydantic). Do not edit; run pnpm --filter @keel/schema generate. */
 
+export type Material = 'steel' | 'aluminium';
+export type StructuralSystem = 'transverse' | 'longitudinal';
 export type GridLineKind = 'frame' | 'buttock' | 'waterline';
 export type HullFormat = 'step' | 'iges';
+export type Material1 = 'steel' | 'aluminium';
+export type MemberKind =
+  'shell_plate' | 'deck_plate' | 'bulkhead' | 'frame' | 'web_frame' | 'longitudinal' | 'girder';
+export type PlaneAxis = 'x' | 'y' | 'z';
+export type ProfileType = 'HP' | 'L' | 'T' | 'FB';
 export type OperationAuthor = 'human' | 'ai';
 export type ShellPartKind = 'hull' | 'deck';
 
@@ -9,23 +16,34 @@ export interface Keel {
   BoundingBox?: BoundingBox;
   Frame?: Frame;
   FrameTable?: FrameTable;
+  GeneratorParams?: GeneratorParams;
   Grid?: Grid;
   GridLine?: GridLine;
   GridLineKind?: GridLineKind;
   GridView?: GridView;
   HullFormat?: HullFormat;
   LongitudinalTable?: LongitudinalTable;
+  Material?: Material1;
+  Member?: Member;
+  MemberKind?: MemberKind;
+  MemberPlane?: MemberPlane;
   Operation?: Operation;
   OperationAuthor?: OperationAuthor;
+  PlaneAxis?: PlaneAxis;
+  Profile?: Profile;
+  ProfileType?: ProfileType;
   Project?: Project;
   ResetGrid?: ResetGrid;
   SetFrameSpacing?: SetFrameSpacing;
+  SetGeneratorParams?: SetGeneratorParams;
   SetLongitudinalSpacing?: SetLongitudinalSpacing;
   Shell?: Shell;
   ShellIssue?: ShellIssue;
   ShellPart?: ShellPart;
   ShellPartKind?: ShellPartKind;
   ShellStats?: ShellStats;
+  StructuralSystem?: StructuralSystem;
+  Structure?: Structure;
   Vec3?: Vec3;
   Vessel?: Vessel;
   Zone?: Zone;
@@ -68,6 +86,36 @@ export interface Zone {
    * Last frame of the zone (inclusive boundary).
    */
   to_frame: number;
+}
+/**
+ * The ~10 parameters the deterministic generator needs. None = derive a default.
+ *
+ * ASSUMPTIONS for all defaults are listed in ADR 007.
+ */
+export interface GeneratorParams {
+  bulkhead_frames: number[] | null;
+  bulkhead_thickness_mm: number | null;
+  deck_thickness_mm: number | null;
+  /**
+   * Catalogue designation.
+   */
+  frame_profile: string | null;
+  girder_height_mm: number | null;
+  /**
+   * Bottom girders incl. centre girder (y = 0).
+   */
+  girder_y_mm: number[] | null;
+  longitudinal_profile: string | null;
+  material: Material;
+  shell_thickness_mm: number | null;
+  /**
+   * Structural system per zone id; missing = default.
+   */
+  systems: {
+    [k: string]: StructuralSystem;
+  };
+  web_frame_every: number;
+  web_frame_height_mm: number | null;
 }
 export interface Grid {
   frames: FrameTable;
@@ -116,6 +164,52 @@ export interface GridView {
   shell_id: string;
 }
 /**
+ * One structural member. Geometry is derived from (shell, grid, parameters).
+ *
+ * Plates carry a thickness, profiles a section. Web frames and girders are plates with a
+ * web height (their depth measured from the shell).
+ */
+export interface Member {
+  /**
+   * Molded area of the member face.
+   */
+  area_m2: number | null;
+  frame: number | null;
+  /**
+   * Stable id, e.g. 'frame:42', 'long:y:1300', 'bhd:12'.
+   */
+  id: string;
+  kind: MemberKind;
+  material: Material1;
+  name: string;
+  plane: MemberPlane | null;
+  profile: Profile | null;
+  thickness_mm: number | null;
+  web_height_mm: number | null;
+  zone_id: string | null;
+}
+/**
+ * Molded plane of a planar member: coordinate[axis] == position_mm.
+ */
+export interface MemberPlane {
+  axis: PlaneAxis;
+  position_mm: number;
+}
+/**
+ * A stiffener cross-section. Dimensions in mm.
+ */
+export interface Profile {
+  /**
+   * e.g. 'HP 160x8', 'L 150x90x10', 'FB 100x8'.
+   */
+  designation: string;
+  flange_thickness_mm: number | null;
+  flange_width_mm: number | null;
+  height_mm: number;
+  type: ProfileType;
+  web_thickness_mm: number;
+}
+/**
  * One entry in the shared operation log (human and AI edits alike).
  *
  * Not used yet in iteration 0; defined now so the log format is fixed early.
@@ -148,6 +242,7 @@ export interface Vessel {
   grid: Grid | null;
   id: string;
   name: string;
+  params: GeneratorParams | null;
   shell: Shell | null;
 }
 /**
@@ -215,8 +310,34 @@ export interface SetFrameSpacing {
   spacing_mm: number;
   zone_id: string;
 }
+/**
+ * Replace the generator parameters (None fields fall back to defaults).
+ */
+export interface SetGeneratorParams {
+  kind: 'set_generator_params';
+  params: GeneratorParams;
+}
 export interface SetLongitudinalSpacing {
   kind: 'set_longitudinal_spacing';
   y_spacing_mm: number | null;
   z_spacing_mm: number | null;
+}
+/**
+ * Generated structure for one shell, with the parameters it came from.
+ */
+export interface Structure {
+  compute_ms: number;
+  issues: ShellIssue[];
+  members: Member[];
+  /**
+   * Binary glTF, one node per member (node name = id).
+   */
+  mesh_url: string;
+  params: GeneratorParams;
+  resolved: GeneratorParams;
+  /**
+   * Number of operations applied when this was generated.
+   */
+  revision: number;
+  shell_id: string;
 }
