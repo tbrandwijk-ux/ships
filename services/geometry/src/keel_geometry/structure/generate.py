@@ -138,7 +138,7 @@ def build_all(
 
 def as_solid(shape: Shape) -> Solid | None:
     """The hull solid: the only solid, or the largest one when the file also holds
-    superstructure solids (e.g. the superyacht test hull, ADR 009)."""
+    superstructure solids (e.g. the superyacht test hull, ADR 011)."""
     solids = shape.solids()
     if solids:
         return max(solids, key=lambda s: abs(s.volume))

@@ -50,8 +50,8 @@ _BIG = 1e7
 WIRE_TOLERANCE_MM = 0.5
 NO_INTERSECTION = "no intersection with the shell"
 # Members are many and mostly flat: coarser than the hull, relative to each member's size.
-MEMBER_DEFLECTION = 1e-4
-MEMBER_ANGULAR = 0.1
+MEMBER_DEFLECTION = 3e-4
+MEMBER_ANGULAR = 0.15
 
 
 @dataclass(frozen=True)
@@ -78,10 +78,16 @@ def _plane_faces(solid: Shape, axis: str, position: float) -> list[Face]:
     if not wires:
         return []
     # Nested wires (e.g. a section through a hull with an opening) become holes.
-    wires.sort(key=lambda w: Face(w).area, reverse=True)
-    faces: list[Face] = []
+    # Degenerate wires (e.g. a tangent touch at a deckhouse) don't make a face: drop them.
+    made: list[tuple[Wire, Face]] = []
     for w in wires:
-        face = Face(w)
+        try:
+            made.append((w, Face(w)))
+        except Exception:
+            log.debug("dropped a section wire that makes no face")
+    made.sort(key=lambda wf: wf[1].area, reverse=True)
+    faces: list[Face] = []
+    for w, face in made:
         parent = next((f for f in faces if f.is_inside(w.center())), None)
         if parent is None:
             faces.append(face)
@@ -106,11 +112,12 @@ class _Offsets:
         return self._cache[depth]
 
     def _compute(self, depth: float) -> tuple[Wire, float] | None:
-        for attempt in range(2):
-            if attempt == 1 and self._polygon is None:
-                self._polygon = _polygonised(self.outer)
-            candidate = self.outer if attempt == 0 else self._polygon
-            assert candidate is not None
+        # Polygon first: offsetting a 150 mm polygon is ~5x faster than offsetting the exact
+        # B-spline section, and the B-spline offset fails on roughly a quarter of curved
+        # sections anyway. The exact wire is the fallback.
+        if self._polygon is None:
+            self._polygon = _polygonised(self.outer)
+        for candidate in (self._polygon, self.outer):
             try:
                 inner = candidate.offset_2d(-depth, kind=Kind.INTERSECTION)
                 area = Face(inner).area
@@ -179,8 +186,7 @@ def _layers(face: Face, p: MemberPlan) -> list[_Layer]:
 
 
 def _polygonised(wire: Wire, step_mm: float = 150.0) -> Wire:
-    """Polygon through the wire. OCCT's 2D offset of B-spline sections fails in roughly a
-    quarter of the cases on curved hulls; offsetting a fine polygon almost never does."""
+    """Polygon through the wire (sag < 2 mm at R = 2 m). Offsetting it almost never fails."""
     pts = []
     for e in wire.order_edges():
         n = max(4, int(e.length / step_mm))
@@ -235,24 +241,62 @@ def build(solid: Shape, p: MemberPlan) -> MemberGeometry:
 
 def thicken_faces(faces: list[Face], member_id: str, thickness: float) -> MemberGeometry:
     """Plates from shell faces: each face thickened along its normal (outward for a solid's
-    faces when thickness > 0). Faces OCCT can't offset stay as surfaces."""
-    parts: list[Shape] = []
+    faces when thickness > 0). OCCT can't offset some B-spline faces (degenerate edges at a
+    bow or stern); those are thickened on their mesh instead, which is display-only: the
+    volume is then area x thickness."""
+    solids: list[Shape] = []
+    meshes: list[TriMesh] = []
+    volume = 0.0
     failed = 0
     for f in faces:
         try:
-            parts.append(Solid.thicken(f, thickness))
+            solid = Solid.thicken(f, thickness)
+            solids.append(solid)
+            volume += solid.volume
         except Exception:
             failed += 1
-            parts.append(f)
+            surface = triangulate(f, 2 * MEMBER_DEFLECTION, 2 * MEMBER_ANGULAR)
+            meshes.append(_thicken_mesh(surface, thickness))
+            volume += f.area * abs(thickness)
     if failed:
-        log.info("%s: %d of %d faces could not be thickened", member_id, failed, len(faces))
-    compound = Compound(parts)
-    volume = sum(s.volume for s in compound.solids())
-    return MemberGeometry(
-        member_id,
-        sum(f.area for f in faces),
-        volume,
-        triangulate(compound, MEMBER_DEFLECTION, MEMBER_ANGULAR),
+        log.info("%s: %d of %d faces thickened on the mesh", member_id, failed, len(faces))
+    if solids:
+        meshes.append(triangulate(Compound(solids), MEMBER_DEFLECTION, MEMBER_ANGULAR))
+    return MemberGeometry(member_id, sum(f.area for f in faces), volume, _concat(meshes))
+
+
+def _thicken_mesh(mesh: TriMesh, thickness: float) -> TriMesh:
+    """A closed slab from a surface mesh: the surface, its offset along the vertex normals
+    and walls along the open borders."""
+    v, t = mesh.vertices, mesh.triangles
+    if len(t) == 0:
+        return mesh
+    fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+    vn = np.zeros_like(v)
+    for k in range(3):
+        np.add.at(vn, t[:, k], fn)
+    vn /= np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-12)
+    n = len(v)
+    verts = np.vstack([v, v + vn * thickness])
+    tris = [t[:, ::-1], t + n]
+    edges = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])
+    key = np.sort(edges, axis=1)
+    _, inverse, counts = np.unique(key, axis=0, return_inverse=True, return_counts=True)
+    border = edges[counts[inverse.reshape(-1)] == 1]
+    if len(border):
+        a, b = border[:, 0], border[:, 1]
+        tris += [np.column_stack([a, b, b + n]), np.column_stack([a, b + n, a + n])]
+    return TriMesh(verts, np.vstack(tris).astype(np.int64))
+
+
+def _concat(meshes: list[TriMesh]) -> TriMesh:
+    meshes = [m for m in meshes if len(m.triangles)]
+    if not meshes:
+        return _empty()
+    offsets = np.cumsum([0] + [len(m.vertices) for m in meshes[:-1]])
+    return TriMesh(
+        np.vstack([m.vertices for m in meshes]),
+        np.vstack([m.triangles + o for m, o in zip(meshes, offsets, strict=True)]),
     )
 
 

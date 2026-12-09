@@ -2,7 +2,7 @@
 
 Why a mesh and not exact B-rep sections (ADR 006): exact OCCT plane sections cost
 ~25-60 ms per plane on a modest hull (8 s for 150 frames), far from "live". The mesh used
-here is OCCT's own triangulation at a chordal deviation of 2e-5 of the diagonal; on the
+here is OCCT's own triangulation at a chordal deviation of 5e-5 of the diagonal; on the
 Wigley hull the midship girth differs < 0.05 % from the analytic value. Members generated in
 iteration 2 use exact sections.
 """
@@ -16,11 +16,12 @@ from build123d import Shape
 from numpy.typing import NDArray
 from OCP.BRep import BRep_Tool
 from OCP.BRepMesh import BRepMesh_IncrementalMesh
+from OCP.BRepTools import BRepTools
 from OCP.TopAbs import TopAbs_REVERSED
 from OCP.TopLoc import TopLoc_Location
 
-RELATIVE_DEFLECTION = 2e-5
-ANGULAR_DEFLECTION = 0.05
+RELATIVE_DEFLECTION = 5e-5
+ANGULAR_DEFLECTION = 0.1
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,8 @@ def triangulate(
     shape: Shape, relative: float = RELATIVE_DEFLECTION, angular: float = ANGULAR_DEFLECTION
 ) -> TriMesh:
     deflection = max(shape.bounding_box().diagonal * relative, 0.1)
+    # Drop any earlier (finer) triangulation, which BRepMesh would otherwise keep.
+    BRepTools.Clean_s(shape.wrapped)
     BRepMesh_IncrementalMesh(shape.wrapped, deflection, False, angular, True)
     verts: list[NDArray[np.float64]] = []
     tris: list[NDArray[np.int64]] = []

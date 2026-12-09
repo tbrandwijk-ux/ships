@@ -1,4 +1,4 @@
-# ADR 009: Parametric superyacht test hull as default demo model
+# ADR 011: Parametric superyacht test hull as default demo model
 
 - Status: accepted
 - Date: 2026-12-09

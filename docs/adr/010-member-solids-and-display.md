@@ -35,7 +35,10 @@ visibly faceted.
 ### Shell and deck plating
 
 - Each shell face is thickened by the plate thickness (`Solid.thicken`).
-- Faces that OCCT can't offset stay as surfaces and are logged.
+- OCCT can't offset some large B-spline faces (degenerate edges at a bow or stern; both hull
+  faces of the superyacht). Those are thickened on their mesh instead: the surface, its
+  offset along vertex normals, and walls along the borders. This is display-only, and their
+  volume counts as area × thickness.
 
 ### Thickness side
 
@@ -58,8 +61,12 @@ them too.
 
 - Planar faces are clipped to the zone or girder height **before** extrusion. 2D clipping is
   far cheaper than booleans on solids.
-- Inward offsets are computed once per depth per face. The polygon fallback for failed
-  B-spline offsets uses 150 mm chords, which gives a sag under 2 mm at R = 2 m.
+- Inward offsets are computed once per depth per face, on a 150 mm polygon through the
+  section (sag under 2 mm at R = 2 m). That is about 5x faster than offsetting the exact
+  B-spline, which also fails on about a quarter of curved sections. The exact offset is now
+  the fallback.
+- Section wires that make no face (tangent touches) are dropped. Before this, 4 members of
+  the superyacht were skipped.
 - The geometry cache key now includes thickness, profile, side and web start, so a changed
   scantling rebuilds only that member.
 - `Member.volume_m3` is reported, and the member card shows a weight. ASSUMPTION: density
@@ -67,15 +74,16 @@ them too.
 
 ### Hull mesh
 
-- Tessellation is now 2e-5 of the diagonal (about 2 mm on a 100 m ship) and 0.05 rad.
-  Before, it was 1e-4 and 0.2 rad.
+- Tessellation is now 5e-5 of the diagonal (about 5 mm on a 100 m ship) and 0.1 rad.
+  Before, it was 1e-4 and 0.2 rad. 2e-5 / 0.05 was tried, but it blows up on large B-spline
+  faces (50 s and 12 MB for the superyacht).
 - The display mesh and the slicing mesh use the same settings, so grid lines lie on the
   shaded surface.
 - Stored shells carry `mesh.version`. Older ones are re-tessellated the first time they are
   requested.
 - `VesselState.key` includes a generator version, so cached structures are rebuilt.
-- Members use a coarser mesh (1e-4 of their own size, 0.1 rad), because they are many and
-  mostly flat.
+- Members use a coarser mesh (3e-4 of their own size, 0.15 rad), because they are many and
+  mostly flat. Any earlier triangulation is cleared first, because BRepMesh keeps a finer one.
 
 ### Display
 
@@ -89,9 +97,11 @@ them too.
 
 ## Consequences
 
-- Generation is slower: the yacht takes about 7 s cold, against about 5 s before. Edits stay
-  incremental through the cache.
-- The member glTF is larger: 2 to 8 MB uncompressed for the test hulls, and GZip-served.
+- Cold generation with 4 workers:
+  - 20 m yacht: about 3 s, against about 5 s before.
+  - 50 m superyacht: about 16 s.
+  - Edits stay incremental through the cache.
+- The member glTF is 2 MB (yacht) to 6 MB (superyacht) uncompressed, and served with GZip.
 - Exact profile sweeps along curved shells, and girth-based longitudinals, are still open.
   Longitudinals are still planar rings (ADR 007).
 - Detail features (weld holes, drain holes, cut-outs) can now be cut from the solids in the
