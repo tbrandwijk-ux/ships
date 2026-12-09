@@ -33,7 +33,7 @@ as one container (`deploy/demo.Dockerfile`). One-time setup, see
 2. Add it to the GitHub repository as secret `FLY_API_TOKEN`
    (Settings → Secrets and variables → Actions).
 3. Optional: add secret `KEEL_DEMO_PASSWORD` for a password prompt (any user name).
-4. Run the "Deploy demo" workflow (Actions tab). The demo is at `https://keel-demo.fly.dev`.
+4. Run the "Deploy demo" workflow (Actions tab). The demo is at `https://keel-shipstructure.fly.dev`.
 
 ## Layout
 

@@ -1,6 +1,6 @@
 # Fly.io config for the online demo (one container, EU). See docs/adr/005-online-demo.md.
-# The app name must be globally unique on Fly; change it here if "keel-demo" is taken.
-app = "keel-demo"
+# The app name must be globally unique on Fly; change it here if "keel-shipstructure" is taken.
+app = "keel-shipstructure"
 primary_region = "ams"
 
 [build]
