@@ -1,4 +1,5 @@
 import { useBounds, useGLTF } from '@react-three/drei';
+import type { ThreeEvent } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { addEdges } from './Studio';
@@ -25,6 +26,7 @@ export function HullModel({
   clip = null,
   fitSignal = 0,
   sectionMm = null,
+  onPick,
 }: {
   url: string;
   visible?: boolean;
@@ -33,6 +35,7 @@ export function HullModel({
   fitSignal?: number;
   /** With a section: look at the cut from fore, slightly from above and to port. */
   sectionMm?: number | null;
+  onPick?: (point: { x: number; y: number; z: number }) => void;
 }) {
   const { scene } = useGLTF(url);
   const object = useMemo(() => {
@@ -71,7 +74,17 @@ export function HullModel({
   }, [bounds, object, fitSignal, sectionMm == null]);
   return (
     <group rotation={[Math.PI / 2, 0, 0]} visible={visible}>
-      <primitive object={object} />
+      <primitive
+        object={object}
+        onClick={
+          onPick
+            ? (e: ThreeEvent<MouseEvent>) => {
+                e.stopPropagation();
+                onPick({ x: e.point.x * 1000, y: e.point.y * 1000, z: e.point.z * 1000 });
+              }
+            : undefined
+        }
+      />
     </group>
   );
 }

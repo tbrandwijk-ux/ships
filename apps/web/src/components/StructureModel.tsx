@@ -26,6 +26,7 @@ export function StructureModel({
   clip = null,
   moveAxis = null,
   onMove,
+  onPick,
 }: {
   url: string;
   selected: string | null;
@@ -35,6 +36,8 @@ export function StructureModel({
   clip?: THREE.Plane | null;
   moveAxis?: Axis | null;
   onMove?: (deltaMm: number) => void;
+  /** Place tool: report the clicked point (ship axes, mm) instead of selecting. */
+  onPick?: (point: { x: number; y: number; z: number }) => void;
 }) {
   const { scene } = useGLTF(url);
   const object = useMemo(() => {
@@ -132,6 +135,10 @@ export function StructureModel({
 
   function onClick(e: ThreeEvent<MouseEvent>) {
     e.stopPropagation();
+    if (onPick) {
+      onPick({ x: e.point.x * 1000, y: e.point.y * 1000, z: e.point.z * 1000 });
+      return;
+    }
     // Plates are see-through: prefer the first opaque member under the cursor.
     const hit =
       e.intersections.find(
@@ -149,7 +156,11 @@ export function StructureModel({
   return (
     <>
       <group ref={group} rotation={[Math.PI / 2, 0, 0]}>
-        <primitive object={object} onClick={onClick} onPointerMissed={() => onSelect(null)} />
+        <primitive
+          object={object}
+          onClick={onClick}
+          onPointerMissed={() => !onPick && onSelect(null)}
+        />
       </group>
       {anchor && moveAxis && selectedMesh && (
         <group

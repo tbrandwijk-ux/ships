@@ -425,7 +425,12 @@ class RestoreMember(_Model):
 
 class AddMember(_Model):
     """Add a member by hand. Transverse members are placed on a frame (they follow the frame
-    when the spacing changes); longitudinal members and girders on a y or z plane."""
+    when the spacing changes); longitudinal members and girders on a y or z plane.
+
+    A plate (``bulkhead``) can lie on any plane: on a frame it is a transverse bulkhead, on
+    a y plane a longitudinal bulkhead, on a z plane a platform or flat. A stiffener is a
+    ``frame`` on a frame or a ``longitudinal`` on a y or z plane. The bounds below cut the
+    member to a box (ADR 015); frames are references, so bounded members follow the grid."""
 
     kind: Literal["add_member"] = "add_member"
     member_kind: MemberKind
@@ -436,6 +441,12 @@ class AddMember(_Model):
     thickness_mm: float | None = Field(default=None, gt=0, le=200)
     web_height_mm: float | None = Field(default=None, gt=0, le=5000)
     profile: str | None = None
+    from_frame: int | None = Field(default=None, description="Aft bound (y/z-plane members).")
+    to_frame: int | None = Field(default=None, description="Fore bound (y/z-plane members).")
+    y_min_mm: float | None = None
+    y_max_mm: float | None = None
+    z_min_mm: float | None = None
+    z_max_mm: float | None = None
 
 
 class DesignCategory(StrEnum):

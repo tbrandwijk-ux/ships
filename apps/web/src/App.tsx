@@ -26,6 +26,8 @@ import { AgentBar } from './components/AgentBar';
 import { FeatureTree, type Node } from './components/FeatureTree';
 import type { Axis } from './components/StructureModel';
 import { MemberCard } from './components/MemberCard';
+import { PlaceTool } from './components/PlaceTool';
+import { EMPTY_FORM, pickPosition, type PlaceForm } from './place';
 import { RulesCard } from './components/RulesCard';
 import { checksFor, memberColors } from './rules';
 import { StructureCard } from './components/StructureCard';
@@ -48,6 +50,8 @@ export function App() {
   const [node, setNode] = useState<Node | null>(null);
   const [section, setSection] = useState<number | null>(null);
   const [fit, setFit] = useState(0);
+  const [place, setPlace] = useState<PlaceForm | null>(null);
+  const [placeError, setPlaceError] = useState<string | null>(null);
 
   useEffect(() => {
     fetchAgentStatus()
@@ -140,6 +144,27 @@ export function App() {
     if (g) setGrid(g);
     // Keep a shown structure in step with the grid and parameters.
     if (g && structure) await generate();
+  }
+
+  // Place a member by hand (ADR 015), show the structure and select the new member.
+  async function onPlace(op: GridOp) {
+    if (!shell) return;
+    setPlaceError(null);
+    let failed: string | null = null;
+    const g = await run(() =>
+      applyOperation(shell.id, op).catch((e: unknown) => {
+        failed = e instanceof Error ? e.message : String(e);
+        throw e;
+      }),
+    );
+    if (!g) {
+      setError(null);
+      setPlaceError(failed);
+      return;
+    }
+    setGrid(g);
+    await generate();
+    if (g.history) setSelected(`manual:${g.history.total}`);
   }
 
   async function ask(prompt: string) {
@@ -318,6 +343,19 @@ export function App() {
             <span className="muted small">x {Math.round(section)}</span>
           </span>
         )}
+        {shell && (
+          <button
+            className={`tool${place ? ' on' : ''}`}
+            disabled={busy && !place}
+            onClick={() => {
+              setPlaceError(null);
+              setPlace(place ? null : EMPTY_FORM);
+            }}
+            title="Plaat of verstijver met de hand plaatsen"
+          >
+            Plaatsen
+          </button>
+        )}
         {structure && (
           <button
             className={`tool${showRules ? ' on' : ''}`}
@@ -356,7 +394,23 @@ export function App() {
             moveAxis={moveAxis}
             onMove={onMove}
             fitSignal={fit}
+            onPick={
+              place
+                ? (p) => setPlace({ ...place, position: pickPosition(p, place.axis, frames) })
+                : undefined
+            }
           />
+          {place && (
+            <PlaceTool
+              form={place}
+              onChange={setPlace}
+              profiles={profiles}
+              busy={busy}
+              error={placeError}
+              onPlace={(op) => void onPlace(op)}
+              onClose={() => setPlace(null)}
+            />
+          )}
           {!shell && (
             <div className="empty">
               <button className="primary" disabled={busy} onClick={() => input.current?.click()}>

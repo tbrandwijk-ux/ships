@@ -476,3 +476,37 @@ input.list {
 .panel input.num {
   width: 96px;
 }
+
+/* Place tool (ADR 015): a popover under the toolbar, not a panel. */
+.place {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1px solid #e1e6eb;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(31, 41, 51, 0.12);
+  font-size: 13px;
+}
+.place .seg,
+.place-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.place .sep {
+  width: 1px;
+  height: 20px;
+  background: #e1e6eb;
+}
+.place input.num {
+  width: 72px;
+}
+.place-bounds .place-row {
+  margin-top: 4px;
+}

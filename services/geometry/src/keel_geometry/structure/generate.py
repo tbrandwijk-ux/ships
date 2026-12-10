@@ -85,6 +85,8 @@ def geom_key(shell_id: str, p: MemberPlan) -> GeomKey:
         p.ring_depth_mm,
         p.x_range,
         p.z_max,
+        p.y_range,
+        p.z_min,
         p.thickness_mm,
         prof,
         p.side,

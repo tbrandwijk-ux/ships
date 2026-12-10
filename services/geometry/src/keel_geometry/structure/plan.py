@@ -49,6 +49,9 @@ class MemberPlan:
     ring_depth_mm: float | None = None  # None = full section face
     x_range: tuple[float, float] | None = None
     z_max: float | None = None
+    # Further bounds of hand-placed members (ADR 015).
+    y_range: tuple[float, float] | None = None
+    z_min: float | None = None
     # Solid recipe (see geometry.py): which way the thickness goes from the moulded plane
     # (+1 along the plane normal, -1 against it, 0 centred) and where the web starts,
     # measured inward from the shell's moulded line.

@@ -209,6 +209,12 @@ function StructureForm({
                     thickness_mm: null,
                     web_height_mm: null,
                     profile: null,
+                    from_frame: null,
+                    to_frame: null,
+                    y_min_mm: null,
+                    y_max_mm: null,
+                    z_min_mm: null,
+                    z_max_mm: null,
                   });
                   setAddFrame('');
                 }}
