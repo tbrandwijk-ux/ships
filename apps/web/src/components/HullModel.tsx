@@ -35,7 +35,7 @@ export function HullModel({
   fitSignal?: number;
   /** With a section: look at the cut from fore, slightly from above and to port. */
   sectionMm?: number | null;
-  onPick?: (point: { x: number; y: number; z: number }) => void;
+  onPick?: (point: { x: number; y: number; z: number }, memberIds: string[]) => void;
 }) {
   const { scene } = useGLTF(url);
   const object = useMemo(() => {
@@ -80,7 +80,7 @@ export function HullModel({
           onPick
             ? (e: ThreeEvent<MouseEvent>) => {
                 e.stopPropagation();
-                onPick({ x: e.point.x * 1000, y: e.point.y * 1000, z: e.point.z * 1000 });
+                onPick({ x: e.point.x * 1000, y: e.point.y * 1000, z: e.point.z * 1000 }, []);
               }
             : undefined
         }

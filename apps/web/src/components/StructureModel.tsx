@@ -124,7 +124,8 @@ export function StructureModel({
   moveAxis?: Axis | null;
   onMove?: (deltaMm: number) => void;
   /** Place tool: report the clicked point (ship axes, mm) instead of selecting. */
-  onPick?: (point: { x: number; y: number; z: number }) => void;
+  /** Place tool: report the clicked point and every member under the cursor, nearest first. */
+  onPick?: (point: { x: number; y: number; z: number }, memberIds: string[]) => void;
   onError?: (message: string) => void;
 }) {
   const object = useMemo(() => new THREE.Group(), []);
@@ -212,16 +213,18 @@ export function StructureModel({
 
   function onClick(e: ThreeEvent<MouseEvent>) {
     e.stopPropagation();
-    if (onPick) {
-      onPick({ x: e.point.x * 1000, y: e.point.y * 1000, z: e.point.z * 1000 });
-      return;
-    }
     // Plates are see-through: prefer the first opaque member under the cursor.
     const hit =
       e.intersections.find(
         (i) => !((i.object as THREE.Mesh).material as THREE.Material).transparent,
       ) ?? e.intersections[0];
-    onSelect(hit ? memberId(hit.object) : null);
+    const id = hit ? memberId(hit.object) : null;
+    if (onPick) {
+      const ids = e.intersections.map((i) => memberId(i.object)).filter((m): m is string => !!m);
+      onPick({ x: e.point.x * 1000, y: e.point.y * 1000, z: e.point.z * 1000 }, ids);
+      return;
+    }
+    onSelect(id);
   }
 
   function delta(): THREE.Vector3 {

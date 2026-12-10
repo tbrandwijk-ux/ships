@@ -37,7 +37,7 @@ export function Viewport({
   onMove?: (deltaMm: number) => void;
   fitSignal?: number;
   /** Place tool: a click in the model reports the point (ship axes, mm) instead of selecting. */
-  onPick?: (point: { x: number; y: number; z: number }) => void;
+  onPick?: (point: { x: number; y: number; z: number }, memberIds: string[]) => void;
   onError?: (message: string) => void;
 }) {
   const clip = useMemo(

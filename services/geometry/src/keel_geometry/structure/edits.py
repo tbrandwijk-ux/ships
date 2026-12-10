@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, replace
 
 from keel_schema import (
     AddMember,
+    Bound,
     BoundingBox,
     GeneratorParams,
     Grid,
@@ -70,7 +71,11 @@ PLATE_NAMES = {PlaneAxis.X: "Schot", PlaneAxis.Y: "Langsschot", PlaneAxis.Z: "Pl
 
 
 def _added_plan(
-    a: AddMember, params: GeneratorParams, bbox: BoundingBox, frames: dict[int, tuple[float, str]]
+    a: AddMember,
+    params: GeneratorParams,
+    bbox: BoundingBox,
+    frames: dict[int, tuple[float, str]],
+    planes: dict[str, MemberPlane] | None = None,
 ) -> MemberPlan:
     assert a.member_id is not None
     kind = a.member_kind
@@ -118,11 +123,11 @@ def _added_plan(
     else:
         raise EditError(f"Members of kind '{kind.value}' can't be added by hand.")
 
-    bounds = _bounds(a, frames, plane)
-    if bounds["x_range"] is not None:
-        x_range = bounds["x_range"]
-    if a.z_max_mm is not None:
-        z_max = a.z_max_mm if z_max is None else min(z_max, a.z_max_mm)
+    bounds = _bounds(a, frames, plane, planes or {})
+    if bounds.x_range is not None:
+        x_range = bounds.x_range
+    if bounds.z_max is not None:
+        z_max = bounds.z_max if z_max is None else min(z_max, bounds.z_max)
     return MemberPlan(
         id=a.member_id,
         kind=kind,
@@ -133,45 +138,88 @@ def _added_plan(
         ring_depth_mm=ring,
         x_range=x_range,
         z_max=z_max,
-        y_range=bounds["y_range"],
-        z_min=a.z_min_mm,
+        y_range=bounds.y_range,
+        z_min=bounds.z_min,
         **base,  # type: ignore[arg-type]
     )
 
 
+@dataclass(frozen=True)
+class _Box:
+    x_range: tuple[float, float] | None
+    y_range: tuple[float, float] | None
+    z_min: float | None
+    z_max: float | None
+
+
+# The plane axis a referenced member must lie on to give each bound.
+BOUND_AXIS = {
+    Bound.FROM_FRAME: PlaneAxis.X,
+    Bound.TO_FRAME: PlaneAxis.X,
+    Bound.Y_MIN: PlaneAxis.Y,
+    Bound.Y_MAX: PlaneAxis.Y,
+    Bound.Z_MIN: PlaneAxis.Z,
+    Bound.Z_MAX: PlaneAxis.Z,
+}
+
+
+def _bound_values(
+    a: AddMember, frames: dict[int, tuple[float, str]], planes: dict[str, MemberPlane]
+) -> dict[Bound, float | None]:
+    """Each bound as a coordinate (mm): from a referenced member's moulded plane, else the
+    numeric field. Raises EditError for an unknown frame or a reference on the wrong plane.
+    A reference to a member that no longer exists is ignored here; ``validate_add`` rejects
+    it when the member is placed."""
+    out: dict[Bound, float | None] = {}
+    for f, bound in ((a.from_frame, Bound.FROM_FRAME), (a.to_frame, Bound.TO_FRAME)):
+        if f is not None and f not in frames:
+            raise EditError(f"Frame {f} is not in the frame table.")
+        out[bound] = frames[f][0] if f is not None else None
+    out[Bound.Y_MIN], out[Bound.Y_MAX] = a.y_min_mm, a.y_max_mm
+    out[Bound.Z_MIN], out[Bound.Z_MAX] = a.z_min_mm, a.z_max_mm
+    for bound, ref in a.bound_refs.items():
+        ref_plane = planes.get(ref)
+        if ref_plane is None:
+            continue
+        if ref_plane.axis is not BOUND_AXIS[bound]:
+            raise EditError(
+                f"Member {ref} lies on an {ref_plane.axis.value} plane and can't give "
+                f"bound {bound.value}."
+            )
+        out[bound] = ref_plane.position_mm
+    return out
+
+
 def _bounds(
-    a: AddMember, frames: dict[int, tuple[float, str]], plane: MemberPlane
-) -> dict[str, tuple[float, float] | None]:
-    """The x range (between frames) and y range of a bounded member. Raises EditError when
-    the bounds are empty or don't cross the member's own plane."""
-    x_range: tuple[float, float] | None = None
-    if a.from_frame is not None or a.to_frame is not None:
-        if plane.axis is PlaneAxis.X:
-            raise EditError("A member on a frame can't be bounded by frames.")
-        for f in (a.from_frame, a.to_frame):
-            if f is not None and f not in frames:
-                raise EditError(f"Frame {f} is not in the frame table.")
-        x0 = frames[a.from_frame][0] if a.from_frame is not None else -_BIG
-        x1 = frames[a.to_frame][0] if a.to_frame is not None else _BIG
+    a: AddMember,
+    frames: dict[int, tuple[float, str]],
+    plane: MemberPlane,
+    planes: dict[str, MemberPlane],
+) -> _Box:
+    """The bounding box of a bounded member. Raises
+    EditError when the bounds are empty or lie along the member's own normal."""
+    v = _bound_values(a, frames, planes)
+    for bound, value in v.items():
+        if value is not None and BOUND_AXIS[bound] is plane.axis:
+            raise EditError(
+                f"A member on an {plane.axis.value} plane can't be bounded in {plane.axis.value}."
+            )
+
+    def pair(lo: Bound, hi: Bound, message: str) -> tuple[float, float] | None:
+        if v[lo] is None and v[hi] is None:
+            return None
+        x0 = v[lo] if v[lo] is not None else -_BIG
+        x1 = v[hi] if v[hi] is not None else _BIG
+        assert x0 is not None and x1 is not None
         if x1 <= x0:
-            raise EditError("The fore frame must lie forward of the aft frame.")
-        x_range = (x0, x1)
-    y_range: tuple[float, float] | None = None
-    if a.y_min_mm is not None or a.y_max_mm is not None:
-        if plane.axis is PlaneAxis.Y:
-            raise EditError("A member on a y plane can't be bounded in y.")
-        y0 = a.y_min_mm if a.y_min_mm is not None else -_BIG
-        y1 = a.y_max_mm if a.y_max_mm is not None else _BIG
-        if y1 <= y0:
-            raise EditError("y max must be larger than y min.")
-        y_range = (y0, y1)
-    z0 = a.z_min_mm if a.z_min_mm is not None else -_BIG
-    z1 = a.z_max_mm if a.z_max_mm is not None else _BIG
-    if z1 <= z0:
-        raise EditError("z max must be larger than z min.")
-    if plane.axis is PlaneAxis.Z and (a.z_min_mm is not None or a.z_max_mm is not None):
-        raise EditError("A member on a z plane can't be bounded in z.")
-    return {"x_range": x_range, "y_range": y_range}
+            raise EditError(message)
+        return (x0, x1)
+
+    x_range = pair(Bound.FROM_FRAME, Bound.TO_FRAME, "Fore bound must lie forward of the aft one.")
+    y_range = pair(Bound.Y_MIN, Bound.Y_MAX, "y max must be larger than y min.")
+    pair(Bound.Z_MIN, Bound.Z_MAX, "z max must be larger than z min.")
+    z_min, z_max = v[Bound.Z_MIN], v[Bound.Z_MAX]
+    return _Box(x_range, y_range, z_min, z_max)
 
 
 _BIG = 1e7
@@ -251,9 +299,10 @@ def apply(
                 overridden[p.id] = fields
         out.append(p)
     manual: set[str] = set()
+    planes = {p.id: p.plane for p in out if p.plane is not None}
     for a in edits.added.values():
         try:
-            p = _added_plan(a, params, bbox, frames)
+            p = _added_plan(a, params, bbox, frames, planes)
         except (EditError, KeyError):
             continue  # e.g. its frame no longer exists after a big spacing change
         o = edits.overrides.get(p.id)
@@ -262,6 +311,8 @@ def apply(
             overridden[p.id] = fields
         out.append(p)
         manual.add(p.id)
+        if p.plane is not None:
+            planes[p.id] = p.plane
     # A moved transverse member replaces whatever was generated on its new frame.
     taken: dict[int, str] = {}
     for p in out:
@@ -271,6 +322,20 @@ def apply(
     return out, overridden, manual
 
 
-def validate_add(a: AddMember, params: GeneratorParams, bbox: BoundingBox, grid: Grid) -> None:
-    """Raise EditError when the addition can't be built on the current grid."""
-    _added_plan(a.model_copy(update={"member_id": "check"}), params, bbox, _frame_lookup(grid))
+def validate_add(
+    a: AddMember,
+    params: GeneratorParams,
+    bbox: BoundingBox,
+    grid: Grid,
+    existing: list[MemberPlan] | None = None,
+) -> None:
+    """Raise EditError when the addition can't be built on the current grid, or refers to a
+    member that isn't in ``existing`` (the current plans, after edits)."""
+    planes = {p.id: p.plane for p in existing or [] if p.plane is not None}
+    if existing is not None:
+        missing = [ref for ref in a.bound_refs.values() if ref not in planes]
+        if missing:
+            raise EditError(f"Unknown member(s) to bound by: {', '.join(missing)}.")
+    _added_plan(
+        a.model_copy(update={"member_id": "check"}), params, bbox, _frame_lookup(grid), planes
+    )

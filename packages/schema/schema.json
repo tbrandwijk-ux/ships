@@ -16,6 +16,16 @@
           ],
           "default": null
         },
+        "bound_refs": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Bounds taken from another member's moulded plane (member id per bound). They follow that member when it moves, and win over the numeric bound.",
+          "propertyNames": {
+            "$ref": "#/$defs/Bound"
+          },
+          "type": "object"
+        },
         "frame": {
           "anyOf": [
             {
@@ -179,7 +189,8 @@
         "y_min_mm",
         "y_max_mm",
         "z_min_mm",
-        "z_max_mm"
+        "z_max_mm",
+        "bound_refs"
       ],
       "title": "AddMember",
       "type": "object"
@@ -388,6 +399,19 @@
         "deckhouse"
       ],
       "title": "BodyKind",
+      "type": "string"
+    },
+    "Bound": {
+      "description": "One side of a hand-placed member's bounding box (ADR 015).",
+      "enum": [
+        "from_frame",
+        "to_frame",
+        "y_min",
+        "y_max",
+        "z_min",
+        "z_max"
+      ],
+      "title": "Bound",
       "type": "string"
     },
     "BoundingBox": {
@@ -2180,6 +2204,9 @@
     },
     "BodyKind": {
       "$ref": "#/$defs/BodyKind"
+    },
+    "Bound": {
+      "$ref": "#/$defs/Bound"
     },
     "BoundingBox": {
       "$ref": "#/$defs/BoundingBox"

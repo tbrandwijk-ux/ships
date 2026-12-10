@@ -1,4 +1,4 @@
-import type { AddMember, Frame } from '@keel/schema';
+import type { AddMember, Bound, Frame, Member } from '@keel/schema';
 
 /** What to place: a plate or a stiffener (ADR 015). */
 export type PlaceKind = 'plate' | 'stiffener';
@@ -19,6 +19,10 @@ export interface PlaceForm {
   yMax: string;
   zMin: string;
   zMax: string;
+  /** Bounds taken from another member (id and name), set by clicking it in the model. */
+  refs: Partial<Record<Bound, { id: string; name: string }>>;
+  /** The bound waiting for a click on a member, if any. */
+  picking: Bound | null;
 }
 
 export const EMPTY_FORM: PlaceForm = {
@@ -33,7 +37,46 @@ export const EMPTY_FORM: PlaceForm = {
   yMax: '',
   zMin: '',
   zMax: '',
+  refs: {},
+  picking: null,
 };
+
+/** The plane a member must lie on to give each bound. */
+export const BOUND_AXIS: Record<Bound, PlaceAxis> = {
+  from_frame: 'x',
+  to_frame: 'x',
+  y_min: 'y',
+  y_max: 'y',
+  z_min: 'z',
+  z_max: 'z',
+};
+
+const AXIS_NAME: Record<PlaceAxis, string> = {
+  x: 'dwars (x)',
+  y: 'langs (y)',
+  z: 'horizontaal (z)',
+};
+
+/**
+ * The form with the clicked member as the bound being picked, or a message why it can't be.
+ * ``ids`` are the members under the cursor, nearest first: the nearest one on the right plane
+ * wins, so a platform behind see-through plating or between frames can be picked.
+ */
+export function withRef(form: PlaceForm, members: Member[], ids: string[]): PlaceForm | string {
+  const bound = form.picking;
+  if (!bound) return form;
+  const hits = ids.map((id) => members.find((m) => m.id === id)).filter((m): m is Member => !!m);
+  if (hits.length === 0) return 'Klik op een onderdeel.';
+  const axis = BOUND_AXIS[bound];
+  const member = hits.find((m) => m.plane?.axis === axis) ?? hits[0]!;
+  if (member.plane?.axis !== axis)
+    return `${member.name} ligt niet op een ${AXIS_NAME[axis]} vlak; kies een ander onderdeel.`;
+  return {
+    ...form,
+    refs: { ...form.refs, [bound]: { id: member.id, name: member.name } },
+    picking: null,
+  };
+}
 
 /** Which bounds make sense on a plane: never along the plane's own normal, frames only
  * for members that run fore and aft. */
@@ -88,6 +131,11 @@ export function toAddMember(form: PlaceForm): AddMember | string {
     y_max_mm: b.y ? values.yMax : null,
     z_min_mm: b.z ? values.zMin : null,
     z_max_mm: b.z ? values.zMax : null,
+    bound_refs: Object.fromEntries(
+      Object.entries(form.refs)
+        .filter(([bound]) => BOUND_AXIS[bound as Bound] !== form.axis)
+        .map(([bound, ref]) => [bound, ref.id]),
+    ),
   };
 }
 

@@ -510,3 +510,13 @@ input.list {
 .place-bounds .place-row {
   margin-top: 4px;
 }
+.ref-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px 2px 8px;
+  border-radius: 10px;
+  background: #e3edf7;
+  color: #1c4f7c;
+  font-size: 12px;
+}

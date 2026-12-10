@@ -473,6 +473,17 @@ class RestoreMember(_Model):
     member_id: str
 
 
+class Bound(StrEnum):
+    """One side of a hand-placed member's bounding box (ADR 015)."""
+
+    FROM_FRAME = "from_frame"  # aft, an x plane
+    TO_FRAME = "to_frame"  # fore, an x plane
+    Y_MIN = "y_min"
+    Y_MAX = "y_max"
+    Z_MIN = "z_min"
+    Z_MAX = "z_max"
+
+
 class AddMember(_Model):
     """Add a member by hand. Transverse members are placed on a frame (they follow the frame
     when the spacing changes); longitudinal members and girders on a y or z plane.
@@ -497,6 +508,11 @@ class AddMember(_Model):
     y_max_mm: float | None = None
     z_min_mm: float | None = None
     z_max_mm: float | None = None
+    bound_refs: dict[Bound, str] = Field(
+        default_factory=dict,
+        description="Bounds taken from another member's moulded plane (member id per bound). "
+        "They follow that member when it moves, and win over the numeric bound.",
+    )
 
 
 class DesignCategory(StrEnum):

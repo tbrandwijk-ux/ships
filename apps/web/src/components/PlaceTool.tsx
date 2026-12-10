@@ -1,4 +1,4 @@
-import type { Profile } from '@keel/schema';
+import type { Bound, Profile } from '@keel/schema';
 import type { GridOp } from '../api';
 import {
   boundsFor,
@@ -42,6 +42,41 @@ export function PlaceTool({
   const op = toAddMember(form);
   const message = typeof op === 'string' ? op : null;
 
+  /** A bound: a number, or a member picked in the model (its name, with a remove cross). */
+  function bound(key: keyof PlaceForm, b: Bound, label: string, placeholder: string) {
+    const ref = form.refs[b];
+    if (ref)
+      return (
+        <span className="ref-chip" title="Grens volgt dit onderdeel">
+          {ref.name}
+          <button
+            className="link"
+            aria-label={`${label}: onderdeel loslaten`}
+            onClick={() => {
+              const refs = { ...form.refs };
+              delete refs[b];
+              set({ refs });
+            }}
+          >
+            ×
+          </button>
+        </span>
+      );
+    return (
+      <>
+        {field(key, label, placeholder)}
+        <button
+          className={`tool icon-tool${form.picking === b ? ' on' : ''}`}
+          aria-label={`${label}: onderdeel aanklikken`}
+          title="Klik daarna een onderdeel in het model aan als grens"
+          onClick={() => set({ picking: form.picking === b ? null : b })}
+        >
+          ⌖
+        </button>
+      </>
+    );
+  }
+
   function field(key: keyof PlaceForm, label: string, placeholder = '') {
     return (
       <input
@@ -49,7 +84,7 @@ export function PlaceTool({
         className="num"
         placeholder={placeholder || label}
         inputMode="decimal"
-        value={form[key]}
+        value={form[key] as string}
         disabled={busy}
         onChange={(e) => set({ [key]: e.target.value })}
         onKeyDown={(e) => {
@@ -86,7 +121,9 @@ export function PlaceTool({
       <div className="place-row">
         <span className="muted small">{form.axis === 'x' ? 'Op spant' : `${form.axis} (mm)`}</span>
         {field('position', 'Positie', form.axis === 'x' ? 'Fr' : 'mm')}
-        <span className="muted small">of klik in het model</span>
+        <span className="muted small">
+          {form.picking ? 'klik een onderdeel aan als grens' : 'of klik in het model'}
+        </span>
       </div>
       <div className="place-row">
         {form.kind === 'plate' ? (
@@ -118,25 +155,25 @@ export function PlaceTool({
         {b.frames && (
           <div className="place-row">
             <span className="muted small">Van Fr</span>
-            {field('fromFrame', 'Van spant', 'Fr')}
+            {bound('fromFrame', 'from_frame', 'Van spant', 'Fr')}
             <span className="muted small">tot Fr</span>
-            {field('toFrame', 'Tot spant', 'Fr')}
+            {bound('toFrame', 'to_frame', 'Tot spant', 'Fr')}
           </div>
         )}
         {b.y && (
           <div className="place-row">
             <span className="muted small">y van</span>
-            {field('yMin', 'y van', 'mm')}
+            {bound('yMin', 'y_min', 'y van', 'mm')}
             <span className="muted small">tot</span>
-            {field('yMax', 'y tot', 'mm')}
+            {bound('yMax', 'y_max', 'y tot', 'mm')}
           </div>
         )}
         {b.z && (
           <div className="place-row">
             <span className="muted small">z van</span>
-            {field('zMin', 'z van', 'mm')}
+            {bound('zMin', 'z_min', 'z van', 'mm')}
             <span className="muted small">tot</span>
-            {field('zMax', 'z tot', 'mm')}
+            {bound('zMax', 'z_max', 'z tot', 'mm')}
           </div>
         )}
       </details>

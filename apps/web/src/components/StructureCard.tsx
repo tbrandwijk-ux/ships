@@ -235,6 +235,7 @@ function StructureForm({
                     y_max_mm: null,
                     z_min_mm: null,
                     z_max_mm: null,
+                    bound_refs: {},
                   });
                   setAddFrame('');
                 }}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_FORM, pickPosition, placeLabel, toAddMember } from './place';
+import { EMPTY_FORM, pickPosition, placeLabel, toAddMember, withRef } from './place';
 
 const frames = [
   { number: 10, x: 4500, zone_id: 'mid' },
@@ -73,5 +73,35 @@ describe('placeLabel', () => {
   it('names plates and stiffeners per plane', () => {
     expect(placeLabel('plate', 'z')).toBe('Platform');
     expect(placeLabel('stiffener', 'x')).toBe('Spant');
+  });
+});
+
+describe('bounds from other members', () => {
+  const platform = {
+    id: 'manual:3',
+    name: 'Platform z 2400',
+    kind: 'bulkhead',
+    plane: { axis: 'z', position_mm: 2400 },
+  } as unknown as import('@keel/schema').Member;
+  const frame = {
+    id: 'frame:12',
+    name: 'Spant Fr 12',
+    kind: 'frame',
+    plane: { axis: 'x', position_mm: 6000 },
+  } as unknown as import('@keel/schema').Member;
+
+  it('takes a picked member on the right plane as a bound', () => {
+    const form = { ...EMPTY_FORM, axis: 'y' as const, position: '1000', picking: 'z_max' as const };
+    const next = withRef(form, [frame, platform], ['frame:12', 'manual:3']);
+    expect(typeof next).not.toBe('string');
+    if (typeof next === 'string') return;
+    expect(next.picking).toBeNull();
+    expect(toAddMember(next)).toMatchObject({ bound_refs: { z_max: 'manual:3' } });
+  });
+
+  it('refuses a member on another plane', () => {
+    const form = { ...EMPTY_FORM, axis: 'y' as const, picking: 'from_frame' as const };
+    expect(withRef(form, [platform], ['manual:3'])).toMatch(/niet op een dwars/);
+    expect(withRef(form, [platform], [])).toBe('Klik op een onderdeel.');
   });
 });
