@@ -344,6 +344,10 @@ export interface Member {
   id: string;
   kind: MemberKind;
   material: Material1;
+  /**
+   * Name of this member's mesh; it changes when its geometry changes. The client fetches only meshes it does not have yet.
+   */
+  mesh_key: string | null;
   name: string;
   /**
    * Fields set by hand that override the generator.

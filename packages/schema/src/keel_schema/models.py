@@ -266,6 +266,11 @@ class Member(_Model):
     overridden: list[str] = Field(
         default_factory=list, description="Fields set by hand that override the generator."
     )
+    mesh_key: str | None = Field(
+        default=None,
+        description="Name of this member's mesh; it changes when its geometry changes. "
+        "The client fetches only meshes it does not have yet.",
+    )
 
 
 class PlatingSide(StrEnum):

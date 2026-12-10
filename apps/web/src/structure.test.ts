@@ -17,6 +17,7 @@ const m = (id: string, kind: Member['kind']): Member => ({
   volume_m3: null,
   source: 'generated',
   overridden: [],
+  mesh_key: null,
 });
 
 describe('countByKind', () => {
