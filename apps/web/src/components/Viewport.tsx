@@ -21,6 +21,7 @@ export function Viewport({
   moveAxis = null,
   onMove,
   fitSignal = 0,
+  onPick,
 }: {
   meshUrl: string | null;
   gridLines: GridLine[] | null;
@@ -33,6 +34,8 @@ export function Viewport({
   moveAxis?: Axis | null;
   onMove?: (deltaMm: number) => void;
   fitSignal?: number;
+  /** Place tool: a click in the model reports the point (ship axes, mm) instead of selecting. */
+  onPick?: (point: { x: number; y: number; z: number }) => void;
 }) {
   const clip = useMemo(
     () =>
@@ -68,6 +71,7 @@ export function Viewport({
               clip={clip}
               fitSignal={fitSignal}
               sectionMm={sectionMm}
+              onPick={structureUrl ? undefined : onPick}
             />
           </Bounds>
         </Suspense>
@@ -82,6 +86,7 @@ export function Viewport({
             clip={clip}
             moveAxis={moveAxis}
             onMove={onMove}
+            onPick={onPick}
           />
         </Suspense>
       )}

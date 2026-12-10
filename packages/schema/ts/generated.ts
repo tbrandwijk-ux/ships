@@ -91,10 +91,19 @@ export interface Keel {
 /**
  * Add a member by hand. Transverse members are placed on a frame (they follow the frame
  * when the spacing changes); longitudinal members and girders on a y or z plane.
+ *
+ * A plate (``bulkhead``) can lie on any plane: on a frame it is a transverse bulkhead, on
+ * a y plane a longitudinal bulkhead, on a z plane a platform or flat. A stiffener is a
+ * ``frame`` on a frame or a ``longitudinal`` on a y or z plane. The bounds below cut the
+ * member to a box (ADR 015); frames are references, so bounded members follow the grid.
  */
 export interface AddMember {
   axis: PlaneAxis | null;
   frame: number | null;
+  /**
+   * Aft bound (y/z-plane members).
+   */
+  from_frame: number | null;
   kind: 'add_member';
   /**
    * Assigned by the server.
@@ -104,7 +113,15 @@ export interface AddMember {
   position_mm: number | null;
   profile: string | null;
   thickness_mm: number | null;
+  /**
+   * Fore bound (y/z-plane members).
+   */
+  to_frame: number | null;
   web_height_mm: number | null;
+  y_max_mm: number | null;
+  y_min_mm: number | null;
+  z_max_mm: number | null;
+  z_min_mm: number | null;
 }
 /**
  * What the agent did for one prompt. Its edits are ordinary operations in the log

@@ -1,0 +1,40 @@
+# ADR 015: Placing plates and stiffeners by hand
+
+- Status: accepted
+- Date: 2026-12-10
+
+## Context
+
+The client wants creating structure by hand and generating it to be one workflow: a member
+placed by hand must behave like a generated one (same properties, drag, feature list).
+`add_member` (ADR 009) could only add bulkheads, web frames and frames on a frame, from a
+field in the structure card. Plates on longitudinal or horizontal planes (longitudinal
+bulkheads, platforms, flats) and members that stop somewhere were not possible.
+
+## Decision
+
+- One toolbar tool, **Plaatsen**, opens a small popover (not a panel): plate or stiffener,
+  on a frame (x), a longitudinal plane (y) or a horizontal plane (z). The position is typed
+  or picked by clicking the model: on x it snaps to the nearest frame, on y and z to 10 mm.
+- Mapping to member kinds, so nothing new is needed downstream:
+
+  | What      | Frame (x)          | Longitudinal (y)        | Horizontal (z)        |
+  | --------- | ------------------ | ----------------------- | --------------------- |
+  | Plate     | `bulkhead` (Schot) | `bulkhead` (Langsschot) | `bulkhead` (Platform) |
+  | Stiffener | `frame` (Spant)    | `longitudinal`          | `longitudinal`        |
+
+- **Bounds**: `add_member` gets `from_frame`/`to_frame` (y and z planes), `y_min_mm`/`y_max_mm`
+  and `z_min_mm`/`z_max_mm`. The member's moulded face is cut to that box before extrusion,
+  like the existing zone clip. Frames are references: a platform between Fr 100 and 110 keeps
+  spanning those frames when the spacing changes. Bounds along the member's own normal are
+  rejected.
+- The new member is selected after placing, so its card opens and it can be dragged at once.
+- Thickness side follows the existing rules (ADR 010): longitudinal bulkheads towards the
+  centreline, platforms downwards (ASSUMPTION, same as side longitudinals).
+
+## Consequences
+
+- Placed members are ordinary operations in the log: undo/redo, AI agent and overrides work.
+- Not yet: bounds by reference to another member (e.g. "up to the platform") and trimming
+  generated members against a placed one. Both need member-to-member references (ADR 014,
+  phase B) and come after the generator rework of iteration 7.

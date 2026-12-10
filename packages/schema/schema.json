@@ -3,7 +3,7 @@
   "$defs": {
     "AddMember": {
       "additionalProperties": false,
-      "description": "Add a member by hand. Transverse members are placed on a frame (they follow the frame\nwhen the spacing changes); longitudinal members and girders on a y or z plane.",
+      "description": "Add a member by hand. Transverse members are placed on a frame (they follow the frame\nwhen the spacing changes); longitudinal members and girders on a y or z plane.\n\nA plate (``bulkhead``) can lie on any plane: on a frame it is a transverse bulkhead, on\na y plane a longitudinal bulkhead, on a z plane a platform or flat. A stiffener is a\n``frame`` on a frame or a ``longitudinal`` on a y or z plane. The bounds below cut the\nmember to a box (ADR 015); frames are references, so bounded members follow the grid.",
       "properties": {
         "axis": {
           "anyOf": [
@@ -26,6 +26,18 @@
             }
           ],
           "default": null
+        },
+        "from_frame": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Aft bound (y/z-plane members)."
         },
         "kind": {
           "const": "add_member",
@@ -82,11 +94,67 @@
           ],
           "default": null
         },
+        "to_frame": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Fore bound (y/z-plane members)."
+        },
         "web_height_mm": {
           "anyOf": [
             {
               "exclusiveMinimum": 0,
               "maximum": 5000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "y_max_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "y_min_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "z_max_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "z_min_mm": {
+          "anyOf": [
+            {
               "type": "number"
             },
             {
@@ -105,7 +173,13 @@
         "position_mm",
         "thickness_mm",
         "web_height_mm",
-        "profile"
+        "profile",
+        "from_frame",
+        "to_frame",
+        "y_min_mm",
+        "y_max_mm",
+        "z_min_mm",
+        "z_max_mm"
       ],
       "title": "AddMember",
       "type": "object"

@@ -10,7 +10,8 @@ Recipe per planar member (ADR 007, solids in ADR 010):
    plan says. A profile adds its flange or bulb as a second band at the top of the web,
    extruded by the flange width. In a planar member every profile part is a rectangle in
    (inward offset, normal) coordinates, so this is the profile swept along the moulded line.
-4. ``x_range``/``z_max`` set: clip with a box (longitudinals per zone, bottom girders).
+4. ``x_range``/``y_range``/``z_min``/``z_max`` set: clip with a box (longitudinals per zone,
+   bottom girders, bounded hand-placed members).
 Shell and deck plates are the shell faces thickened by the plate thickness.
 
 Faces are tessellated here so a worker process returns plain arrays.
@@ -194,13 +195,18 @@ def _polygonised(wire: Wire, step_mm: float = 150.0) -> Wire:
     return Wire.make_polygon(pts, close=True)
 
 
-def _clip(shape: Shape, x_range: tuple[float, float] | None, z_max: float | None) -> Shape:
-    if x_range is None and z_max is None:
+def _clip(shape: Shape, p: MemberPlan) -> Shape:
+    """Cut a planar face to the member's bounds: x range, y range, z range."""
+    if p.x_range is None and p.z_max is None and p.y_range is None and p.z_min is None:
         return shape
-    x0, x1 = x_range or (-_BIG, _BIG)
-    z1 = z_max if z_max is not None else _BIG
-    box = Location((x0, -_BIG, -_BIG)) * Box(
-        x1 - x0, 2 * _BIG, z1 + _BIG, align=(Align.MIN, Align.MIN, Align.MIN)
+    x0, x1 = p.x_range or (-_BIG, _BIG)
+    y0, y1 = p.y_range or (-_BIG, _BIG)
+    z0 = p.z_min if p.z_min is not None else -_BIG
+    z1 = p.z_max if p.z_max is not None else _BIG
+    if x1 <= x0 or y1 <= y0 or z1 <= z0:
+        return Compound([])
+    box = Location((x0, y0, z0)) * Box(
+        x1 - x0, y1 - y0, z1 - z0, align=(Align.MIN, Align.MIN, Align.MIN)
     )
     return shape & box
 
@@ -216,7 +222,7 @@ def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape] | None:
     parts: list[Solid] = []
     for layer in (layer for f in faces for layer in _layers(f, p)):
         # Clip the planar face, then extrude: far cheaper than clipping solids.
-        for clipped in _clip(layer.face, p.x_range, p.z_max).faces():
+        for clipped in _clip(layer.face, p).faces():
             if layer.web:
                 area += clipped.area
             parts.append(_slab(clipped, normal, layer.lo, layer.hi))

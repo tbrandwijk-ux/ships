@@ -66,12 +66,19 @@ def _frame_lookup(grid: Grid) -> dict[int, tuple[float, str]]:
     return {f.number: (f.x, f.zone_id) for f in gridlib.frames(grid.frames)}
 
 
+PLATE_NAMES = {PlaneAxis.X: "Schot", PlaneAxis.Y: "Langsschot", PlaneAxis.Z: "Platform"}
+
+
 def _added_plan(
     a: AddMember, params: GeneratorParams, bbox: BoundingBox, frames: dict[int, tuple[float, str]]
 ) -> MemberPlan:
     assert a.member_id is not None
     kind = a.member_kind
-    if kind in TRANSVERSE:
+    # A plate with a y or z plane is a longitudinal bulkhead or platform (ADR 015).
+    on_frame = kind in TRANSVERSE and not (
+        kind is MemberKind.BULKHEAD and a.axis not in (None, PlaneAxis.X)
+    )
+    if on_frame:
         if a.frame is None or a.frame not in frames:
             raise EditError(f"Frame {a.frame} is not in the frame table.")
         x, zone = frames[a.frame]
@@ -81,9 +88,8 @@ def _added_plan(
         if a.axis is None or a.position_mm is None or a.axis is PlaneAxis.X:
             raise EditError("Longitudinal members need axis y or z and a position.")
         plane = MemberPlane(axis=a.axis, position_mm=a.position_mm)
-        base = dict(
-            plane=plane, name=f"{NAMES.get(kind, kind.value)} {a.axis.value} {round(a.position_mm)}"
-        )
+        label = PLATE_NAMES[a.axis] if kind is MemberKind.BULKHEAD else NAMES.get(kind, kind.value)
+        base = dict(plane=plane, name=f"{label} {a.axis.value} {round(a.position_mm)}")
 
     profile = None
     ring: float | None = None
@@ -111,6 +117,12 @@ def _added_plan(
         z_max = bbox.min.z + (web or 0)
     else:
         raise EditError(f"Members of kind '{kind.value}' can't be added by hand.")
+
+    bounds = _bounds(a, frames, plane)
+    if bounds["x_range"] is not None:
+        x_range = bounds["x_range"]
+    if a.z_max_mm is not None:
+        z_max = a.z_max_mm if z_max is None else min(z_max, a.z_max_mm)
     return MemberPlan(
         id=a.member_id,
         kind=kind,
@@ -121,8 +133,48 @@ def _added_plan(
         ring_depth_mm=ring,
         x_range=x_range,
         z_max=z_max,
+        y_range=bounds["y_range"],
+        z_min=a.z_min_mm,
         **base,  # type: ignore[arg-type]
     )
+
+
+def _bounds(
+    a: AddMember, frames: dict[int, tuple[float, str]], plane: MemberPlane
+) -> dict[str, tuple[float, float] | None]:
+    """The x range (between frames) and y range of a bounded member. Raises EditError when
+    the bounds are empty or don't cross the member's own plane."""
+    x_range: tuple[float, float] | None = None
+    if a.from_frame is not None or a.to_frame is not None:
+        if plane.axis is PlaneAxis.X:
+            raise EditError("A member on a frame can't be bounded by frames.")
+        for f in (a.from_frame, a.to_frame):
+            if f is not None and f not in frames:
+                raise EditError(f"Frame {f} is not in the frame table.")
+        x0 = frames[a.from_frame][0] if a.from_frame is not None else -_BIG
+        x1 = frames[a.to_frame][0] if a.to_frame is not None else _BIG
+        if x1 <= x0:
+            raise EditError("The fore frame must lie forward of the aft frame.")
+        x_range = (x0, x1)
+    y_range: tuple[float, float] | None = None
+    if a.y_min_mm is not None or a.y_max_mm is not None:
+        if plane.axis is PlaneAxis.Y:
+            raise EditError("A member on a y plane can't be bounded in y.")
+        y0 = a.y_min_mm if a.y_min_mm is not None else -_BIG
+        y1 = a.y_max_mm if a.y_max_mm is not None else _BIG
+        if y1 <= y0:
+            raise EditError("y max must be larger than y min.")
+        y_range = (y0, y1)
+    z0 = a.z_min_mm if a.z_min_mm is not None else -_BIG
+    z1 = a.z_max_mm if a.z_max_mm is not None else _BIG
+    if z1 <= z0:
+        raise EditError("z max must be larger than z min.")
+    if plane.axis is PlaneAxis.Z and (a.z_min_mm is not None or a.z_max_mm is not None):
+        raise EditError("A member on a z plane can't be bounded in z.")
+    return {"x_range": x_range, "y_range": y_range}
+
+
+_BIG = 1e7
 
 
 def _overridden(
