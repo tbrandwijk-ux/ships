@@ -338,6 +338,58 @@
       "title": "AgentStep",
       "type": "object"
     },
+    "Body": {
+      "additionalProperties": false,
+      "description": "A solid of the skin model, recognised as hull or deckhouse (ADR 017).",
+      "properties": {
+        "bbox": {
+          "$ref": "#/$defs/BoundingBox"
+        },
+        "id": {
+          "description": "'hull', or 'house1', 'house2' ... from low to high.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/BodyKind"
+        },
+        "label": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of the solid in the file."
+        },
+        "material": {
+          "$ref": "#/$defs/Material"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "label",
+        "material",
+        "bbox"
+      ],
+      "title": "Body",
+      "type": "object"
+    },
+    "BodyKind": {
+      "enum": [
+        "hull",
+        "deckhouse"
+      ],
+      "title": "BodyKind",
+      "type": "string"
+    },
     "BoundingBox": {
       "additionalProperties": false,
       "description": "Axis-aligned bounding box in millimetres, ship axes.",
@@ -525,6 +577,18 @@
           ],
           "default": null
         },
+        "superstructure_material": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Material"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Material of the deckhouses. None = same as the hull."
+        },
         "systems": {
           "additionalProperties": {
             "$ref": "#/$defs/StructuralSystem"
@@ -577,7 +641,8 @@
         "deck_thickness_mm",
         "bulkhead_thickness_mm",
         "plating_side",
-        "turning_frame"
+        "turning_frame",
+        "superstructure_material"
       ],
       "title": "GeneratorParams",
       "type": "object"
@@ -791,6 +856,18 @@
           "default": null,
           "description": "Molded area of the member face."
         },
+        "body": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Id of the body (solid) the member belongs to, e.g. 'hull'."
+        },
         "frame": {
           "anyOf": [
             {
@@ -917,6 +994,7 @@
         "thickness_mm",
         "web_height_mm",
         "profile",
+        "body",
         "area_m2",
         "volume_m3",
         "source",
@@ -934,7 +1012,10 @@
         "frame",
         "web_frame",
         "longitudinal",
-        "girder"
+        "girder",
+        "wall_plate",
+        "deck_beam",
+        "stiffener"
       ],
       "title": "MemberKind",
       "type": "string"
@@ -1269,6 +1350,55 @@
       "title": "Project",
       "type": "object"
     },
+    "ReferenceKind": {
+      "enum": [
+        "baseline",
+        "tank_top",
+        "main_deck",
+        "house_floor",
+        "house_deck"
+      ],
+      "title": "ReferenceKind",
+      "type": "string"
+    },
+    "ReferencePlane": {
+      "additionalProperties": false,
+      "description": "A horizontal reference plane recognised from the skin model (ADR 017).",
+      "properties": {
+        "body": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/ReferenceKind"
+        },
+        "name": {
+          "type": "string"
+        },
+        "z_mm": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind",
+        "z_mm",
+        "body"
+      ],
+      "title": "ReferencePlane",
+      "type": "object"
+    },
     "ResetGrid": {
       "additionalProperties": false,
       "description": "Replace the grid by the default derived from the shell size.",
@@ -1568,6 +1698,12 @@
       "additionalProperties": false,
       "description": "Generated structure for one shell, with the parameters it came from.",
       "properties": {
+        "bodies": {
+          "items": {
+            "$ref": "#/$defs/Body"
+          },
+          "type": "array"
+        },
         "compute_ms": {
           "type": "number"
         },
@@ -1597,6 +1733,12 @@
         "params": {
           "$ref": "#/$defs/GeneratorParams"
         },
+        "references": {
+          "items": {
+            "$ref": "#/$defs/ReferencePlane"
+          },
+          "type": "array"
+        },
         "resolved": {
           "$ref": "#/$defs/GeneratorParams"
         },
@@ -1617,7 +1759,9 @@
         "compute_ms",
         "issues",
         "deleted",
-        "state_key"
+        "state_key",
+        "bodies",
+        "references"
       ],
       "title": "Structure",
       "type": "object"
@@ -1746,6 +1890,12 @@
     "AgentStep": {
       "$ref": "#/$defs/AgentStep"
     },
+    "Body": {
+      "$ref": "#/$defs/Body"
+    },
+    "BodyKind": {
+      "$ref": "#/$defs/BodyKind"
+    },
     "BoundingBox": {
       "$ref": "#/$defs/BoundingBox"
     },
@@ -1823,6 +1973,12 @@
     },
     "Project": {
       "$ref": "#/$defs/Project"
+    },
+    "ReferenceKind": {
+      "$ref": "#/$defs/ReferenceKind"
+    },
+    "ReferencePlane": {
+      "$ref": "#/$defs/ReferencePlane"
     },
     "ResetGrid": {
       "$ref": "#/$defs/ResetGrid"

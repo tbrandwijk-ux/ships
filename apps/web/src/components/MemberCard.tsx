@@ -3,7 +3,7 @@ import type { GridOp } from '../api';
 import { SpacingInput } from './SpacingInput';
 
 const TRANSVERSE = new Set(['frame', 'web_frame', 'bulkhead']);
-const PLATES = new Set(['shell_plate', 'deck_plate']);
+const PLATES = new Set(['shell_plate', 'deck_plate', 'wall_plate']);
 const NO_CHANGE: MemberOverride = {
   frame: null,
   offset_mm: null,

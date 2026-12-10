@@ -12,6 +12,9 @@ const KIND_LABEL: Record<string, string> = {
   web_frame: 'Webspanten',
   longitudinal: 'Langsspanten',
   girder: 'Zaathouten',
+  wall_plate: 'Dekhuiswanden',
+  deck_beam: 'Dekbalken',
+  stiffener: 'Wandverstijvers',
 };
 
 export function kindLabel(kind: string): string {
@@ -85,6 +88,28 @@ function StructureForm({
               </select>
             </td>
           </tr>
+          {structure.bodies.some((b) => b.kind === 'deckhouse') && (
+            <tr>
+              <td>Opbouw</td>
+              <td colSpan={2}>
+                <select
+                  aria-label="Materiaal opbouw"
+                  value={p.superstructure_material ?? ''}
+                  disabled={busy}
+                  onChange={(e) =>
+                    set({
+                      superstructure_material: (e.target.value ||
+                        null) as GeneratorParams['superstructure_material'],
+                    })
+                  }
+                >
+                  <option value="">Als romp</option>
+                  <option value="steel">Staal</option>
+                  <option value="aluminium">Aluminium</option>
+                </select>
+              </td>
+            </tr>
+          )}
           {grid.frames.zones.map((z) => (
             <tr key={z.id}>
               <td>{z.name}</td>
