@@ -13,6 +13,7 @@ const m = (id: string, kind: Member['kind']): Member => ({
   thickness_mm: null,
   web_height_mm: null,
   profile: null,
+  body: null,
   area_m2: null,
   volume_m3: null,
   source: 'generated',

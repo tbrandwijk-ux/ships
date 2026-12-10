@@ -227,7 +227,10 @@ export function App() {
   const h = grid?.history;
   const frames = grid?.frames ?? [];
   const moveAxis: Axis | null =
-    member && member.plane && !['shell_plate', 'deck_plate'].includes(member.kind)
+    member &&
+    member.plane &&
+    (member.body ?? 'hull') === 'hull' &&
+    !['shell_plate', 'deck_plate', 'wall_plate'].includes(member.kind)
       ? member.plane.axis
       : null;
 
