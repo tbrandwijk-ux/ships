@@ -52,6 +52,9 @@ class MemberPlan:
     # Further bounds of hand-placed members (ADR 015).
     y_range: tuple[float, float] | None = None
     z_min: float | None = None
+    # Boxes (x0, x1, y0, y1, z0, z1) cut out of the face: hand-placed plates this generated
+    # member crosses (trim.py).
+    cuts: tuple[tuple[float, float, float, float, float, float], ...] = ()
     body: str = "hull"  # which solid the member plane sections (ADR 017)
     # Solid recipe (see geometry.py): which way the thickness goes from the moulded plane
     # (+1 along the plane normal, -1 against it, 0 centred) and where the web starts,

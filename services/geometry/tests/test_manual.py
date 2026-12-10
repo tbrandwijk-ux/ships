@@ -169,3 +169,34 @@ def test_bound_refs_are_checked(mid: str, store: ShellStore) -> None:
             ),
             store,
         )
+
+
+def test_generated_stiffening_is_cut_around_a_placed_platform(mid: str, store: ShellStore) -> None:
+    bbox = store.get(mid).bbox
+    z = bbox.min.z + 0.5 * (bbox.max.z - bbox.min.z)
+    before = {m.id: m for m in structure(mid, store).members}
+    _add(
+        mid,
+        store,
+        member_kind=MemberKind.BULKHEAD,
+        axis=PlaneAxis.Z,
+        position_mm=z,
+        thickness_mm=10,
+        from_frame=100,
+        to_frame=120,
+    )
+    after = {m.id: m for m in structure(mid, store).members}
+    x0, x1 = _frame_x(mid, store, 100), _frame_x(mid, store, 120)
+    inside = outside = 0
+    for mid_id, m in before.items():
+        if m.kind not in (MemberKind.FRAME, MemberKind.WEB_FRAME) or m.plane is None:
+            continue
+        a, b = m.volume_m3, after[mid_id].volume_m3
+        assert a is not None and b is not None
+        if x0 + 1 < m.plane.position_mm < x1 - 1:
+            inside += 1
+            assert b < a  # intercostal: a strip of platform thickness is cut out
+        elif not x0 - 50 < m.plane.position_mm < x1 + 50:
+            outside += 1
+            assert b == pytest.approx(a)
+    assert inside > 5 and outside > 5
