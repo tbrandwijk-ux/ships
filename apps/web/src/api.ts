@@ -6,9 +6,7 @@ import type {
   OverrideMember,
   Profile,
   RestoreMember,
-  RuleReport,
   GridView,
-  SetRuleParams,
   SetGeneratorParams,
   Structure,
   ResetGrid,
@@ -45,8 +43,7 @@ export type GridOp =
   | OverrideMember
   | DeleteMember
   | RestoreMember
-  | AddMember
-  | SetRuleParams;
+  | AddMember;
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -96,13 +93,6 @@ export async function fetchStructure(
   fetchImpl: typeof fetch = fetch,
 ): Promise<Structure> {
   return json<Structure>(await fetchImpl(`/api/shells/${shellId}/structure`));
-}
-
-export async function fetchRules(
-  shellId: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<RuleReport> {
-  return json<RuleReport>(await fetchImpl(`/api/shells/${shellId}/rules`));
 }
 
 export async function undo(shellId: string, fetchImpl: typeof fetch = fetch): Promise<GridView> {

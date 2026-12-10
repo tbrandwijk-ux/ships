@@ -1,7 +1,5 @@
-import type { Frame, Member, MemberOverride, Profile, RuleCheck } from '@keel/schema';
+import type { Frame, Member, MemberOverride, Profile } from '@keel/schema';
 import type { GridOp } from '../api';
-import { formatNumber } from '../format';
-import { QUANTITY_LABEL, QUANTITY_UNIT, STATUS_COLOR } from '../rules';
 import { SpacingInput } from './SpacingInput';
 
 const TRANSVERSE = new Set(['frame', 'web_frame', 'bulkhead']);
@@ -26,7 +24,6 @@ export function MemberCard({
   busy,
   onOperation,
   onClose,
-  checks = [],
   frames = [],
 }: {
   member: Member;
@@ -34,7 +31,6 @@ export function MemberCard({
   busy: boolean;
   onOperation: (op: GridOp) => void;
   onClose: () => void;
-  checks?: RuleCheck[];
   frames?: Frame[];
 }) {
   const material = member.material === 'aluminium' ? 'aluminium' : 'staal';
@@ -166,7 +162,6 @@ export function MemberCard({
           )}
         </tbody>
       </table>
-      {checks.length > 0 && <MemberChecks checks={checks} />}
       {editable && (
         <div className="row small">
           <button
@@ -199,31 +194,6 @@ const DENSITY: Record<string, number> = { steel: 7850, aluminium: 2700 };
 
 function formatWeight(kg: number): string {
   return kg >= 1000 ? `${(kg / 1000).toFixed(2)} t` : `${kg.toFixed(0)} kg`;
-}
-
-/** Rule-check results for one member, with the working behind each number. */
-function MemberChecks({ checks }: { checks: RuleCheck[] }) {
-  return (
-    <div className="checks">
-      <div className="muted small">Regelcontrole</div>
-      {checks.map((c, i) => (
-        <details key={i} className="check">
-          <summary>
-            <span className="dot" style={{ background: STATUS_COLOR[c.status] }} />
-            <span className="check-what">
-              {QUANTITY_LABEL[c.quantity]}, {c.location}
-            </span>
-            <span className="check-num">
-              {formatNumber(c.required, 1)} / {formatNumber(c.present, 1)}{' '}
-              {QUANTITY_UNIT[c.quantity]} ({Math.round(c.utilisation * 100)}%)
-            </span>
-          </summary>
-          <div className="small">{c.explanation}</div>
-          <div className="muted small">{c.rule}</div>
-        </details>
-      ))}
-    </div>
-  );
 }
 
 /** Distance of a transverse member from its frame (mm), 0 when on the frame. */

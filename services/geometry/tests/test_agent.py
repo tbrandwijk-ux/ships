@@ -60,7 +60,7 @@ def yacht(hulls_dir: Path, store: ShellStore) -> str:
 
 def test_tool_schemas_are_json() -> None:
     names = {t["name"] for t in TOOLS}
-    assert names == {"get_vessel_state", "list_members", "get_rule_report", "apply_operations"}
+    assert names == {"get_vessel_state", "list_members", "apply_operations"}
     apply = next(t for t in TOOLS if t["name"] == "apply_operations")
     schema = apply["input_schema"]
     json.dumps(schema)
@@ -69,7 +69,8 @@ def test_tool_schemas_are_json() -> None:
         for d in schema["$defs"].values()
         if "kind" in d.get("properties", {})
     }
-    assert {"set_frame_spacing", "override_member", "add_member", "set_rule_params"} <= kinds
+    assert {"set_frame_spacing", "override_member", "add_member"} <= kinds
+    assert "set_rule_params" not in kinds
     assert "member_id" not in schema["$defs"]["AddMember"]["properties"]
 
 
@@ -85,7 +86,7 @@ def test_agent_edits_through_the_log(yacht: str, store: ShellStore) -> None:
     def answer(messages: list[dict[str, Any]]) -> SimpleNamespace:
         result, error = last_result(messages)
         assert not error and result["applied"] == ["set_frame_spacing"]
-        assert "rule_status_per_check" in result
+        assert "members_per_kind" in result
         return text("Spantafstand middenschip is nu 500 mm.")
 
     fake = FakeClient([lambda m: tool("get_vessel_state", {}), change_spacing, answer])

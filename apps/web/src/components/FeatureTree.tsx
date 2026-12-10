@@ -3,10 +3,10 @@ import { useState } from 'react';
 import { mainDimensions, metres } from '../format';
 import { countByKind, kindLabel } from './StructureCard';
 
-export type Node = 'shell' | 'grid' | 'structure' | 'rules';
+export type Node = 'shell' | 'grid' | 'structure';
 
 /**
- * Onshape-style feature list: the model's inputs (hull, grid, generator, rules) and its
+ * Onshape-style feature list: the model's inputs (hull, grid, generator) and its
  * members grouped by kind. Clicking a row opens its properties on the right.
  */
 export function FeatureTree({
@@ -14,7 +14,6 @@ export function FeatureTree({
   structure,
   node,
   selected,
-  colors,
   onNode,
   onSelect,
 }: {
@@ -22,7 +21,6 @@ export function FeatureTree({
   structure: Structure | null;
   node: Node | null;
   selected: string | null;
-  colors: Map<string, string> | null;
   onNode: (n: Node) => void;
   onSelect: (id: string) => void;
 }) {
@@ -50,7 +48,6 @@ export function FeatureTree({
       {shell && d && row('shell', '◇', 'Romp', `${metres(d.length)}`)}
       {shell && row('grid', '#', 'Grid')}
       {shell && row('structure', '⚙', 'Constructie')}
-      {structure && row('rules', '✓', 'Regelcontrole')}
       {structure && (
         <div className="tree-group">
           <div className="tree-heading">Leden</div>
@@ -69,7 +66,6 @@ export function FeatureTree({
                       key={m.id}
                       member={m}
                       active={m.id === selected}
-                      color={colors?.get(m.id) ?? null}
                       onSelect={onSelect}
                     />
                   ))}
@@ -84,12 +80,10 @@ export function FeatureTree({
 function MemberRow({
   member,
   active,
-  color,
   onSelect,
 }: {
   member: Member;
   active: boolean;
-  color: string | null;
   onSelect: (id: string) => void;
 }) {
   return (
@@ -97,9 +91,7 @@ function MemberRow({
       className={`tree-row member-row${active ? ' active' : ''}`}
       onClick={() => onSelect(member.id)}
     >
-      <span className="tree-icon">
-        {color ? <span className="dot" style={{ background: color }} /> : '·'}
-      </span>
+      <span className="tree-icon">·</span>
       <span className="tree-label">{member.name}</span>
       {(member.overridden.length > 0 || member.source === 'manual') && (
         <span className="tree-extra">✎</span>

@@ -6,7 +6,7 @@ import logging
 import time
 import uuid
 from collections import OrderedDict
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -28,12 +28,9 @@ from keel_schema import (
     OverrideMember,
     ResetGrid,
     RestoreMember,
-    RuleParams,
-    RuleReport,
     SetFrameSpacing,
     SetGeneratorParams,
     SetLongitudinalSpacing,
-    SetRuleParams,
     Shell,
     Structure,
     VesselOperation,
@@ -43,7 +40,6 @@ from pydantic import TypeAdapter
 from keel_geometry import grid as gridlib
 from keel_geometry.analysis import analyse, bounding_box, classify_parts
 from keel_geometry.grid import GridError
-from keel_geometry.rules.check import check as check_rules
 from keel_geometry.shell_io import read_bytes, read_shape
 from keel_geometry.slicing import TriMesh, section, triangulate, widest_section_x
 from keel_geometry.store import ShellStore
@@ -129,7 +125,6 @@ class VesselState:
     head: int
     total: int
     discarded: set[int]
-    rule_params: RuleParams = field(default_factory=RuleParams)
 
     @property
     def key(self) -> str:
@@ -165,8 +160,6 @@ def _apply(state: VesselState, op: VesselOperation, bbox: BoundingBox) -> None:
         state.grid = gridlib.default_grid(bbox)
     elif isinstance(op, SetGeneratorParams):
         state.params = op.params
-    elif isinstance(op, SetRuleParams):
-        state.rule_params = op.params
     elif isinstance(op, OverrideMember):
         if op.changes.profile is not None:
             profiles.get(op.changes.profile)  # raises KeyError for unknown profiles
@@ -406,26 +399,3 @@ def _widest_x(shell_id: str, store: ShellStore) -> float | None:
     if shell_id not in _WIDEST:
         _WIDEST[shell_id] = widest_section_x(_trimesh(shell_id, store))
     return _WIDEST[shell_id]
-
-
-def rules(shell_id: str, store: ShellStore) -> RuleReport:
-    """Rule check of the current structure; recomputed whenever the operation-log state
-    changed (rule parameters are operations too)."""
-    current = structure(shell_id, store)
-    cached = store.get_rules(shell_id)
-    if cached is not None and cached.state_key == current.state_key:
-        return cached
-    state = vessel_state(shell_id, store)
-    shell = store.get(shell_id)
-    report = check_rules(
-        current, _trimesh(shell_id, store), shell.bbox, state.grid, state.rule_params
-    )
-    store.save_rules(report)
-    log.info(
-        "rules %s: %d checks, %d fail, %.0f ms",
-        shell_id,
-        len(report.checks),
-        sum(c.status == "fail" for c in report.checks),
-        report.compute_ms,
-    )
-    return report

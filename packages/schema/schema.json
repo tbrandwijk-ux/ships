@@ -356,16 +356,6 @@
       "title": "BoundingBox",
       "type": "object"
     },
-    "CheckStatus": {
-      "enum": [
-        "ok",
-        "tight",
-        "fail",
-        "not_checked"
-      ],
-      "title": "CheckStatus",
-      "type": "string"
-    },
     "DeleteMember": {
       "additionalProperties": false,
       "properties": {
@@ -384,17 +374,6 @@
       ],
       "title": "DeleteMember",
       "type": "object"
-    },
-    "DesignCategory": {
-      "description": "ISO 12215-5 design category (sea state the craft is designed for).",
-      "enum": [
-        "A",
-        "B",
-        "C",
-        "D"
-      ],
-      "title": "DesignCategory",
-      "type": "string"
     },
     "Frame": {
       "additionalProperties": false,
@@ -1326,250 +1305,6 @@
       "title": "RestoreMember",
       "type": "object"
     },
-    "RuleBasis": {
-      "additionalProperties": false,
-      "description": "Craft data the rule check used (derived from the shell unless set in RuleParams).",
-      "properties": {
-        "bwl_m": {
-          "type": "number"
-        },
-        "design_category": {
-          "$ref": "#/$defs/DesignCategory"
-        },
-        "displacement_t": {
-          "type": "number"
-        },
-        "draft_mm": {
-          "type": "number"
-        },
-        "k_dc": {
-          "type": "number"
-        },
-        "lwl_m": {
-          "type": "number"
-        },
-        "material": {
-          "$ref": "#/$defs/Material"
-        },
-        "plate_design_stress_mpa": {
-          "type": "number"
-        },
-        "speed_kn": {
-          "type": "number"
-        },
-        "stiffener_design_stress_mpa": {
-          "type": "number"
-        },
-        "stiffener_shear_stress_mpa": {
-          "type": "number"
-        },
-        "uts_mpa": {
-          "description": "Tensile strength in the welded condition.",
-          "type": "number"
-        },
-        "waterline_z_mm": {
-          "type": "number"
-        },
-        "yield_mpa": {
-          "description": "Yield strength in the welded condition.",
-          "type": "number"
-        }
-      },
-      "required": [
-        "design_category",
-        "k_dc",
-        "lwl_m",
-        "bwl_m",
-        "draft_mm",
-        "waterline_z_mm",
-        "displacement_t",
-        "speed_kn",
-        "material",
-        "yield_mpa",
-        "uts_mpa",
-        "plate_design_stress_mpa",
-        "stiffener_design_stress_mpa",
-        "stiffener_shear_stress_mpa"
-      ],
-      "title": "RuleBasis",
-      "type": "object"
-    },
-    "RuleCheck": {
-      "additionalProperties": false,
-      "description": "One requirement on one member: required vs present, with the working shown.",
-      "properties": {
-        "explanation": {
-          "description": "Formula with the numbers filled in.",
-          "type": "string"
-        },
-        "location": {
-          "description": "Where on the member, e.g. 'bodem, zone mid'.",
-          "type": "string"
-        },
-        "member_id": {
-          "type": "string"
-        },
-        "present": {
-          "type": "number"
-        },
-        "pressure_kn_m2": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null
-        },
-        "quantity": {
-          "$ref": "#/$defs/RuleQuantity"
-        },
-        "required": {
-          "type": "number"
-        },
-        "rule": {
-          "description": "Article reference, e.g. 'ISO 12215-5:2019 10.3'.",
-          "type": "string"
-        },
-        "status": {
-          "$ref": "#/$defs/CheckStatus"
-        },
-        "utilisation": {
-          "description": "required / present; > 1 fails.",
-          "type": "number"
-        }
-      },
-      "required": [
-        "member_id",
-        "rule",
-        "location",
-        "quantity",
-        "required",
-        "present",
-        "utilisation",
-        "status",
-        "pressure_kn_m2",
-        "explanation"
-      ],
-      "title": "RuleCheck",
-      "type": "object"
-    },
-    "RuleParams": {
-      "additionalProperties": false,
-      "description": "Inputs for the rule check that the shell does not carry. None = derive a default\n(ASSUMPTIONS in ADR 012).",
-      "properties": {
-        "design_category": {
-          "$ref": "#/$defs/DesignCategory",
-          "default": "A"
-        },
-        "displacement_t": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Loaded displacement mLDC in tonnes."
-        },
-        "draft_mm": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Draft above the lowest point of the hull."
-        },
-        "speed_kn": {
-          "anyOf": [
-            {
-              "exclusiveMinimum": 0,
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "description": "Maximum speed in knots."
-        }
-      },
-      "required": [
-        "design_category",
-        "draft_mm",
-        "displacement_t",
-        "speed_kn"
-      ],
-      "title": "RuleParams",
-      "type": "object"
-    },
-    "RuleQuantity": {
-      "enum": [
-        "thickness_mm",
-        "section_modulus_cm3",
-        "shear_area_cm2"
-      ],
-      "title": "RuleQuantity",
-      "type": "string"
-    },
-    "RuleReport": {
-      "additionalProperties": false,
-      "description": "Result of checking a structure against a rule set.",
-      "properties": {
-        "basis": {
-          "$ref": "#/$defs/RuleBasis"
-        },
-        "checks": {
-          "items": {
-            "$ref": "#/$defs/RuleCheck"
-          },
-          "type": "array"
-        },
-        "compute_ms": {
-          "type": "number"
-        },
-        "issues": {
-          "items": {
-            "$ref": "#/$defs/ShellIssue"
-          },
-          "type": "array"
-        },
-        "params": {
-          "$ref": "#/$defs/RuleParams"
-        },
-        "shell_id": {
-          "type": "string"
-        },
-        "standard": {
-          "type": "string"
-        },
-        "state_key": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "shell_id",
-        "standard",
-        "state_key",
-        "params",
-        "basis",
-        "checks",
-        "issues",
-        "compute_ms"
-      ],
-      "title": "RuleReport",
-      "type": "object"
-    },
     "SetFrameSpacing": {
       "additionalProperties": false,
       "description": "Change the frame spacing of one zone. The zone keeps its length as closely as a\nwhole number of frames allows; frames further from frame 0 are renumbered.",
@@ -1657,26 +1392,6 @@
         "z_spacing_mm"
       ],
       "title": "SetLongitudinalSpacing",
-      "type": "object"
-    },
-    "SetRuleParams": {
-      "additionalProperties": false,
-      "description": "Replace the rule-check inputs (None fields fall back to defaults).",
-      "properties": {
-        "kind": {
-          "const": "set_rule_params",
-          "default": "set_rule_params",
-          "type": "string"
-        },
-        "params": {
-          "$ref": "#/$defs/RuleParams"
-        }
-      },
-      "required": [
-        "kind",
-        "params"
-      ],
-      "title": "SetRuleParams",
       "type": "object"
     },
     "Shell": {
@@ -2034,14 +1749,8 @@
     "BoundingBox": {
       "$ref": "#/$defs/BoundingBox"
     },
-    "CheckStatus": {
-      "$ref": "#/$defs/CheckStatus"
-    },
     "DeleteMember": {
       "$ref": "#/$defs/DeleteMember"
-    },
-    "DesignCategory": {
-      "$ref": "#/$defs/DesignCategory"
     },
     "Frame": {
       "$ref": "#/$defs/Frame"
@@ -2121,21 +1830,6 @@
     "RestoreMember": {
       "$ref": "#/$defs/RestoreMember"
     },
-    "RuleBasis": {
-      "$ref": "#/$defs/RuleBasis"
-    },
-    "RuleCheck": {
-      "$ref": "#/$defs/RuleCheck"
-    },
-    "RuleParams": {
-      "$ref": "#/$defs/RuleParams"
-    },
-    "RuleQuantity": {
-      "$ref": "#/$defs/RuleQuantity"
-    },
-    "RuleReport": {
-      "$ref": "#/$defs/RuleReport"
-    },
     "SetFrameSpacing": {
       "$ref": "#/$defs/SetFrameSpacing"
     },
@@ -2144,9 +1838,6 @@
     },
     "SetLongitudinalSpacing": {
       "$ref": "#/$defs/SetLongitudinalSpacing"
-    },
-    "SetRuleParams": {
-      "$ref": "#/$defs/SetRuleParams"
     },
     "Shell": {
       "$ref": "#/$defs/Shell"
