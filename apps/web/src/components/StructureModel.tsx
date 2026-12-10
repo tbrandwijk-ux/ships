@@ -1,7 +1,9 @@
 import type { ThreeEvent } from '@react-three/fiber';
-import { TransformControls, useGLTF } from '@react-three/drei';
+import type { Member } from '@keel/schema';
+import { TransformControls } from '@react-three/drei';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { addEdges } from './Studio';
 
 const HIGHLIGHT = new THREE.Color('#ff3d71');
@@ -18,8 +20,91 @@ export type Axis = 'x' | 'y' | 'z';
  * back faces drawn in a dark colour fill the cut solids, so plate thickness shows.
  * Move: an arrow on the selected member along ``moveAxis``; the drag is reported in mm.
  */
+/**
+ * Prepared member meshes by mesh key, shared by every render. A member's key changes only
+ * when its geometry changes, so after an edit only the changed members are fetched.
+ */
+const meshCache = new Map<string, THREE.Mesh>();
+const loader = new GLTFLoader();
+
+function prepare(mesh: THREE.Mesh) {
+  // Own material per mesh so highlighting one member does not colour the rest.
+  mesh.material = (mesh.material as THREE.Material).clone();
+  const m = mesh.material as THREE.MeshStandardMaterial;
+  m.userData.baseColor = m.color.clone();
+  m.userData.transparent = m.transparent;
+  m.userData.opacity = m.opacity;
+  m.envMapIntensity = 0.6;
+  // Push faces back a little so their edge lines draw cleanly on top.
+  m.polygonOffset = true;
+  m.polygonOffsetFactor = 1;
+  m.polygonOffsetUnits = 1;
+  if (m.transparent) m.depthWrite = false;
+  addEdges(mesh, '#1f2a36', m.transparent ? 0.25 : 0.7);
+  // Section cap: the inside of the solid, only visible where the clip plane cuts it.
+  const cap = new THREE.Mesh(
+    mesh.geometry,
+    // Pushed well back so it never beats a front face, only shows through the cut.
+    new THREE.MeshBasicMaterial({
+      color: CAP,
+      side: THREE.BackSide,
+      polygonOffset: true,
+      polygonOffsetFactor: 8,
+      polygonOffsetUnits: 8,
+    }),
+  );
+  cap.raycast = () => {};
+  cap.visible = false;
+  cap.userData.cap = true;
+  mesh.add(cap);
+}
+
+async function loadMeshes(shellId: string, keys: string[]) {
+  const res = await fetch(`/api/shells/${shellId}/meshes`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ keys }),
+  });
+  if (!res.ok) throw new Error(`Meshes: ${res.status} ${res.statusText}`);
+  const gltf = await loader.parseAsync(await res.arrayBuffer(), '');
+  const found: THREE.Mesh[] = [];
+  gltf.scene.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && typeof o.userData.key === 'string') found.push(o as THREE.Mesh);
+  });
+  for (const mesh of found) {
+    prepare(mesh);
+    meshCache.set(mesh.userData.key as string, mesh);
+  }
+}
+
+/** Drop cached meshes no longer in use once the cache grows well past the structure. */
+function prune(inUse: Set<string>) {
+  if (meshCache.size < 2 * inUse.size + 200) return;
+  for (const [key, mesh] of meshCache) {
+    if (inUse.has(key)) continue;
+    mesh.traverse((o) => {
+      const any = o as THREE.Mesh;
+      if (any.geometry) any.geometry.dispose();
+      const mat = any.material as THREE.Material | undefined;
+      mat?.dispose();
+    });
+    meshCache.delete(key);
+  }
+}
+
+/**
+ * The structure, one mesh per member (member id in the glTF node's extras). glTF is Y-up, so
+ * rotate back to ship axes like the hull. Clicking a member reports its id.
+ *
+ * Meshes are fetched by mesh key and cached, so an edit only transfers the changed members.
+ * Section view: a clipping plane at x = ``section`` (metres) removes everything fore of it;
+ * back faces drawn in a dark colour fill the cut solids, so plate thickness shows.
+ * Move: an arrow on the selected member along ``moveAxis``; the drag is reported in mm and
+ * the member stays where it was dropped until the updated structure arrives.
+ */
 export function StructureModel({
-  url,
+  shellId,
+  members,
   selected,
   onSelect,
   colors = null,
@@ -27,8 +112,10 @@ export function StructureModel({
   moveAxis = null,
   onMove,
   onPick,
+  onError,
 }: {
-  url: string;
+  shellId: string;
+  members: Member[];
   selected: string | null;
   onSelect: (id: string | null) => void;
   /** Colour per member id (e.g. rule-check status); members not in the map are grey. */
@@ -38,47 +125,37 @@ export function StructureModel({
   onMove?: (deltaMm: number) => void;
   /** Place tool: report the clicked point (ship axes, mm) instead of selecting. */
   onPick?: (point: { x: number; y: number; z: number }) => void;
+  onError?: (message: string) => void;
 }) {
-  const { scene } = useGLTF(url);
-  const object = useMemo(() => {
-    const clone = scene.clone(true);
-    const meshes: THREE.Mesh[] = [];
-    clone.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
-    });
-    for (const mesh of meshes) {
-      // Own material per mesh so highlighting one member does not colour the rest.
-      mesh.material = (mesh.material as THREE.Material).clone();
-      const m = mesh.material as THREE.MeshStandardMaterial;
-      m.userData.baseColor = m.color.clone();
-      m.userData.transparent = m.transparent;
-      m.userData.opacity = m.opacity;
-      m.envMapIntensity = 0.6;
-      // Push faces back a little so their edge lines draw cleanly on top.
-      m.polygonOffset = true;
-      m.polygonOffsetFactor = 1;
-      m.polygonOffsetUnits = 1;
-      if (m.transparent) m.depthWrite = false;
-      addEdges(mesh, '#1f2a36', m.transparent ? 0.25 : 0.7);
-      // Section cap: the inside of the solid, only visible where the clip plane cuts it.
-      const cap = new THREE.Mesh(
-        mesh.geometry,
-        // Pushed well back so it never beats a front face, only shows through the cut.
-        new THREE.MeshBasicMaterial({
-          color: CAP,
-          side: THREE.BackSide,
-          polygonOffset: true,
-          polygonOffsetFactor: 8,
-          polygonOffsetUnits: 8,
-        }),
-      );
-      cap.raycast = () => {};
-      cap.visible = false;
-      cap.userData.cap = true;
-      mesh.add(cap);
-    }
-    return clone;
-  }, [scene]);
+  const object = useMemo(() => new THREE.Group(), []);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    const keys = members.map((m) => m.mesh_key).filter((k): k is string => !!k);
+    const missing = keys.filter((k) => !meshCache.has(k));
+    (missing.length > 0 ? loadMeshes(shellId, missing) : Promise.resolve())
+      .then(() => {
+        if (cancelled) return;
+        object.clear();
+        for (const key of keys) {
+          const mesh = meshCache.get(key);
+          if (!mesh) continue;
+          // Undo a drag preview: the member now comes from the server at its new place.
+          const u = mesh.userData as { p0?: THREE.Vector3 };
+          if (u.p0) mesh.position.copy(u.p0);
+          u.p0 = undefined;
+          object.add(mesh);
+        }
+        prune(new Set(keys));
+        setVersion((v) => v + 1);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) onError?.(e instanceof Error ? e.message : String(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [shellId, members, object, onError]);
 
   useEffect(() => {
     object.traverse((o) => {
@@ -98,7 +175,7 @@ export function StructureModel({
       m.depthWrite = !m.transparent;
       m.needsUpdate = true;
     });
-  }, [object, clip]);
+  }, [object, clip, version]);
 
   useEffect(() => {
     object.traverse((o) => {
@@ -110,17 +187,17 @@ export function StructureModel({
       else if (colors) m.color.set((id !== null && colors.get(id)) || UNCHECKED);
       else m.color.copy(m.userData.baseColor as THREE.Color);
     });
-  }, [object, selected, colors]);
+  }, [object, selected, colors, version]);
 
   // Gizmo anchor: centre of the selected member, in world (ship axes, metres).
   const selectedMesh = useMemo(() => {
     let found: THREE.Object3D | null = null;
-    if (selected)
+    if (selected && version >= 0)
       object.traverse((o) => {
         if (!found && (o as THREE.Mesh).isMesh && memberId(o) === selected) found = o;
       });
     return found as THREE.Object3D | null;
-  }, [object, selected]);
+  }, [object, selected, version]);
   const [anchor, setAnchor] = useState<THREE.Vector3 | null>(null);
   const group = useRef<THREE.Group>(null);
   const proxy = useRef<THREE.Group | null>(null);
@@ -191,13 +268,15 @@ export function StructureModel({
           onMouseUp={() => {
             const d = delta()[moveAxis] * 1000;
             const mesh = dragged.current;
-            if (mesh) {
+            proxy.current?.position.copy(anchor);
+            if (Math.abs(d) > 1) {
+              // Keep the member where it was dropped until the server answers.
+              onMove?.(d);
+            } else if (mesh) {
               const u = mesh.userData as { p0?: THREE.Vector3 };
               if (u.p0) mesh.position.copy(u.p0);
               u.p0 = undefined;
             }
-            proxy.current?.position.copy(anchor);
-            if (Math.abs(d) > 1) onMove?.(d);
           }}
         />
       )}

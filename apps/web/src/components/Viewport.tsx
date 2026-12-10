@@ -6,14 +6,14 @@ import { GridLines } from './GridLines';
 import { HullModel } from './HullModel';
 import { StructureModel, type Axis } from './StructureModel';
 import { Studio } from './Studio';
-import type { GridLine } from '@keel/schema';
+import type { GridLine, Member } from '@keel/schema';
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 
 export function Viewport({
   meshUrl,
   gridLines,
-  structureUrl,
+  structure,
   selected,
   onSelect,
   memberColors = null,
@@ -22,10 +22,12 @@ export function Viewport({
   onMove,
   fitSignal = 0,
   onPick,
+  onError,
 }: {
   meshUrl: string | null;
   gridLines: GridLine[] | null;
-  structureUrl: string | null;
+  /** The structure to show, or null for the bare hull. */
+  structure: { shellId: string; members: Member[] } | null;
   selected: string | null;
   onSelect: (id: string | null) => void;
   memberColors?: Map<string, string> | null;
@@ -36,6 +38,7 @@ export function Viewport({
   fitSignal?: number;
   /** Place tool: a click in the model reports the point (ship axes, mm) instead of selecting. */
   onPick?: (point: { x: number; y: number; z: number }) => void;
+  onError?: (message: string) => void;
 }) {
   const clip = useMemo(
     () =>
@@ -67,19 +70,21 @@ export function Viewport({
           <Bounds key={meshUrl} fit clip observe margin={1.2}>
             <HullModel
               url={meshUrl}
-              visible={!structureUrl}
+              visible={!structure}
               clip={clip}
               fitSignal={fitSignal}
               sectionMm={sectionMm}
-              onPick={structureUrl ? undefined : onPick}
+              onPick={structure ? undefined : onPick}
             />
           </Bounds>
         </Suspense>
       )}
-      {structureUrl && (
+      {structure && (
         <Suspense fallback={null}>
           <StructureModel
-            url={structureUrl}
+            shellId={structure.shellId}
+            members={structure.members}
+            onError={onError}
             selected={selected}
             onSelect={onSelect}
             colors={memberColors}

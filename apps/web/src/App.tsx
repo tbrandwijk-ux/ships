@@ -182,7 +182,7 @@ export function App() {
       return;
     }
     setGrid(g);
-    await generate();
+    await refreshStructure(shell.id);
     if (g.history) setSelected(`manual:${g.history.total}`);
   }
 
@@ -394,7 +394,12 @@ export function App() {
           <Viewport
             meshUrl={shell?.mesh_url ?? null}
             gridLines={showGrid && grid ? grid.lines : null}
-            structureUrl={showStructure ? (structure?.mesh_url ?? null) : null}
+            structure={
+              showStructure && shell && structure
+                ? { shellId: shell.id, members: structure.members }
+                : null
+            }
+            onError={setError}
             selected={selected}
             onSelect={setSelected}
             memberColors={colors}
