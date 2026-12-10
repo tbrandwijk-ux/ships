@@ -371,66 +371,6 @@ class Structure(_Model):
     references: list[ReferencePlane] = Field(default_factory=list)
 
 
-class CheckStatus(StrEnum):
-    OK = "ok"  # utilisation <= 0.9
-    TIGHT = "tight"  # 0.9 < utilisation <= 1.0
-    FAIL = "fail"  # utilisation > 1.0
-    NOT_CHECKED = "not_checked"  # no rule applies or input is missing
-
-
-class RuleQuantity(StrEnum):
-    THICKNESS = "thickness_mm"
-    SECTION_MODULUS = "section_modulus_cm3"
-    SHEAR_AREA = "shear_area_cm2"
-
-
-class RuleCheck(_Model):
-    """One requirement on one member: required vs present, with the working shown."""
-
-    member_id: str
-    rule: str = Field(description="Article reference, e.g. 'ISO 12215-5:2019 10.3'.")
-    location: str = Field(description="Where on the member, e.g. 'bodem, zone mid'.")
-    quantity: RuleQuantity
-    required: float
-    present: float
-    utilisation: float = Field(description="required / present; > 1 fails.")
-    status: CheckStatus
-    pressure_kn_m2: float | None = None
-    explanation: str = Field(description="Formula with the numbers filled in.")
-
-
-class RuleBasis(_Model):
-    """Craft data the rule check used (derived from the shell unless set in RuleParams)."""
-
-    design_category: DesignCategory
-    k_dc: float
-    lwl_m: float
-    bwl_m: float
-    draft_mm: float
-    waterline_z_mm: float
-    displacement_t: float
-    speed_kn: float
-    material: Material
-    yield_mpa: float = Field(description="Yield strength in the welded condition.")
-    uts_mpa: float = Field(description="Tensile strength in the welded condition.")
-    plate_design_stress_mpa: float
-    stiffener_design_stress_mpa: float
-    stiffener_shear_stress_mpa: float
-
-
-class RuleReport(_Model):
-    """Result of checking a structure against a rule set."""
-
-    shell_id: str
-    standard: str
-    state_key: str
-    params: RuleParams
-    basis: RuleBasis
-    checks: list[RuleCheck]
-    issues: list[ShellIssue] = Field(default_factory=list)
-    compute_ms: float
-
-
 class SetGeneratorParams(_Model):
     """Replace the generator parameters (None fields fall back to defaults)."""
 
@@ -499,36 +439,6 @@ class AddMember(_Model):
     z_max_mm: float | None = None
 
 
-class DesignCategory(StrEnum):
-    """ISO 12215-5 design category (sea state the craft is designed for)."""
-
-    A = "A"  # ocean
-    B = "B"  # offshore
-    C = "C"  # inshore
-    D = "D"  # sheltered waters
-
-
-class RuleParams(_Model):
-    """Inputs for the rule check that the shell does not carry. None = derive a default
-    (ASSUMPTIONS in ADR 012)."""
-
-    design_category: DesignCategory = DesignCategory.A
-    draft_mm: float | None = Field(
-        default=None, gt=0, description="Draft above the lowest point of the hull."
-    )
-    displacement_t: float | None = Field(
-        default=None, gt=0, description="Loaded displacement mLDC in tonnes."
-    )
-    speed_kn: float | None = Field(default=None, gt=0, description="Maximum speed in knots.")
-
-
-class SetRuleParams(_Model):
-    """Replace the rule-check inputs (None fields fall back to defaults)."""
-
-    kind: Literal["set_rule_params"] = "set_rule_params"
-    params: RuleParams
-
-
 VesselOperation = Annotated[
     SetFrameSpacing
     | SetLongitudinalSpacing
@@ -537,8 +447,7 @@ VesselOperation = Annotated[
     | OverrideMember
     | DeleteMember
     | RestoreMember
-    | AddMember
-    | SetRuleParams,
+    | AddMember,
     Field(discriminator="kind"),
 ]
 
