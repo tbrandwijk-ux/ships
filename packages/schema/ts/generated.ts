@@ -15,6 +15,10 @@ export type MemberKind =
 export type OperationAuthor = 'human' | 'ai';
 export type BodyKind = 'hull' | 'deckhouse';
 export type Material = 'steel' | 'aluminium';
+/**
+ * One side of a hand-placed member's bounding box (ADR 015).
+ */
+export type Bound = 'from_frame' | 'to_frame' | 'y_min' | 'y_max' | 'z_min' | 'z_max';
 export type Material1 = 'steel' | 'aluminium';
 /**
  * Which side of the model surface the shell and deck plating lies on (ADR 010).
@@ -41,6 +45,7 @@ export interface Keel {
   AgentStep?: AgentStep;
   Body?: Body;
   BodyKind?: BodyKind;
+  Bound?: Bound;
   BoundingBox?: BoundingBox;
   DeleteMember?: DeleteMember;
   Frame?: Frame;
@@ -96,6 +101,12 @@ export interface Keel {
  */
 export interface AddMember {
   axis: PlaneAxis | null;
+  /**
+   * Bounds taken from another member's moulded plane (member id per bound). They follow that member when it moves, and win over the numeric bound.
+   */
+  bound_refs: {
+    [k: string]: string;
+  };
   frame: number | null;
   /**
    * Aft bound (y/z-plane members).

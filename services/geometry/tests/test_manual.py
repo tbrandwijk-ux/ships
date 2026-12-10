@@ -104,3 +104,68 @@ def test_invalid_bounds_are_rejected(mid: str, store: ShellStore, kw: dict[str, 
     with pytest.raises(EditError):
         apply_operation(mid, AddMember(member_kind=MemberKind.BULKHEAD, **kw), store)  # type: ignore[arg-type]
     assert store.operations(mid) == []
+
+
+def test_bound_by_another_member_follows_it(mid: str, store: ShellStore) -> None:
+    from keel_schema import Bound, MemberOverride, OverrideMember
+
+    bbox = store.get(mid).bbox
+    height = bbox.max.z - bbox.min.z
+    platform = _add(
+        mid,
+        store,
+        member_kind=MemberKind.BULKHEAD,
+        axis=PlaneAxis.Z,
+        position_mm=bbox.min.z + 0.5 * height,
+    )
+    # A longitudinal bulkhead from the bottom up to the platform.
+    lbhd = _add(
+        mid,
+        store,
+        member_kind=MemberKind.BULKHEAD,
+        axis=PlaneAxis.Y,
+        position_mm=1000,
+        z_max_mm=bbox.max.z,  # the reference wins over the number
+        bound_refs={Bound.Z_MAX: platform},
+    )
+    before = next(m for m in structure(mid, store).members if m.id == lbhd)
+    # Move the platform down: the bulkhead follows.
+    apply_operation(
+        mid,
+        OverrideMember(
+            member_id=platform,
+            changes=MemberOverride(position_mm=bbox.min.z + 0.25 * height),
+        ),
+        store,
+    )
+    after = next(m for m in structure(mid, store).members if m.id == lbhd)
+    assert before.area_m2 is not None and after.area_m2 is not None
+    assert after.area_m2 < 0.75 * before.area_m2
+
+
+def test_bound_refs_are_checked(mid: str, store: ShellStore) -> None:
+    from keel_schema import Bound
+
+    platform = _add(mid, store, member_kind=MemberKind.BULKHEAD, axis=PlaneAxis.Z, position_mm=4000)
+    with pytest.raises(EditError, match="Unknown member"):
+        apply_operation(
+            mid,
+            AddMember(
+                member_kind=MemberKind.BULKHEAD,
+                axis=PlaneAxis.Y,
+                position_mm=0,
+                bound_refs={Bound.Z_MAX: "nope"},
+            ),
+            store,
+        )
+    with pytest.raises(EditError, match="can't give"):
+        apply_operation(
+            mid,
+            AddMember(
+                member_kind=MemberKind.BULKHEAD,
+                axis=PlaneAxis.Y,
+                position_mm=0,
+                bound_refs={Bound.FROM_FRAME: platform},
+            ),
+            store,
+        )

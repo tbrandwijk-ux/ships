@@ -45,8 +45,9 @@ from keel_geometry.slicing import TriMesh, section, triangulate, widest_section_
 from keel_geometry.store import ShellStore
 from keel_geometry.structure import profiles
 from keel_geometry.structure.edits import EditError, Edits, validate_add
+from keel_geometry.structure.edits import apply as apply_edits
 from keel_geometry.structure.generate import generate, members_glb
-from keel_geometry.structure.plan import resolve
+from keel_geometry.structure.plan import plan, resolve
 from keel_geometry.tessellate import to_glb
 
 log = logging.getLogger("keel.geometry")
@@ -170,7 +171,10 @@ def _apply(state: VesselState, op: VesselOperation, bbox: BoundingBox) -> None:
         state.edits.restore(op.member_id)
     elif isinstance(op, AddMember):
         resolved = resolve(state.params, bbox, state.grid)
-        validate_add(op, resolved, bbox, state.grid)
+        existing, _, _ = apply_edits(
+            plan(resolved, bbox, state.grid), state.edits, resolved, bbox, state.grid
+        )
+        validate_add(op, resolved, bbox, state.grid, existing)
         assert op.member_id is not None
         state.edits.added[op.member_id] = op
 

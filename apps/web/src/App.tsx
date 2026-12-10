@@ -18,7 +18,7 @@ import { FeatureTree, type Node } from './components/FeatureTree';
 import type { Axis } from './components/StructureModel';
 import { MemberCard } from './components/MemberCard';
 import { PlaceTool } from './components/PlaceTool';
-import { EMPTY_FORM, pickPosition, type PlaceForm } from './place';
+import { EMPTY_FORM, pickPosition, withRef, type PlaceForm } from './place';
 import { StructureCard } from './components/StructureCard';
 import { GridCard } from './components/GridCard';
 import { ShellCard } from './components/ShellCard';
@@ -370,7 +370,13 @@ export function App() {
             fitSignal={fit}
             onPick={
               place
-                ? (p) => setPlace({ ...place, position: pickPosition(p, place.axis, frames) })
+                ? (p, ids) => {
+                    if (!place.picking)
+                      return setPlace({ ...place, position: pickPosition(p, place.axis, frames) });
+                    const next = withRef(place, structure?.members ?? [], ids);
+                    setPlaceError(typeof next === 'string' ? next : null);
+                    if (typeof next !== 'string') setPlace(next);
+                  }
                 : undefined
             }
           />
