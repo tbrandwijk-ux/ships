@@ -325,7 +325,7 @@ class BodyKind(StrEnum):
 
 
 class Body(_Model):
-    """A solid of the skin model, recognised as hull or deckhouse (ADR 015)."""
+    """A solid of the skin model, recognised as hull or deckhouse (ADR 017)."""
 
     id: str = Field(description="'hull', or 'house1', 'house2' ... from low to high.")
     name: str
@@ -344,7 +344,7 @@ class ReferenceKind(StrEnum):
 
 
 class ReferencePlane(_Model):
-    """A horizontal reference plane recognised from the skin model (ADR 015)."""
+    """A horizontal reference plane recognised from the skin model (ADR 017)."""
 
     id: str
     name: str

@@ -207,7 +207,7 @@ export interface AgentStatus {
   region: string | null;
 }
 /**
- * A solid of the skin model, recognised as hull or deckhouse (ADR 015).
+ * A solid of the skin model, recognised as hull or deckhouse (ADR 017).
  */
 export interface Body {
   bbox: BoundingBox;
@@ -516,7 +516,7 @@ export interface ShellStats {
   volume_m3: number | null;
 }
 /**
- * A horizontal reference plane recognised from the skin model (ADR 015).
+ * A horizontal reference plane recognised from the skin model (ADR 017).
  */
 export interface ReferencePlane {
   body: string | null;

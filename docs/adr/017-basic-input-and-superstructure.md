@@ -1,4 +1,4 @@
-# ADR 015: Basic input and superstructure structure
+# ADR 017: Basic input and superstructure structure
 
 - Status: accepted
 - Date: 2026-12-10

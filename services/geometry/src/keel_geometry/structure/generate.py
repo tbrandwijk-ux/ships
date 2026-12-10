@@ -228,7 +228,7 @@ def _plate_faces(shape: Shape, shell: Shell) -> dict[ShellPartKind, list[Face]]:
     # Same rule as analysis.classify_parts, applied to faces.
     from keel_geometry.analysis import DECK_NORMAL_MIN_Z
 
-    # Hull solid only: deckhouse plating comes from superstructure.py (ADR 015).
+    # Hull solid only: deckhouse plating comes from superstructure.py (ADR 017).
     out: dict[ShellPartKind, list[Face]] = {ShellPartKind.HULL: [], ShellPartKind.DECK: []}
     hull = as_solid(shape) if shape.solids() else None
     for body in [hull] if hull is not None else [shape]:

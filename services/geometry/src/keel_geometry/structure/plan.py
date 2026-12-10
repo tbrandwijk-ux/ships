@@ -151,7 +151,7 @@ def resolve(
         bulkhead_thickness_mm=bhd_t,
         plating_side=params.plating_side,
         turning_frame=turning,
-        # ASSUMPTION (ADR 015): deckhouses in the hull material unless set; steel hulls with
+        # ASSUMPTION (ADR 017): deckhouses in the hull material unless set; steel hulls with
         # aluminium houses (common on yachts) are one parameter away.
         superstructure_material=params.superstructure_material or params.material,
     )

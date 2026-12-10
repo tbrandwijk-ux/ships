@@ -1,4 +1,4 @@
-"""Basic input and superstructure (iteration 8, ADR 015).
+"""Basic input and superstructure (iteration 8, ADR 017).
 
 1. Recognise the bodies of the skin model: the largest solid is the hull (shell + main
    deck), every other solid is a deckhouse. All solids count, not only the largest.
@@ -15,7 +15,7 @@ the profile. To keep the band off the floor (the floor is the deck below, which 
 structure), a house is sectioned as "extended": the house fused with a copy of itself moved
 down, so its walls run on below the floor and the band is clipped at the floor.
 
-Every scantling and spacing below is an ASSUMPTION (ADR 015), to be confirmed by the client.
+Every scantling and spacing below is an ASSUMPTION (ADR 017), to be confirmed by the client.
 """
 
 from __future__ import annotations
@@ -80,7 +80,7 @@ class Recognised:
 
 @dataclass(frozen=True)
 class HouseScantlings:
-    """ASSUMPTION (ADR 015): placeholders until the client's practice or a dataset."""
+    """ASSUMPTION (ADR 017): placeholders until the client's practice or a dataset."""
 
     plate_mm: float
     beam: Profile
@@ -207,7 +207,7 @@ def references(
                 id="baseline", name="Basislijn", kind=ReferenceKind.BASELINE, z_mm=base, body="hull"
             )
         )
-        # ASSUMPTION (ADR 015): tank top at the top of the bottom girders.
+        # ASSUMPTION (ADR 017): tank top at the top of the bottom girders.
         if resolved.girder_height_mm:
             out.append(
                 ReferencePlane(
@@ -259,7 +259,7 @@ def references(
 
 
 def scantlings(resolved: GeneratorParams, body: Body) -> HouseScantlings:
-    """ASSUMPTION (ADR 015): house plating 1 mm thinner than the main deck (min 4 mm), 25 %
+    """ASSUMPTION (ADR 017): house plating 1 mm thinner than the main deck (min 4 mm), 25 %
     thicker in aluminium on a steel hull; beams ~ 60 + 12 mm per metre of house width,
     stiffeners ~ 40 + 20 mm per metre of house height; flat bars in aluminium, bulb flats
     in steel."""

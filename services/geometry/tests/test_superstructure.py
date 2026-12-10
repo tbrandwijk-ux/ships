@@ -1,4 +1,4 @@
-"""Basic input and superstructure (iteration 8, ADR 015) on the superyacht test hull."""
+"""Basic input and superstructure (iteration 8, ADR 017) on the superyacht test hull."""
 
 from collections import Counter
 from pathlib import Path
@@ -27,7 +27,7 @@ def test_bodies_recognised(yacht: Structure) -> None:
         ("house1", BodyKind.DECKHOUSE, "deckhouse_main"),
         ("house2", BodyKind.DECKHOUSE, "deckhouse_upper"),
     ]
-    # ASSUMPTION (ADR 015): deckhouses in the hull material unless set.
+    # ASSUMPTION (ADR 017): deckhouses in the hull material unless set.
     assert {b.material for b in yacht.bodies} == {Material.STEEL}
 
 

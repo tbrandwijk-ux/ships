@@ -340,7 +340,7 @@
     },
     "Body": {
       "additionalProperties": false,
-      "description": "A solid of the skin model, recognised as hull or deckhouse (ADR 015).",
+      "description": "A solid of the skin model, recognised as hull or deckhouse (ADR 017).",
       "properties": {
         "bbox": {
           "$ref": "#/$defs/BoundingBox"
@@ -1384,7 +1384,7 @@
     },
     "ReferencePlane": {
       "additionalProperties": false,
-      "description": "A horizontal reference plane recognised from the skin model (ADR 015).",
+      "description": "A horizontal reference plane recognised from the skin model (ADR 017).",
       "properties": {
         "body": {
           "anyOf": [
