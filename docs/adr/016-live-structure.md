@@ -1,4 +1,4 @@
-# ADR 015: Live structure and incremental member meshes
+# ADR 016: Live structure and incremental member meshes
 
 - Status: accepted (iteration 7, first delivery)
 - Date: 2026-12-10
