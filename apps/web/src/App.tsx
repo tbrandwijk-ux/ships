@@ -1,13 +1,5 @@
-import type {
-  AgentReply,
-  AgentStatus,
-  GridView,
-  Profile,
-  RuleReport,
-  Shell,
-  Structure,
-} from '@keel/schema';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import type { AgentReply, AgentStatus, GridView, Profile, Shell, Structure } from '@keel/schema';
+import { useEffect, useRef, useState } from 'react';
 import {
   applyOperation,
   askAgent,
@@ -15,7 +7,6 @@ import {
   fetchDemoShell,
   fetchGrid,
   fetchProfiles,
-  fetchRules,
   fetchStructure,
   redo,
   undo,
@@ -28,8 +19,6 @@ import type { Axis } from './components/StructureModel';
 import { MemberCard } from './components/MemberCard';
 import { PlaceTool } from './components/PlaceTool';
 import { EMPTY_FORM, pickPosition, withRef, type PlaceForm } from './place';
-import { RulesCard } from './components/RulesCard';
-import { checksFor, memberColors } from './rules';
 import { StructureCard } from './components/StructureCard';
 import { GridCard } from './components/GridCard';
 import { ShellCard } from './components/ShellCard';
@@ -44,8 +33,6 @@ export function App() {
   const [showStructure, setShowStructure] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [showRules, setShowRules] = useState(false);
-  const [rules, setRules] = useState<RuleReport | null>(null);
   const [agent, setAgent] = useState<AgentStatus | null>(null);
   const [agentReply, setAgentReply] = useState<AgentReply | null>(null);
   const [node, setNode] = useState<Node | null>(null);
@@ -126,23 +113,6 @@ export function App() {
     };
   }, [shell]);
 
-  // Keep the rule check in step with the structure while it is shown.
-  const stateKey = structure?.state_key ?? null;
-  useEffect(() => {
-    if (!shell || !stateKey || !showRules) return;
-    let cancelled = false;
-    fetchRules(shell.id)
-      .then((r) => !cancelled && setRules(r))
-      .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
-    return () => {
-      cancelled = true;
-    };
-  }, [shell, stateKey, showRules]);
-  const colors = useMemo(
-    () => (showRules && rules && rules.state_key === stateKey ? memberColors(rules) : null),
-    [showRules, rules, stateKey],
-  );
-
   async function onFile(file: File | undefined) {
     if (!file) return;
     const s = await run(() => uploadShell(file));
@@ -150,7 +120,6 @@ export function App() {
       setGrid(null);
       setStructure(null);
       setSelected(null);
-      setRules(null);
       setAgentReply(null);
       setShell(s);
     }
@@ -367,14 +336,6 @@ export function App() {
             Plaatsen
           </button>
         )}
-        {structure && (
-          <button
-            className={`tool${showRules ? ' on' : ''}`}
-            onClick={() => setShowRules(!showRules)}
-          >
-            Regelkleuren
-          </button>
-        )}
         {(busy || generating) && <span className="spinner" aria-label="Bezig" />}
       </header>
       <div className="main">
@@ -384,11 +345,9 @@ export function App() {
             structure={structure}
             node={node}
             selected={selected}
-            colors={colors}
             onNode={(n) => {
               setSelected(null);
               setNode(node === n ? null : n);
-              if (n === 'rules') setShowRules(true);
             }}
             onSelect={setSelected}
           />
@@ -405,7 +364,6 @@ export function App() {
             onError={setError}
             selected={selected}
             onSelect={setSelected}
-            memberColors={colors}
             sectionMm={section}
             moveAxis={moveAxis}
             onMove={onMove}
@@ -462,7 +420,6 @@ export function App() {
                 busy={busy}
                 onOperation={(op) => void onOperation(op)}
                 onClose={() => setSelected(null)}
-                checks={showRules ? checksFor(rules, member.id) : []}
                 frames={frames}
               />
             )}
@@ -481,15 +438,6 @@ export function App() {
                 structure={structure}
                 grid={grid.grid}
                 busy={busy}
-                onOperation={(op) => void onOperation(op)}
-              />
-            )}
-            {panelNode === 'rules' && structure && (
-              <RulesCard
-                report={rules && rules.state_key === stateKey ? rules : null}
-                visible={showRules}
-                busy={busy}
-                onToggle={() => setShowRules(!showRules)}
                 onOperation={(op) => void onOperation(op)}
               />
             )}

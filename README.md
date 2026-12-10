@@ -3,7 +3,7 @@
 AI-native cloud modeller for ship structure: the hull shell goes in, the internal
 structure comes out. See [docs/VISION.md](docs/VISION.md) and [docs/adr](docs/adr).
 
-**Status: iteration 5 + phase A of the modeller (ADR 014).** Layout like Onshape (toolbar, feature list, property panel), section view with real plate thickness, drag members along their plane, keerspant-based thickness sides. Upload a closed STEP or IGES shell, set the grid, generate the main structure from about 10 parameters, then change members by hand (thickness, profile, move, delete, add). Every change is an operation with undo/redo, and hand changes survive regeneration. Members are real solids (plates with thickness, profiles with web and bulb or flange, ADR 010). A rule check after ISO 12215-5 colours members by result and shows the working per member (ADR 012; formulas still to be verified against the standard). A prompt bar lets Claude make the same edits from plain language, logged as AI operations (ADR 013; needs `KEEL_LLM_*` / AWS Bedrock credentials, EU region).
+**Status: iteration 7 (live structure, ADR 016) on top of phase A of the modeller (ADR 014).** The structure is always live: it updates after every change, and only changed members are rebuilt and sent. Rule checking was removed for now (ADR 012 superseded). Layout like Onshape (toolbar, feature list, property panel), section view with real plate thickness, drag members along their plane, keerspant-based thickness sides. Upload a closed STEP or IGES shell, set the grid, generate the main structure from about 10 parameters, then change members by hand (thickness, profile, move, delete, add). Every change is an operation with undo/redo, and hand changes survive regeneration. Members are real solids (plates with thickness, profiles with web and bulb or flange, ADR 010). A prompt bar lets Claude make the same edits from plain language, logged as AI operations (ADR 013; needs `KEEL_LLM_*` / AWS Bedrock credentials, EU region).
 
 ## Run it
 
@@ -37,12 +37,12 @@ as one container (`deploy/demo.Dockerfile`). One-time setup, see
 
 ## Layout
 
-| Path                | What                                                                                               |
-| ------------------- | -------------------------------------------------------------------------------------------------- |
-| `apps/web`          | React + react-three-fiber viewer                                                                   |
-| `services/geometry` | FastAPI + OCCT 8.0.1 (build123d/OCP): import, generator, rules (`rules/`), design agent (`agent/`) |
-| `packages/schema`   | shared data model, Pydantic → JSON Schema → TypeScript                                             |
-| `testdata/hulls`    | regression hulls (`uv run keel-testhulls` regenerates them)                                        |
+| Path                | What                                                                             |
+| ------------------- | -------------------------------------------------------------------------------- |
+| `apps/web`          | React + react-three-fiber viewer                                                 |
+| `services/geometry` | FastAPI + OCCT 8.0.1 (build123d/OCP): import, generator, design agent (`agent/`) |
+| `packages/schema`   | shared data model, Pydantic → JSON Schema → TypeScript                           |
+| `testdata/hulls`    | regression hulls (`uv run keel-testhulls` regenerates them)                      |
 
 ## Checks
 

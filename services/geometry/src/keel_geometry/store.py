@@ -10,7 +10,7 @@ import json
 import os
 from pathlib import Path
 
-from keel_schema import GeneratorParams, Grid, Operation, RuleReport, Shell, Structure
+from keel_schema import GeneratorParams, Grid, Operation, Shell, Structure
 
 DEFAULT_DIR = Path(os.environ.get("KEEL_DATA_DIR", ".data"))
 
@@ -86,13 +86,6 @@ class ShellStore:
         (self.dir_for(structure.shell_id) / "structure.json").write_text(
             structure.model_dump_json()
         )
-
-    def get_rules(self, shell_id: str) -> RuleReport | None:
-        path = self.dir_for(shell_id) / "rules.json"
-        return RuleReport.model_validate_json(path.read_text()) if path.exists() else None
-
-    def save_rules(self, report: RuleReport) -> None:
-        (self.dir_for(report.shell_id) / "rules.json").write_text(report.model_dump_json())
 
     def get_history_state(self, shell_id: str) -> tuple[int, set[int]]:
         """(head, discarded seqs). Without a state file every logged operation is active."""

@@ -19,11 +19,6 @@ export type Material = 'steel' | 'aluminium';
  * One side of a hand-placed member's bounding box (ADR 015).
  */
 export type Bound = 'from_frame' | 'to_frame' | 'y_min' | 'y_max' | 'z_min' | 'z_max';
-export type CheckStatus = 'ok' | 'tight' | 'fail' | 'not_checked';
-/**
- * ISO 12215-5 design category (sea state the craft is designed for).
- */
-export type DesignCategory = 'A' | 'B' | 'C' | 'D';
 export type Material1 = 'steel' | 'aluminium';
 /**
  * Which side of the model surface the shell and deck plating lies on (ADR 010).
@@ -41,11 +36,6 @@ export type MemberSource1 = 'generated' | 'manual';
 export type PlatingSide1 = 'inside' | 'outside';
 export type ShellPartKind = 'hull' | 'deck';
 export type ReferenceKind = 'baseline' | 'tank_top' | 'main_deck' | 'house_floor' | 'house_deck';
-export type RuleQuantity = 'thickness_mm' | 'section_modulus_cm3' | 'shear_area_cm2';
-/**
- * ISO 12215-5 design category (sea state the craft is designed for).
- */
-export type DesignCategory1 = 'A' | 'B' | 'C' | 'D';
 
 export interface Keel {
   AddMember?: AddMember;
@@ -57,9 +47,7 @@ export interface Keel {
   BodyKind?: BodyKind;
   Bound?: Bound;
   BoundingBox?: BoundingBox;
-  CheckStatus?: CheckStatus;
   DeleteMember?: DeleteMember;
-  DesignCategory?: DesignCategory;
   Frame?: Frame;
   FrameTable?: FrameTable;
   GeneratorParams?: GeneratorParams;
@@ -88,15 +76,9 @@ export interface Keel {
   ReferencePlane?: ReferencePlane;
   ResetGrid?: ResetGrid;
   RestoreMember?: RestoreMember;
-  RuleBasis?: RuleBasis;
-  RuleCheck?: RuleCheck;
-  RuleParams?: RuleParams;
-  RuleQuantity?: RuleQuantity;
-  RuleReport?: RuleReport;
   SetFrameSpacing?: SetFrameSpacing;
   SetGeneratorParams?: SetGeneratorParams;
   SetLongitudinalSpacing?: SetLongitudinalSpacing;
-  SetRuleParams?: SetRuleParams;
   Shell?: Shell;
   ShellIssue?: ShellIssue;
   ShellPart?: ShellPart;
@@ -550,90 +532,6 @@ export interface RestoreMember {
   member_id: string;
 }
 /**
- * Craft data the rule check used (derived from the shell unless set in RuleParams).
- */
-export interface RuleBasis {
-  bwl_m: number;
-  design_category: DesignCategory;
-  displacement_t: number;
-  draft_mm: number;
-  k_dc: number;
-  lwl_m: number;
-  material: Material;
-  plate_design_stress_mpa: number;
-  speed_kn: number;
-  stiffener_design_stress_mpa: number;
-  stiffener_shear_stress_mpa: number;
-  /**
-   * Tensile strength in the welded condition.
-   */
-  uts_mpa: number;
-  waterline_z_mm: number;
-  /**
-   * Yield strength in the welded condition.
-   */
-  yield_mpa: number;
-}
-/**
- * One requirement on one member: required vs present, with the working shown.
- */
-export interface RuleCheck {
-  /**
-   * Formula with the numbers filled in.
-   */
-  explanation: string;
-  /**
-   * Where on the member, e.g. 'bodem, zone mid'.
-   */
-  location: string;
-  member_id: string;
-  present: number;
-  pressure_kn_m2: number | null;
-  quantity: RuleQuantity;
-  required: number;
-  /**
-   * Article reference, e.g. 'ISO 12215-5:2019 10.3'.
-   */
-  rule: string;
-  status: CheckStatus;
-  /**
-   * required / present; > 1 fails.
-   */
-  utilisation: number;
-}
-/**
- * Inputs for the rule check that the shell does not carry. None = derive a default
- * (ASSUMPTIONS in ADR 012).
- */
-export interface RuleParams {
-  design_category: DesignCategory1;
-  /**
-   * Loaded displacement mLDC in tonnes.
-   */
-  displacement_t: number | null;
-  /**
-   * Draft above the lowest point of the hull.
-   */
-  draft_mm: number | null;
-  /**
-   * Maximum speed in knots.
-   */
-  speed_kn: number | null;
-}
-/**
- * Result of checking a structure against a rule set.
- */
-export interface RuleReport {
-  basis: RuleBasis;
-  checks: RuleCheck[];
-  compute_ms: number;
-  issues: ShellIssue[];
-  params: RuleParams;
-  shell_id: string;
-  standard: string;
-  state_key: string;
-}
-/**
  * Change the frame spacing of one zone. The zone keeps its length as closely as a
  * whole number of frames allows; frames further from frame 0 are renumbered.
  */
@@ -653,13 +551,6 @@ export interface SetLongitudinalSpacing {
   kind: 'set_longitudinal_spacing';
   y_spacing_mm: number | null;
   z_spacing_mm: number | null;
-}
-/**
- * Replace the rule-check inputs (None fields fall back to defaults).
- */
-export interface SetRuleParams {
-  kind: 'set_rule_params';
-  params: RuleParams;
 }
 /**
  * Generated structure for one shell, with the parameters it came from.

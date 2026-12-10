@@ -116,3 +116,17 @@ def test_generator_uses_hull_solid_and_main_deck(yacht: Compound) -> None:
     hull = as_solid(yacht)
     assert hull is not None
     assert hull.volume == pytest.approx(_part(yacht, "hull").volume)
+
+
+def test_all_shell_and_deck_plating_is_solid(hulls_dir: Path) -> None:
+    """The exported hull sides and main deck are C0 B-splines that OCCT can't thicken in one
+    piece; split at their C0 knots they must all become real solids (no mesh-only parts)."""
+    from keel_geometry.structure import geometry
+    from keel_geometry.structure.generate import _plate_faces
+
+    shape = import_step(hulls_dir / "superyacht.step")
+    faces = _plate_faces(shape, None)  # type: ignore[arg-type]
+    for part, fs in faces.items():
+        g = geometry.thicken_faces(fs, f"plate:{part.value}", -10.0)
+        assert g.mesh_only == 0, part
+        assert g.volume_mm3 == pytest.approx(g.area_mm2 * 10.0, rel=0.03)

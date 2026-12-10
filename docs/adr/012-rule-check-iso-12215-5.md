@@ -1,7 +1,8 @@
 # ADR 012: Rule check against ISO 12215-5 (metal, displacement mode)
 
-- Status: accepted for iteration 4. The formulas still need to be verified against the
-  standard (see below).
+- Status: superseded (2026-12-10). The client removed rule and class checking from Keel for
+  now; the focus is creating and generating structure. The code was deleted; this record
+  stays for when rule checks come back.
 - Date: 2026-12-09
 
 ## Context
