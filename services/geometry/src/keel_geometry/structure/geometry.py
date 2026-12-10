@@ -214,6 +214,23 @@ def _clip(shape: Shape, p: MemberPlan) -> Shape:
     return shape & box
 
 
+def _cut(shape: Shape, p: MemberPlan) -> Shape:
+    """Cut the boxes of crossing hand-placed plates out of a planar face (trim.py)."""
+    if not p.cuts:
+        return shape
+    bb = shape.bounding_box()
+    for x0, x1, y0, y1, z0, z1 in p.cuts:
+        x0, x1 = max(x0, bb.min.X - 1), min(x1, bb.max.X + 1)
+        y0, y1 = max(y0, bb.min.Y - 1), min(y1, bb.max.Y + 1)
+        z0, z1 = max(z0, bb.min.Z - 1), min(z1, bb.max.Z + 1)
+        if x1 <= x0 or y1 <= y0 or z1 <= z0:
+            continue
+        shape = shape - Location((x0, y0, z0)) * Box(
+            x1 - x0, y1 - y0, z1 - z0, align=(Align.MIN, Align.MIN, Align.MIN)
+        )
+    return shape
+
+
 def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape] | None:
     """(moulded area, member solid) or None when the plane misses the shell."""
     assert p.plane is not None
@@ -225,7 +242,7 @@ def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape] | None:
     parts: list[Solid] = []
     for layer in (layer for f in faces for layer in _layers(f, p)):
         # Clip the planar face, then extrude: far cheaper than clipping solids.
-        for clipped in _clip(layer.face, p).faces():
+        for clipped in _cut(_clip(layer.face, p), p).faces():
             if layer.web:
                 area += clipped.area
             parts.append(_slab(clipped, normal, layer.lo, layer.hi))

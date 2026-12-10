@@ -36,6 +36,7 @@ from keel_geometry.structure.edits import Edits
 from keel_geometry.structure.edits import apply as apply_edits
 from keel_geometry.structure.glb import Node, write_glb
 from keel_geometry.structure.plan import MemberPlan, orient, plan, resolve
+from keel_geometry.structure.trim import trim
 
 log = logging.getLogger("keel.structure")
 
@@ -94,6 +95,7 @@ def geom_key(shell_id: str, p: MemberPlan) -> GeomKey:
         p.z_max,
         p.y_range,
         p.z_min,
+        p.cuts,
         p.thickness_mm,
         prof,
         p.side,
@@ -263,7 +265,7 @@ def generate(
     plans, overridden, manual = apply_edits(
         plan(resolved, shell.bbox, grid_), edits, resolved, shell.bbox, grid_
     )
-    plans = orient(plans, resolved, shell.bbox, grid_)
+    plans = trim(orient(plans, resolved, shell.bbox, grid_), manual)
 
     solid = as_solid(shape)
     geoms: list[geometry.MemberGeometry] = []

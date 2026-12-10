@@ -36,6 +36,12 @@ bulkheads, platforms, flats) and members that stop somewhere were not possible.
   that member when it moves; a reference wins over a typed number; a reference to a deleted
   member is ignored. ASSUMPTION: the bound is the referenced member's moulded plane, not its
   thickness side.
+- **Generated stiffening is cut around a placed plate** (`structure/trim.py`): the slab of a
+  hand-placed plate (its thickness interval and bounds) is cut out of the moulded face of
+  every generated frame, web frame, longitudinal and girder that crosses it, before
+  extrusion. Solids don't overlap and weights don't count the crossing twice. ASSUMPTION
+  (to confirm with the client): a placed plate is continuous and generated stiffening is
+  intercostal at it; generated bulkheads, shell and deck plating are not cut.
 - The new member is selected after placing, so its card opens and it can be dragged at once.
 - Thickness side follows the existing rules (ADR 010): longitudinal bulkheads towards the
   centreline, platforms downwards (ASSUMPTION, same as side longitudinals).
@@ -43,5 +49,5 @@ bulkheads, platforms, flats) and members that stop somewhere were not possible.
 ## Consequences
 
 - Placed members are ordinary operations in the log: undo/redo, AI agent and overrides work.
-- Not yet: trimming generated members against a placed one (e.g. frames stopping at a
-  platform), and bounds by the hull or deck surface other than the model itself.
+- Not yet: the opposite choice per crossing (placed member intercostal, generated one
+  continuous), and cut-outs/collar plates where a continuous member passes through.
