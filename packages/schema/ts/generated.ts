@@ -2,14 +2,25 @@
 
 export type PlaneAxis = 'x' | 'y' | 'z';
 export type MemberKind =
-  'shell_plate' | 'deck_plate' | 'bulkhead' | 'frame' | 'web_frame' | 'longitudinal' | 'girder';
+  | 'shell_plate'
+  | 'deck_plate'
+  | 'bulkhead'
+  | 'frame'
+  | 'web_frame'
+  | 'longitudinal'
+  | 'girder'
+  | 'wall_plate'
+  | 'deck_beam'
+  | 'stiffener';
 export type OperationAuthor = 'human' | 'ai';
+export type BodyKind = 'hull' | 'deckhouse';
+export type Material = 'steel' | 'aluminium';
 export type CheckStatus = 'ok' | 'tight' | 'fail' | 'not_checked';
 /**
  * ISO 12215-5 design category (sea state the craft is designed for).
  */
 export type DesignCategory = 'A' | 'B' | 'C' | 'D';
-export type Material = 'steel' | 'aluminium';
+export type Material1 = 'steel' | 'aluminium';
 /**
  * Which side of the model surface the shell and deck plating lies on (ADR 010).
  */
@@ -17,7 +28,6 @@ export type PlatingSide = 'inside' | 'outside';
 export type StructuralSystem = 'transverse' | 'longitudinal';
 export type GridLineKind = 'frame' | 'buttock' | 'waterline';
 export type HullFormat = 'step' | 'iges';
-export type Material1 = 'steel' | 'aluminium';
 export type ProfileType = 'HP' | 'L' | 'T' | 'FB';
 export type MemberSource = 'generated' | 'manual';
 export type MemberSource1 = 'generated' | 'manual';
@@ -26,6 +36,7 @@ export type MemberSource1 = 'generated' | 'manual';
  */
 export type PlatingSide1 = 'inside' | 'outside';
 export type ShellPartKind = 'hull' | 'deck';
+export type ReferenceKind = 'baseline' | 'tank_top' | 'main_deck' | 'house_floor' | 'house_deck';
 export type RuleQuantity = 'thickness_mm' | 'section_modulus_cm3' | 'shear_area_cm2';
 /**
  * ISO 12215-5 design category (sea state the craft is designed for).
@@ -38,6 +49,8 @@ export interface Keel {
   AgentRequest?: AgentRequest;
   AgentStatus?: AgentStatus;
   AgentStep?: AgentStep;
+  Body?: Body;
+  BodyKind?: BodyKind;
   BoundingBox?: BoundingBox;
   CheckStatus?: CheckStatus;
   DeleteMember?: DeleteMember;
@@ -52,7 +65,7 @@ export interface Keel {
   History?: History;
   HullFormat?: HullFormat;
   LongitudinalTable?: LongitudinalTable;
-  Material?: Material1;
+  Material?: Material;
   Member?: Member;
   MemberKind?: MemberKind;
   MemberOverride?: MemberOverride;
@@ -66,6 +79,8 @@ export interface Keel {
   Profile?: Profile;
   ProfileType?: ProfileType;
   Project?: Project;
+  ReferenceKind?: ReferenceKind;
+  ReferencePlane?: ReferencePlane;
   ResetGrid?: ResetGrid;
   RestoreMember?: RestoreMember;
   RuleBasis?: RuleBasis;
@@ -192,6 +207,23 @@ export interface AgentStatus {
   region: string | null;
 }
 /**
+ * A solid of the skin model, recognised as hull or deckhouse (ADR 015).
+ */
+export interface Body {
+  bbox: BoundingBox;
+  /**
+   * 'hull', or 'house1', 'house2' ... from low to high.
+   */
+  id: string;
+  kind: BodyKind;
+  /**
+   * Name of the solid in the file.
+   */
+  label: string | null;
+  material: Material;
+  name: string;
+}
+/**
  * Axis-aligned bounding box in millimetres, ship axes.
  */
 export interface BoundingBox {
@@ -253,9 +285,13 @@ export interface GeneratorParams {
    */
   girder_y_mm: number[] | null;
   longitudinal_profile: string | null;
-  material: Material;
+  material: Material1;
   plating_side: PlatingSide;
   shell_thickness_mm: number | null;
+  /**
+   * Material of the deckhouses. None = same as the hull.
+   */
+  superstructure_material: Material | null;
   /**
    * Structural system per zone id; missing = default.
    */
@@ -337,13 +373,17 @@ export interface Member {
    * Molded area of the member face.
    */
   area_m2: number | null;
+  /**
+   * Id of the body (solid) the member belongs to, e.g. 'hull'.
+   */
+  body: string | null;
   frame: number | null;
   /**
    * Stable id, e.g. 'frame:42', 'long:y:1300', 'bhd:12'.
    */
   id: string;
   kind: MemberKind;
-  material: Material1;
+  material: Material;
   /**
    * Name of this member's mesh; it changes when its geometry changes. The client fetches only meshes it does not have yet.
    */
@@ -393,7 +433,7 @@ export interface Profile {
  */
 export interface MemberOverride {
   frame: number | null;
-  material: Material1 | null;
+  material: Material | null;
   /**
    * Transverse: distance from its frame.
    */
@@ -476,6 +516,16 @@ export interface ShellStats {
   volume_m3: number | null;
 }
 /**
+ * A horizontal reference plane recognised from the skin model (ADR 015).
+ */
+export interface ReferencePlane {
+  body: string | null;
+  id: string;
+  kind: ReferenceKind;
+  name: string;
+  z_mm: number;
+}
+/**
  * Replace the grid by the default derived from the shell size.
  */
 export interface ResetGrid {
@@ -498,7 +548,7 @@ export interface RuleBasis {
   draft_mm: number;
   k_dc: number;
   lwl_m: number;
-  material: Material1;
+  material: Material;
   plate_design_stress_mpa: number;
   speed_kn: number;
   stiffener_design_stress_mpa: number;
@@ -604,6 +654,7 @@ export interface SetRuleParams {
  * Generated structure for one shell, with the parameters it came from.
  */
 export interface Structure {
+  bodies: Body[];
   compute_ms: number;
   /**
    * Generated member ids removed by hand (restorable).
@@ -616,6 +667,7 @@ export interface Structure {
    */
   mesh_url: string;
   params: GeneratorParams;
+  references: ReferencePlane[];
   resolved: GeneratorParams;
   shell_id: string;
   /**

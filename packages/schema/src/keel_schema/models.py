@@ -223,6 +223,9 @@ class MemberKind(StrEnum):
     WEB_FRAME = "web_frame"  # deep transverse ring
     LONGITUDINAL = "longitudinal"  # stiffener along the shell or deck
     GIRDER = "girder"  # bottom girder (centre or side)
+    WALL_PLATE = "wall_plate"  # deckhouse wall plating
+    DECK_BEAM = "deck_beam"  # transverse beam under a deckhouse deck
+    STIFFENER = "stiffener"  # deckhouse wall stiffener
 
 
 class PlaneAxis(StrEnum):
@@ -260,6 +263,9 @@ class Member(_Model):
     thickness_mm: float | None = None
     web_height_mm: float | None = None
     profile: Profile | None = None
+    body: str | None = Field(
+        default=None, description="Id of the body (solid) the member belongs to, e.g. 'hull'."
+    )
     area_m2: float | None = Field(default=None, description="Molded area of the member face.")
     volume_m3: float | None = Field(default=None, description="Volume of the member solid.")
     source: MemberSource = MemberSource.GENERATED
@@ -308,6 +314,43 @@ class GeneratorParams(_Model):
         description="Keerspant: transverse members take their thickness towards this frame, "
         "members on it are centred. None = the frame at the widest section of the hull.",
     )
+    superstructure_material: Material | None = Field(
+        default=None, description="Material of the deckhouses. None = same as the hull."
+    )
+
+
+class BodyKind(StrEnum):
+    HULL = "hull"  # the largest solid: hull shell and main deck
+    DECKHOUSE = "deckhouse"  # every other solid
+
+
+class Body(_Model):
+    """A solid of the skin model, recognised as hull or deckhouse (ADR 015)."""
+
+    id: str = Field(description="'hull', or 'house1', 'house2' ... from low to high.")
+    name: str
+    kind: BodyKind
+    label: str | None = Field(default=None, description="Name of the solid in the file.")
+    material: Material
+    bbox: BoundingBox
+
+
+class ReferenceKind(StrEnum):
+    BASELINE = "baseline"
+    TANK_TOP = "tank_top"
+    MAIN_DECK = "main_deck"
+    HOUSE_FLOOR = "house_floor"
+    HOUSE_DECK = "house_deck"
+
+
+class ReferencePlane(_Model):
+    """A horizontal reference plane recognised from the skin model (ADR 015)."""
+
+    id: str
+    name: str
+    kind: ReferenceKind
+    z_mm: float
+    body: str | None = None
 
 
 class Structure(_Model):
@@ -324,6 +367,8 @@ class Structure(_Model):
         default_factory=list, description="Generated member ids removed by hand (restorable)."
     )
     state_key: str = Field(description="Operation-log state this structure was generated for.")
+    bodies: list[Body] = Field(default_factory=list)
+    references: list[ReferencePlane] = Field(default_factory=list)
 
 
 class CheckStatus(StrEnum):

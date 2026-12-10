@@ -52,6 +52,7 @@ class MemberPlan:
     # Further bounds of hand-placed members (ADR 015).
     y_range: tuple[float, float] | None = None
     z_min: float | None = None
+    body: str = "hull"  # which solid the member plane sections (ADR 017)
     # Solid recipe (see geometry.py): which way the thickness goes from the moulded plane
     # (+1 along the plane normal, -1 against it, 0 centred) and where the web starts,
     # measured inward from the shell's moulded line.
@@ -150,6 +151,9 @@ def resolve(
         bulkhead_thickness_mm=bhd_t,
         plating_side=params.plating_side,
         turning_frame=turning,
+        # ASSUMPTION (ADR 015): deckhouses in the hull material unless set; steel hulls with
+        # aluminium houses (common on yachts) are one parameter away.
+        superstructure_material=params.superstructure_material or params.material,
     )
 
 

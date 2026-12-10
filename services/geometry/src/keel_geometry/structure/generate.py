@@ -31,7 +31,7 @@ from keel_schema import (
 
 from keel_geometry.analysis import is_closed
 from keel_geometry.slicing import TriMesh
-from keel_geometry.structure import geometry
+from keel_geometry.structure import geometry, superstructure
 from keel_geometry.structure.edits import Edits
 from keel_geometry.structure.edits import apply as apply_edits
 from keel_geometry.structure.glb import Node, write_glb
@@ -48,6 +48,9 @@ PALETTE: dict[MemberKind, tuple[float, float, float, float]] = {
     MemberKind.WEB_FRAME: (0.11, 0.31, 0.54, 1.0),
     MemberKind.LONGITUDINAL: (0.17, 0.58, 0.28, 1.0),
     MemberKind.GIRDER: (0.42, 0.30, 0.58, 1.0),
+    MemberKind.WALL_PLATE: (0.80, 0.80, 0.76, 0.25),
+    MemberKind.DECK_BEAM: (0.75, 0.35, 0.20, 1.0),
+    MemberKind.STIFFENER: (0.20, 0.55, 0.60, 1.0),
 }
 KINDS = list(PALETTE)
 
@@ -225,8 +228,10 @@ def _plate_faces(shape: Shape, shell: Shell) -> dict[ShellPartKind, list[Face]]:
     # Same rule as analysis.classify_parts, applied to faces.
     from keel_geometry.analysis import DECK_NORMAL_MIN_Z
 
+    # Hull solid only: deckhouse plating comes from superstructure.py (ADR 015).
     out: dict[ShellPartKind, list[Face]] = {ShellPartKind.HULL: [], ShellPartKind.DECK: []}
-    for body in shape.solids() or [shape]:
+    hull = as_solid(shape) if shape.solids() else None
+    for body in [hull] if hull is not None else [shape]:
         bb = body.bounding_box()
         mid_z = (bb.min.Z + bb.max.Z) / 2
         for f in body.faces():
@@ -297,6 +302,7 @@ def generate(
                 name=name,
                 material=resolved.material,
                 thickness_mm=t,
+                body="hull",
                 area_m2=g.area_mm2 / 1e6,
                 volume_m3=g.volume_mm3 / 1e9,
                 mesh_key=mesh_key(key),
@@ -324,6 +330,7 @@ def generate(
                 thickness_mm=p.thickness_mm,
                 web_height_mm=p.web_height_mm,
                 profile=p.profile,
+                body=p.body,
                 area_m2=g.area_mm2 / 1e6,
                 volume_m3=g.volume_mm3 / 1e9,
                 source=MemberSource.MANUAL if p.id in manual else MemberSource.GENERATED,
@@ -332,6 +339,30 @@ def generate(
             )
         )
         nodes.append(Node(p.id, g.mesh, KINDS.index(p.kind), {"kind": p.kind.value, "id": p.id}))
+    if solid is not None:
+
+        def plate(key: GeomKey, faces: list[Face], t: float) -> tuple[geometry.MemberGeometry, str]:
+            g = _lookup(cache_dir, key)
+            if g is None:
+                g = geometry.thicken_faces(faces, str(key[1]), t)
+                _remember(key, g)
+                _save(cache_dir, key, g)
+            return g, mesh_key(key)
+
+        sup = superstructure.generate(
+            shell.id,
+            shape,
+            grid_,
+            resolved,
+            edits,
+            build=lambda sid, s, ps: build_all(sid, s, ps, cache_dir),
+            mesh_key=lambda sid, p: mesh_key(geom_key(sid, p)),
+            plate=plate,
+        )
+        for m, mesh in sup.members:
+            nodes.append(Node(m.id, mesh, KINDS.index(m.kind), {"kind": m.kind.value, "id": m.id}))
+        members += [m for m, _ in sup.members]
+        failed += sup.failed
     if failed:
         issues.append(
             ShellIssue(
@@ -353,6 +384,8 @@ def generate(
         issues=issues,
         deleted=sorted(edits.deleted),
         state_key=state_key,
+        bodies=sup.bodies if solid is not None else [],
+        references=sup.references if solid is not None else [],
     )
     log.info("structure %s: %d members in %.0f ms", shell.id, len(members), structure.compute_ms)
     return structure, glb
