@@ -38,7 +38,9 @@ from build123d import (
 )
 from numpy.typing import NDArray
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Section
+from OCP.GeomAbs import GeomAbs_C2
 from OCP.gp import gp_Dir, gp_Pln, gp_Pnt
+from OCP.ShapeUpgrade import ShapeUpgrade_ShapeDivideContinuity
 
 from keel_geometry.slicing import TriMesh, triangulate
 from keel_geometry.structure import profiles
@@ -62,6 +64,7 @@ class MemberGeometry:
     volume_mm3: float
     mesh: TriMesh
     error: str | None = None
+    mesh_only: int = 0  # face pieces that are display meshes, not solids
 
 
 def _plane_faces(solid: Shape, axis: str, position: float) -> list[Face]:
@@ -247,28 +250,57 @@ def build(solid: Shape, p: MemberPlan) -> MemberGeometry:
 
 def thicken_faces(faces: list[Face], member_id: str, thickness: float) -> MemberGeometry:
     """Plates from shell faces: each face thickened along its normal (outward for a solid's
-    faces when thickness > 0). OCCT can't offset some B-spline faces (degenerate edges at a
-    bow or stern); those are thickened on their mesh instead, which is display-only: the
-    volume is then area x thickness."""
+    faces when thickness > 0). OCCT can't offset a B-spline face that is only C0 (creases
+    between knot spans, common in exported hull surfaces); such a face is split at its C0
+    knots first and the pieces are thickened one by one. A piece that still fails is
+    thickened on its mesh, which is display-only: its volume is then area x thickness."""
     solids: list[Shape] = []
     meshes: list[TriMesh] = []
     volume = 0.0
     failed = 0
+    split = 0
     for f in faces:
         try:
             solid = Solid.thicken(f, thickness)
             solids.append(solid)
             volume += solid.volume
+            continue
         except Exception:
-            failed += 1
-            surface = triangulate(f, 2 * MEMBER_DEFLECTION, 2 * MEMBER_ANGULAR)
-            meshes.append(_thicken_mesh(surface, thickness))
-            volume += f.area * abs(thickness)
+            pass
+        split += 1
+        for piece in _split_c0(f):
+            try:
+                solid = Solid.thicken(piece, thickness)
+                solids.append(solid)
+                volume += piece.area * abs(thickness)
+            except Exception:
+                failed += 1
+                surface = triangulate(piece, 2 * MEMBER_DEFLECTION, 2 * MEMBER_ANGULAR)
+                meshes.append(_thicken_mesh(surface, thickness))
+                volume += piece.area * abs(thickness)
+    if split:
+        log.info("%s: %d of %d faces split at C0 knots", member_id, split, len(faces))
     if failed:
-        log.info("%s: %d of %d faces thickened on the mesh", member_id, failed, len(faces))
+        log.warning("%s: %d face piece(s) thickened on the mesh only", member_id, failed)
     if solids:
         meshes.append(triangulate(Compound(solids), MEMBER_DEFLECTION, MEMBER_ANGULAR))
-    return MemberGeometry(member_id, sum(f.area for f in faces), volume, _concat(meshes))
+    return MemberGeometry(
+        member_id, sum(f.area for f in faces), volume, _concat(meshes), mesh_only=failed
+    )
+
+
+def _split_c0(face: Face) -> list[Face]:
+    """The face split where its surface is less than C2 continuous (at least the face)."""
+    try:
+        divide = ShapeUpgrade_ShapeDivideContinuity(face.wrapped)
+        divide.SetSurfaceCriterion(GeomAbs_C2)
+        divide.SetBoundaryCriterion(GeomAbs_C2)
+        divide.SetPCurveCriterion(GeomAbs_C2)
+        divide.Perform()
+        pieces = Shape.cast(divide.Result()).faces()
+    except Exception:
+        return [face]
+    return list(pieces) or [face]
 
 
 def _thicken_mesh(mesh: TriMesh, thickness: float) -> TriMesh:
