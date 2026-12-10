@@ -103,7 +103,7 @@ def geom_key(shell_id: str, p: MemberPlan) -> GeomKey:
 
 _CACHE_SIZE = 5000
 # Bump when member geometry code changes, so cached meshes on disk are rebuilt.
-MEMBER_CACHE_VERSION = "1"
+MEMBER_CACHE_VERSION = "2"
 
 
 def mesh_key(key: GeomKey) -> str:
@@ -130,6 +130,7 @@ def _save(cache_dir: Path | None, key: GeomKey, g: geometry.MemberGeometry) -> N
         volume=np.float64(g.volume_mm3),
         error=np.str_(g.error or ""),
         id=np.str_(g.id),
+        mesh_only=np.int64(g.mesh_only),
     )
     tmp.replace(path)
 
@@ -144,6 +145,7 @@ def load_mesh(path: Path) -> geometry.MemberGeometry | None:
                 float(d["volume"]),
                 TriMesh(d["vertices"].astype(np.float64), d["triangles"].astype(np.int64)),
                 error=str(d["error"]) or None,
+                mesh_only=int(d["mesh_only"]) if "mesh_only" in d else 0,
             )
     except (OSError, ValueError, KeyError):
         return None
@@ -295,6 +297,15 @@ def generate(
             g = geometry.thicken_faces(faces[part], f"plate:{part.value}", sign * (t or 10.0))
             _remember(key, g)
             _save(cache_dir, key, g)
+        if g.mesh_only:
+            issues.append(
+                ShellIssue(
+                    severity="warning",
+                    code="plate_mesh_only",
+                    message=f"{name}: {g.mesh_only} part(s) could not be made solid and are "
+                    "shown with thickness, but are not real solids.",
+                )
+            )
         members.append(
             Member(
                 id=g.id,
