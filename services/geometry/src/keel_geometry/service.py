@@ -5,13 +5,17 @@ from __future__ import annotations
 import logging
 import time
 import uuid
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 
+from build123d import Shape
 from keel_schema import (
     AddMember,
     BoundingBox,
     DeleteMember,
+    Frame,
     GeneratorParams,
     Grid,
     GridLine,
@@ -45,7 +49,7 @@ from keel_geometry.slicing import TriMesh, section, triangulate, widest_section_
 from keel_geometry.store import ShellStore
 from keel_geometry.structure import profiles
 from keel_geometry.structure.edits import EditError, Edits, validate_add
-from keel_geometry.structure.generate import generate
+from keel_geometry.structure.generate import generate, members_glb
 from keel_geometry.structure.plan import resolve
 from keel_geometry.tessellate import to_glb
 
@@ -205,13 +209,48 @@ def get_grid(shell_id: str, store: ShellStore) -> Grid:
     return vessel_state(shell_id, store).grid
 
 
+# Section lines per (shell, mesh version, grid): a member edit leaves the grid as it is, so
+# the lines are reused instead of cutting every frame again (~1 s on a 50 m yacht).
+_LINES: OrderedDict[tuple[str, str, str], list[GridLine]] = OrderedDict()
+_LINES_SIZE = 32
+
+
 def grid_view(shell_id: str, store: ShellStore) -> GridView:
     t0 = time.perf_counter()
     state = vessel_state(shell_id, store)
     grid = state.grid
+    frames = gridlib.frames(grid.frames)
+    key = (shell_id, MESH_VERSION, grid.model_dump_json())
+    lines = _LINES.get(key)
+    if lines is None:
+        lines = _grid_lines(shell_id, store, grid, frames)
+        _LINES[key] = lines
+        while len(_LINES) > _LINES_SIZE:
+            _LINES.popitem(last=False)
+    _LINES.move_to_end(key)
+    view = GridView(
+        shell_id=shell_id,
+        grid=grid,
+        frames=frames,
+        lines=lines,
+        compute_ms=(time.perf_counter() - t0) * 1000,
+        history=state.history(),
+    )
+    log.info(
+        "grid %s: %d frames, %d lines in %.0f ms",
+        shell_id,
+        len(frames),
+        len(lines),
+        view.compute_ms,
+    )
+    return view
+
+
+def _grid_lines(
+    shell_id: str, store: ShellStore, grid: Grid, frames: list[Frame]
+) -> list[GridLine]:
     mesh = _trimesh(shell_id, store)
     bbox = store.get(shell_id).bbox
-    frames = gridlib.frames(grid.frames)
     boundaries = {z.from_frame for z in grid.frames.zones} | {z.to_frame for z in grid.frames.zones}
 
     lines: list[GridLine] = []
@@ -251,23 +290,7 @@ def grid_view(shell_id: str, store: ShellStore) -> GridView:
                     polylines=polylines,
                 )
             )
-
-    view = GridView(
-        shell_id=shell_id,
-        grid=grid,
-        frames=frames,
-        lines=lines,
-        compute_ms=(time.perf_counter() - t0) * 1000,
-        history=state.history(),
-    )
-    log.info(
-        "grid %s: %d frames, %d lines in %.0f ms",
-        shell_id,
-        len(frames),
-        len(lines),
-        view.compute_ms,
-    )
-    return view
+    return lines
 
 
 def apply_operation(
@@ -333,13 +356,56 @@ def structure(shell_id: str, store: ShellStore, force: bool = False) -> Structur
     if cached is not None and cached.state_key == state.key and not force:
         return cached
     shell = store.get(shell_id)
-    shape = read_shape(store.source_path(shell_id), shell.format)
-    widest = widest_section_x(_trimesh(shell_id, store))
+    shape = _shape(shell_id, store)
     result, glb = generate(
-        shell, shape, state.grid, state.params, state.edits, state.key, widest_x=widest
+        shell,
+        shape,
+        state.grid,
+        state.params,
+        state.edits,
+        state.key,
+        widest_x=_widest_x(shell_id, store),
+        cache_dir=member_cache_dir(shell_id, store),
     )
     store.save_structure(result, glb)
     return result
+
+
+def member_cache_dir(shell_id: str, store: ShellStore) -> Path:
+    return store.dir_for(shell_id) / "members"
+
+
+def member_meshes(shell_id: str, keys: list[str], store: ShellStore) -> bytes:
+    """Meshes of the current structure's members with these mesh keys, as one glTF."""
+    current = store.get_structure(shell_id)
+    if current is None:
+        current = structure(shell_id, store)
+    wanted = set(keys)
+    members = [m for m in current.members if m.mesh_key in wanted]
+    return members_glb(member_cache_dir(shell_id, store), members)
+
+
+_SHAPES: OrderedDict[str, Shape] = OrderedDict()
+_WIDEST: dict[str, float | None] = {}
+
+
+def _shape(shell_id: str, store: ShellStore) -> Shape:
+    """The shell's B-rep, kept in memory for the few most recent shells."""
+    shape = _SHAPES.get(shell_id)
+    if shape is None:
+        shell = store.get(shell_id)
+        shape = read_shape(store.source_path(shell_id), shell.format)
+        _SHAPES[shell_id] = shape
+        while len(_SHAPES) > 4:
+            _SHAPES.popitem(last=False)
+    _SHAPES.move_to_end(shell_id)
+    return shape
+
+
+def _widest_x(shell_id: str, store: ShellStore) -> float | None:
+    if shell_id not in _WIDEST:
+        _WIDEST[shell_id] = widest_section_x(_trimesh(shell_id, store))
+    return _WIDEST[shell_id]
 
 
 def rules(shell_id: str, store: ShellStore) -> RuleReport:

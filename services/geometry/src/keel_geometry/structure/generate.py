@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import io
 import logging
 import multiprocessing
@@ -11,7 +12,9 @@ import time
 from collections import OrderedDict
 from collections.abc import Sequence
 from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
 
+import numpy as np
 from build123d import Face, Shape, Solid, export_brep, import_brep
 from keel_schema import (
     GeneratorParams,
@@ -27,6 +30,7 @@ from keel_schema import (
 )
 
 from keel_geometry.analysis import is_closed
+from keel_geometry.slicing import TriMesh
 from keel_geometry.structure import geometry
 from keel_geometry.structure.edits import Edits
 from keel_geometry.structure.edits import apply as apply_edits
@@ -93,6 +97,67 @@ def geom_key(shell_id: str, p: MemberPlan) -> GeomKey:
 
 
 _CACHE_SIZE = 5000
+# Bump when member geometry code changes, so cached meshes on disk are rebuilt.
+MEMBER_CACHE_VERSION = "1"
+
+
+def mesh_key(key: GeomKey) -> str:
+    """Short stable name for one member's geometry: the client caches meshes by it and the
+    server keeps them on disk under it, so a restart does not rebuild every member."""
+    return hashlib.sha1(repr((MEMBER_CACHE_VERSION, key)).encode()).hexdigest()[:20]
+
+
+def _disk_path(cache_dir: Path, key: GeomKey) -> Path:
+    return cache_dir / f"{mesh_key(key)}.npz"
+
+
+def _save(cache_dir: Path | None, key: GeomKey, g: geometry.MemberGeometry) -> None:
+    if cache_dir is None:
+        return
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    path = _disk_path(cache_dir, key)
+    tmp = path.with_suffix(".tmp.npz")
+    np.savez(
+        tmp,
+        vertices=g.mesh.vertices.astype(np.float32),
+        triangles=g.mesh.triangles.astype(np.int32),
+        area=np.float64(g.area_mm2),
+        volume=np.float64(g.volume_mm3),
+        error=np.str_(g.error or ""),
+        id=np.str_(g.id),
+    )
+    tmp.replace(path)
+
+
+def load_mesh(path: Path) -> geometry.MemberGeometry | None:
+    """A member's geometry as saved on disk, or None when it is missing or unreadable."""
+    try:
+        with np.load(path) as d:
+            return geometry.MemberGeometry(
+                str(d["id"]),
+                float(d["area"]),
+                float(d["volume"]),
+                TriMesh(d["vertices"].astype(np.float64), d["triangles"].astype(np.int64)),
+                error=str(d["error"]) or None,
+            )
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def _lookup(cache_dir: Path | None, key: GeomKey) -> geometry.MemberGeometry | None:
+    g = _cache.get(key)
+    if g is None and cache_dir is not None:
+        g = load_mesh(_disk_path(cache_dir, key))
+        if g is not None:
+            _remember(key, g)
+    return g
+
+
+def _remember(key: GeomKey, g: geometry.MemberGeometry) -> None:
+    _cache[key] = g
+    _cache.move_to_end(key)
+    while len(_cache) > _CACHE_SIZE:
+        _cache.popitem(last=False)
 
 
 def workers() -> int:
@@ -114,9 +179,11 @@ def _executor() -> ProcessPoolExecutor:
 
 
 def build_all(
-    shell_id: str, solid: Shape, plans: Sequence[MemberPlan]
+    shell_id: str, solid: Shape, plans: Sequence[MemberPlan], cache_dir: Path | None = None
 ) -> list[geometry.MemberGeometry]:
-    todo = [p for p in plans if geom_key(shell_id, p) not in _cache]
+    """Geometry per plan. Only members whose inputs changed are built: the rest come from
+    memory, or from disk after a restart."""
+    todo = [p for p in plans if _lookup(cache_dir, geom_key(shell_id, p)) is None]
     if todo:
         n = workers()
         if n == 1 or len(todo) < 8:
@@ -129,11 +196,15 @@ def build_all(
             futures = [_executor().submit(_build_batch, shell_id, brep, b) for b in batches if b]
             by_id = {g.id: g for f in futures for g in f.result()}
             results = [by_id[p.id] for p in todo]
-        for p, g in zip(todo, results, strict=True):
-            _cache[geom_key(shell_id, p)] = g
-            while len(_cache) > _CACHE_SIZE:
-                _cache.popitem(last=False)
-    return [_cache[geom_key(shell_id, p)] for p in plans]
+        for p, built in zip(todo, results, strict=True):
+            _remember(geom_key(shell_id, p), built)
+            _save(cache_dir, geom_key(shell_id, p), built)
+    out: list[geometry.MemberGeometry] = []
+    for p in plans:
+        found = _lookup(cache_dir, geom_key(shell_id, p))
+        assert found is not None
+        out.append(found)
+    return out
 
 
 def as_solid(shape: Shape) -> Solid | None:
@@ -175,6 +246,7 @@ def generate(
     edits: Edits,
     state_key: str,
     widest_x: float | None = None,
+    cache_dir: Path | None = None,
 ) -> tuple[Structure, bytes]:
     t0 = time.perf_counter()
     issues: list[ShellIssue] = []
@@ -197,7 +269,7 @@ def generate(
         )
         plans = []
     else:
-        geoms = build_all(shell.id, solid, plans)
+        geoms = build_all(shell.id, solid, plans, cache_dir)
 
     members: list[Member] = []
     nodes: list[Node] = []
@@ -211,10 +283,11 @@ def generate(
         if not faces[part]:
             continue
         key: GeomKey = (shell.id, f"plate:{part.value}", t, sign)
-        g = _cache.get(key)
+        g = _lookup(cache_dir, key)
         if g is None:
             g = geometry.thicken_faces(faces[part], f"plate:{part.value}", sign * (t or 10.0))
-            _cache[key] = g
+            _remember(key, g)
+            _save(cache_dir, key, g)
         members.append(
             Member(
                 id=g.id,
@@ -224,6 +297,7 @@ def generate(
                 thickness_mm=t,
                 area_m2=g.area_mm2 / 1e6,
                 volume_m3=g.volume_mm3 / 1e9,
+                mesh_key=mesh_key(key),
             )
         )
         nodes.append(Node(g.id, g.mesh, KINDS.index(kind), {"kind": kind.value, "id": g.id}))
@@ -252,6 +326,7 @@ def generate(
                 volume_m3=g.volume_mm3 / 1e9,
                 source=MemberSource.MANUAL if p.id in manual else MemberSource.GENERATED,
                 overridden=overridden.get(p.id, []),
+                mesh_key=mesh_key(geom_key(shell.id, p)),
             )
         )
         nodes.append(Node(p.id, g.mesh, KINDS.index(p.kind), {"kind": p.kind.value, "id": p.id}))
@@ -279,3 +354,18 @@ def generate(
     )
     log.info("structure %s: %d members in %.0f ms", shell.id, len(members), structure.compute_ms)
     return structure, glb
+
+
+def members_glb(cache_dir: Path, members: Sequence[Member]) -> bytes:
+    """Binary glTF with only the given members, read from the disk cache: the client asks
+    for the meshes it does not have yet, so a change sends one member, not all of them."""
+    nodes: list[Node] = []
+    for m in members:
+        if not m.mesh_key:
+            continue
+        g = load_mesh(cache_dir / f"{m.mesh_key}.npz")
+        if g is None:
+            continue
+        extras = {"kind": m.kind.value, "id": m.id, "key": m.mesh_key}
+        nodes.append(Node(m.id, g.mesh, KINDS.index(m.kind), extras))
+    return write_glb(nodes, [(k.value, PALETTE[k]) for k in KINDS])

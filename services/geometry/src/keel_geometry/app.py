@@ -28,6 +28,7 @@ from keel_schema import (
     Structure,
     VesselOperation,
 )
+from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Scope
 
@@ -40,6 +41,7 @@ from keel_geometry.service import (
     ensure_meshes,
     grid_view,
     import_shell,
+    member_meshes,
     operations,
     redo,
     rules,
@@ -76,6 +78,10 @@ class SpaStaticFiles(StaticFiles):
             if exc.status_code != 404 or path.startswith("api"):
                 raise
             return await super().get_response("index.html", scope)
+
+
+class MeshRequest(BaseModel):
+    keys: list[str] = Field(max_length=200_000)
 
 
 def _password_ok(header: str | None, password: str) -> bool:
@@ -260,6 +266,15 @@ def create_app(
         if not path.exists():
             raise HTTPException(404, "No structure generated yet.")
         return FileResponse(path, media_type="model/gltf-binary")
+
+    @app.post("/api/shells/{shell_id}/meshes")
+    def post_meshes(shell_id: str, request: MeshRequest) -> Response:
+        """Meshes of the current structure's members by mesh key (one glTF). The client asks
+        only for the keys it has not loaded yet, so an edit transfers the changed members."""
+        _require_shell(shell_id)
+        return Response(
+            member_meshes(shell_id, request.keys, shell_store), media_type="model/gltf-binary"
+        )
 
     @app.get("/api/shells/{shell_id}/operations")
     def list_operations(shell_id: str) -> list[Operation]:

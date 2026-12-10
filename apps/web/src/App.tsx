@@ -37,8 +37,9 @@ import { Viewport } from './components/Viewport';
 export function App() {
   const [shell, setShell] = useState<Shell | null>(null);
   const [grid, setGrid] = useState<GridView | null>(null);
-  const [showGrid, setShowGrid] = useState(true);
+  const [showGrid, setShowGrid] = useState(false);
   const [structure, setStructure] = useState<Structure | null>(null);
+  const [showStructure, setShowStructure] = useState(true);
   const [selected, setSelected] = useState<string | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [showRules, setShowRules] = useState(false);
@@ -92,12 +93,30 @@ export function App() {
     }
   }
 
+  // The structure is always live: it is loaded with the shell and refreshed after every
+  // change. Only the latest request may set it (an older, slower answer is dropped).
+  const structureSeq = useRef(0);
+  const [generating, setGenerating] = useState(false);
+  async function refreshStructure(shellId: string) {
+    const seq = ++structureSeq.current;
+    setGenerating(true);
+    try {
+      const s = await fetchStructure(shellId);
+      if (seq === structureSeq.current) setStructure(s);
+    } catch (e) {
+      if (seq === structureSeq.current) setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      if (seq === structureSeq.current) setGenerating(false);
+    }
+  }
+
   useEffect(() => {
     if (!shell) return;
     let cancelled = false;
     fetchGrid(shell.id)
       .then((g) => !cancelled && setGrid(g))
       .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    queueMicrotask(() => void refreshStructure(shell.id));
     return () => {
       cancelled = true;
     };
@@ -138,8 +157,8 @@ export function App() {
     if (!shell) return;
     const g = await run(() => applyOperation(shell.id, op));
     if (g) setGrid(g);
-    // Keep a shown structure in step with the grid and parameters.
-    if (g && structure) await generate();
+    // Always refresh, also after a refused edit: a dragged member then snaps back.
+    await refreshStructure(shell.id);
   }
 
   async function ask(prompt: string) {
@@ -151,24 +170,14 @@ export function App() {
       const g = await run(() => fetchGrid(shell.id));
       if (g) setGrid(g);
     }
-    // The agent generated the structure to read it; show it.
-    await generate();
-  }
-
-  async function generate() {
-    if (!shell) return;
-    const s = await run(() => fetchStructure(shell.id));
-    if (s) {
-      setStructure(s);
-      setShowGrid(false);
-    }
+    await refreshStructure(shell.id);
   }
 
   async function history(direction: 'undo' | 'redo') {
     if (!shell || busy) return;
     const g = await run(() => (direction === 'undo' ? undo(shell.id) : redo(shell.id)));
     if (g) setGrid(g);
-    if (g && structure) await generate();
+    await refreshStructure(shell.id);
   }
 
   // Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo (not while typing in a field).
@@ -254,12 +263,11 @@ export function App() {
         </button>
         {shell && (
           <button
-            className={`tool${structure ? ' on' : ''}`}
-            disabled={busy}
-            onClick={() => (structure ? setStructure(null) : void generate())}
-            title={structure ? 'Alleen de romp tonen' : 'Constructie genereren'}
+            className={`tool${showStructure ? ' on' : ''}`}
+            onClick={() => setShowStructure(!showStructure)}
+            title={showStructure ? 'Alleen de romp tonen' : 'Constructie tonen'}
           >
-            {busy && !structure ? 'Genereren…' : 'Constructie'}
+            Constructie
           </button>
         )}
         {h && (
@@ -326,7 +334,7 @@ export function App() {
             Regelkleuren
           </button>
         )}
-        {busy && <span className="spinner" aria-label="Bezig" />}
+        {(busy || generating) && <span className="spinner" aria-label="Bezig" />}
       </header>
       <div className="main">
         {shell && (
@@ -348,7 +356,7 @@ export function App() {
           <Viewport
             meshUrl={shell?.mesh_url ?? null}
             gridLines={showGrid && grid ? grid.lines : null}
-            structureUrl={structure?.mesh_url ?? null}
+            structureUrl={showStructure ? (structure?.mesh_url ?? null) : null}
             selected={selected}
             onSelect={setSelected}
             memberColors={colors}
@@ -406,7 +414,6 @@ export function App() {
                 grid={grid.grid}
                 busy={busy}
                 onOperation={(op) => void onOperation(op)}
-                onGenerate={() => void generate()}
               />
             )}
             {panelNode === 'rules' && structure && (

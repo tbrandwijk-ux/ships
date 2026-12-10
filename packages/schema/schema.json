@@ -759,6 +759,18 @@
         "material": {
           "$ref": "#/$defs/Material"
         },
+        "mesh_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Name of this member's mesh; it changes when its geometry changes. The client fetches only meshes it does not have yet."
+        },
         "name": {
           "type": "string"
         },
@@ -855,7 +867,8 @@
         "area_m2",
         "volume_m3",
         "source",
-        "overridden"
+        "overridden",
+        "mesh_key"
       ],
       "title": "Member",
       "type": "object"

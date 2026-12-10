@@ -32,22 +32,17 @@ export function StructureCard({
   grid,
   busy,
   onOperation,
-  onGenerate,
 }: {
   structure: Structure | null;
   grid: Grid;
   busy: boolean;
   onOperation: (op: GridOp) => void;
-  onGenerate: () => void;
 }) {
   if (!structure)
     return (
       <div className="card">
         <div className="card-title">Constructie</div>
-        <p className="muted small">Nog niet gegenereerd.</p>
-        <button className="primary" disabled={busy} onClick={onGenerate}>
-          Genereer constructie
-        </button>
+        <p className="muted small">Constructie wordt gegenereerd…</p>
       </div>
     );
   return <StructureForm structure={structure} grid={grid} busy={busy} onOperation={onOperation} />;
