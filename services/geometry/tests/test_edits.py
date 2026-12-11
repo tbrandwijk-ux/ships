@@ -14,6 +14,7 @@ from keel_geometry.service import (
     import_shell,
     operations,
     redo,
+    rollback,
     structure,
     undo,
     vessel_state,
@@ -184,3 +185,34 @@ def test_transverse_member_off_its_frame(mid: str, store: ShellStore) -> None:
     m = next(x for x in structure(mid, store).members if x.id == bhd.id)
     assert m.plane is not None
     assert m.plane.position_mm == pytest.approx(gridlib.frame_x(grid.frames, bhd.frame) + 150)
+
+
+def test_rollback_moves_head_in_one_step(mid: str, store: ShellStore) -> None:
+    for spacing in (600, 650, 700):
+        apply_operation(mid, SetFrameSpacing(zone_id="mid", spacing_mm=spacing), store)
+    view = rollback(mid, store, 1)
+    assert view.history is not None and view.history.head == 1 and view.history.can_redo
+    zones = {z.id: z for z in vessel_state(mid, store).grid.frames.zones}
+    assert zones["mid"].frame_spacing_mm == 600
+    assert [o.active for o in operations(mid, store)] == [True, False, False]
+    rollback(mid, store, 3)
+    zones = {z.id: z for z in vessel_state(mid, store).grid.frames.zones}
+    assert zones["mid"].frame_spacing_mm == 700
+
+    # A new operation after a rollback replaces the later entries for good.
+    rollback(mid, store, 1)
+    apply_operation(mid, SetFrameSpacing(zone_id="mid", spacing_mm=800), store)
+    ops = operations(mid, store)
+    assert [o.discarded for o in ops] == [False, True, True, False]
+    with pytest.raises(ValueError):
+        rollback(mid, store, 2)
+    with pytest.raises(ValueError):
+        rollback(mid, store, 9)
+
+
+def test_api_rollback(mid: str, store: ShellStore) -> None:
+    client = TestClient(create_app(store, demo_hull=None))
+    apply_operation(mid, SetFrameSpacing(zone_id="mid", spacing_mm=600), store)
+    r = client.post(f"/api/shells/{mid}/rollback", json={"seq": 0})
+    assert r.status_code == 200 and r.json()["history"]["head"] == 0
+    assert client.post(f"/api/shells/{mid}/rollback", json={"seq": 5}).status_code == 422

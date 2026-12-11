@@ -1,4 +1,4 @@
-import { Bounds, GizmoHelper, GizmoViewport, Grid, OrbitControls } from '@react-three/drei';
+import { Bounds, GizmoHelper, GizmoViewcube, Grid, OrbitControls } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
 import { Suspense, useMemo } from 'react';
 import * as THREE from 'three';
@@ -9,6 +9,9 @@ import { Studio } from './Studio';
 import type { GridLine, Member } from '@keel/schema';
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
+
+/** View cube labels in drei's face order: +x, -x, +y, -y, +z, -z. */
+const VIEW_FACES = ['Voor', 'Achter', 'BB', 'SB', 'Boven', 'Onder'];
 
 export function Viewport({
   meshUrl,
@@ -22,6 +25,7 @@ export function Viewport({
   onMove,
   fitSignal = 0,
   onPick,
+  onMenu,
   onError,
 }: {
   meshUrl: string | null;
@@ -38,6 +42,7 @@ export function Viewport({
   fitSignal?: number;
   /** Place tool: a click in the model reports the point (ship axes, mm) instead of selecting. */
   onPick?: (point: { x: number; y: number; z: number }, memberIds: string[]) => void;
+  onMenu?: (id: string, clientX: number, clientY: number) => void;
   onError?: (message: string) => void;
 }) {
   const clip = useMemo(
@@ -92,13 +97,24 @@ export function Viewport({
             moveAxis={moveAxis}
             onMove={onMove}
             onPick={onPick}
+            onMenu={onMenu}
           />
         </Suspense>
       )}
       {gridLines && <GridLines lines={gridLines} />}
       <OrbitControls makeDefault />
-      <GizmoHelper alignment="bottom-right" margin={[64, 64]}>
-        <GizmoViewport labelColor="white" />
+      {/* View cube (ADR 018): click a face, edge or corner for that view. Faces in ship
+          terms: +x fore, -x aft, +y port (BB), -y starboard (SB), +z top, -z bottom. */}
+      <GizmoHelper alignment="top-right" margin={[70, 70]}>
+        <GizmoViewcube
+          faces={VIEW_FACES}
+          color="#f7f9fb"
+          hoverColor="#cfe0f1"
+          textColor="#3a4855"
+          strokeColor="#9aa5b1"
+          opacity={0.95}
+          font="20px system-ui, sans-serif"
+        />
       </GizmoHelper>
     </Canvas>
   );

@@ -1,0 +1,72 @@
+import type { ReactElement } from 'react';
+
+/** Line icons for the toolbar and feature list (24-unit grid, stroke = currentColor). */
+const PATHS: Record<string, ReactElement> = {
+  undo: <path d="M9 7 4 12l5 5M4 12h11a5 5 0 0 1 0 10h-3" />,
+  redo: <path d="m15 7 5 5-5 5m5-5H9a5 5 0 0 0 0 10h3" />,
+  hull: <path d="M2 9h20l-3 7c-1 2-2 3-4 3H8c-2 0-3-1-4-3L2 9Z" />,
+  grid: <path d="M4 4v16M9 4v16M14 4v16M19 4v16M2 8h20M2 15h20" strokeWidth={1.4} />,
+  generate: (
+    <>
+      <path d="M3 18 12 4l9 14H3Z" />
+      <path d="m12 9 1.2 2.8 2.8 1.2-2.8 1.2L12 17l-1.2-2.8L8 13l2.8-1.2L12 9Z" />
+    </>
+  ),
+  plate: <path d="M4 7 14 3l6 4v10l-10 4-6-4V7Zm0 0 6 4 10-4M10 11v10" />,
+  stiffener: (
+    <>
+      <path d="M3 19h18" />
+      <path d="M8 19V8h3" />
+      <path d="M16 19V8h3" />
+    </>
+  ),
+  section: (
+    <>
+      <path d="M12 2v20" strokeDasharray="2 2" />
+      <path d="M3 9h9v10H5a2 2 0 0 1-2-2V9Z" />
+      <path d="M12 9h9" opacity={0.4} />
+    </>
+  ),
+  fit: <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M9 9h6v6H9z" />,
+  edit: <path d="m4 20 1-5L16 4l4 4L9 19l-5 1ZM14 6l4 4" />,
+  delete: <path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" />,
+  restore: <path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5" />,
+  feature: <circle cx={12} cy={12} r={3} />,
+  eye: (
+    <>
+      <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z" />
+      <circle cx={12} cy={12} r={3} />
+    </>
+  ),
+  eyeOff: (
+    <>
+      <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z" opacity={0.35} />
+      <path d="M4 4l16 16" />
+    </>
+  ),
+  open: <path d="M4 6h6l2 2h8v11H4V6Z" />,
+  structure: <path d="M3 20h18M5 20V9l7-5 7 5v11M9 20v-7h6v7M5 13h14" />,
+  check: <path d="m5 12 5 5 9-10" />,
+  close: <path d="M6 6l12 12M18 6 6 18" />,
+  ai: <path d="m12 3 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z" />,
+};
+
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {PATHS[name]}
+    </svg>
+  );
+}

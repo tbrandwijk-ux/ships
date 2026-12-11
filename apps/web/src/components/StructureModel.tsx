@@ -112,6 +112,7 @@ export function StructureModel({
   moveAxis = null,
   onMove,
   onPick,
+  onMenu,
   onError,
 }: {
   shellId: string;
@@ -123,9 +124,10 @@ export function StructureModel({
   clip?: THREE.Plane | null;
   moveAxis?: Axis | null;
   onMove?: (deltaMm: number) => void;
-  /** Place tool: report the clicked point (ship axes, mm) instead of selecting. */
   /** Place tool: report the clicked point and every member under the cursor, nearest first. */
   onPick?: (point: { x: number; y: number; z: number }, memberIds: string[]) => void;
+  /** Right click (without dragging) on a member: open its context menu at the cursor. */
+  onMenu?: (id: string, clientX: number, clientY: number) => void;
   onError?: (message: string) => void;
 }) {
   const object = useMemo(() => new THREE.Group(), []);
@@ -227,6 +229,26 @@ export function StructureModel({
     onSelect(id);
   }
 
+  // Right drag pans the view; only a right click that stays put opens the menu.
+  const rightDown = useRef<{ x: number; y: number } | null>(null);
+  function onPointerDown(e: ThreeEvent<PointerEvent>) {
+    if (e.button === 2) rightDown.current = { x: e.clientX, y: e.clientY };
+  }
+  function onPointerUp(e: ThreeEvent<PointerEvent>) {
+    const down = rightDown.current;
+    rightDown.current = null;
+    if (e.button !== 2 || !down || !onMenu) return;
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return;
+    const hit =
+      e.intersections.find(
+        (i) => !((i.object as THREE.Mesh).material as THREE.Material).transparent,
+      ) ?? e.intersections[0];
+    const id = hit ? memberId(hit.object) : null;
+    if (!id) return;
+    e.stopPropagation();
+    onMenu(id, e.clientX, e.clientY);
+  }
+
   function delta(): THREE.Vector3 {
     return proxy.current && anchor
       ? proxy.current.position.clone().sub(anchor)
@@ -239,6 +261,8 @@ export function StructureModel({
         <primitive
           object={object}
           onClick={onClick}
+          onPointerDown={onPointerDown}
+          onPointerUp={onPointerUp}
           onPointerMissed={() => !onPick && onSelect(null)}
         />
       </group>

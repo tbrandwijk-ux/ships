@@ -23,6 +23,7 @@ from keel_schema import (
     GridView,
     Operation,
     Profile,
+    Rollback,
     Shell,
     Structure,
     VesselOperation,
@@ -43,6 +44,7 @@ from keel_geometry.service import (
     member_meshes,
     operations,
     redo,
+    rollback,
     structure,
     undo,
 )
@@ -217,6 +219,14 @@ def create_app(
     def post_redo(shell_id: str) -> GridView:
         _require_shell(shell_id)
         return redo(shell_id, shell_store)
+
+    @app.post("/api/shells/{shell_id}/rollback")
+    def post_rollback(shell_id: str, body: Annotated[Rollback, Body()]) -> GridView:
+        _require_shell(shell_id)
+        try:
+            return rollback(shell_id, shell_store, body.seq)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     @app.get("/api/shells/{shell_id}/structure")
     def get_structure(shell_id: str) -> Structure:

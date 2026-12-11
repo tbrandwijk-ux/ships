@@ -338,10 +338,27 @@ def redo(shell_id: str, store: ShellStore) -> GridView:
     return grid_view(shell_id, store)
 
 
+def rollback(shell_id: str, store: ShellStore, seq: int) -> GridView:
+    """Put the rollback bar after entry ``seq`` (ADR 018): one step instead of many undos."""
+    _head, discarded = store.get_history_state(shell_id)
+    total = len(store.operations(shell_id))
+    if not 0 <= seq <= total:
+        raise ValueError(f"Geen feature {seq}: de geschiedenis heeft {total} stappen.")
+    if seq in discarded:
+        raise ValueError(f"Feature {seq} is vervangen en kan niet meer terugkomen.")
+    store.save_history_state(shell_id, seq, discarded)
+    return grid_view(shell_id, store)
+
+
 def operations(shell_id: str, store: ShellStore) -> list[Operation]:
     head, discarded = store.get_history_state(shell_id)
     return [
-        o.model_copy(update={"active": o.seq <= head and o.seq not in discarded})
+        o.model_copy(
+            update={
+                "active": o.seq <= head and o.seq not in discarded,
+                "discarded": o.seq in discarded,
+            }
+        )
         for o in store.operations(shell_id)
     ]
 
