@@ -13,7 +13,9 @@ from pathlib import Path
 from build123d import Shape
 from keel_schema import (
     AddMember,
+    ApplyTemplate,
     BoundingBox,
+    CopyMemberEdits,
     DeleteMember,
     Frame,
     GeneratorParams,
@@ -28,6 +30,7 @@ from keel_schema import (
     OverrideMember,
     ResetGrid,
     RestoreMember,
+    SaveTemplate,
     SetFrameSpacing,
     SetGeneratorParams,
     SetLongitudinalSpacing,
@@ -55,7 +58,7 @@ log = logging.getLogger("keel.geometry")
 # Bump to rebuild stored hull meshes (tessellation settings) and structures (generator)
 # the next time they are requested.
 MESH_VERSION = "2"
-GENERATOR_VERSION = "8"  # 8: lightening holes, web-frame corner radius (ADR 024)
+GENERATOR_VERSION = "9"  # 9: templates in the structure (ADR 025)
 
 
 def import_shell(data: bytes, filename: str, store: ShellStore) -> Shell:
@@ -165,6 +168,12 @@ def _apply(state: VesselState, op: VesselOperation, bbox: BoundingBox) -> None:
         if op.changes.profile is not None:
             profiles.get(op.changes.profile)  # raises KeyError for unknown profiles
         state.edits.override(op.member_id, op.changes)
+    elif isinstance(op, CopyMemberEdits):
+        state.edits.copy(op.member_id, op.targets)
+    elif isinstance(op, SaveTemplate):
+        state.edits.save_template(op.name, op.member_id, op.member_kind)
+    elif isinstance(op, ApplyTemplate):
+        state.edits.apply_template(op.name, op.targets)
     elif isinstance(op, DeleteMember):
         state.edits.delete(op.member_id)
     elif isinstance(op, RestoreMember):

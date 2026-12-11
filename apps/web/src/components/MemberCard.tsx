@@ -1,6 +1,8 @@
-import type { Frame, Member, MemberOverride, Profile } from '@keel/schema';
+import { useState } from 'react';
+import type { Frame, Member, MemberOverride, MemberTemplate, Profile } from '@keel/schema';
 import type { GridOp } from '../api';
 import { SpacingInput } from './SpacingInput';
+import { copyTargets } from '../copy';
 import { CONNECTIONS } from './StructureCard';
 
 const TRANSVERSE = new Set(['frame', 'web_frame', 'bulkhead']);
@@ -34,6 +36,8 @@ export function MemberCard({
   onOperation,
   onClose,
   frames = [],
+  members = [],
+  templates = [],
 }: {
   member: Member;
   profiles: Profile[];
@@ -41,6 +45,8 @@ export function MemberCard({
   onOperation: (op: GridOp) => void;
   onClose: () => void;
   frames?: Frame[];
+  members?: Member[];
+  templates?: MemberTemplate[];
 }) {
   const material = member.material === 'aluminium' ? 'aluminium' : 'staal';
   const override = (changes: Partial<MemberOverride>) =>
@@ -251,6 +257,15 @@ export function MemberCard({
         </tbody>
       </table>
       {editable && (
+        <CopyAndTemplates
+          member={member}
+          members={members}
+          templates={templates}
+          busy={busy}
+          onOperation={onOperation}
+        />
+      )}
+      {editable && (
         <div className="row small">
           <button
             className="link danger"
@@ -289,4 +304,114 @@ function offsetFrom(member: Member, frames: Frame[]): number {
   const f = frames.find((x) => x.number === member.frame);
   if (!f || !member.plane) return 0;
   return Math.round(member.plane.position_mm - f.x);
+}
+
+/** Fields that say where a member is; a copy or template carries the rest (ADR 025). */
+const PLACE = new Set(['frame', 'offset_mm', 'position_mm']);
+
+function CopyAndTemplates({
+  member,
+  members,
+  templates,
+  busy,
+  onOperation,
+}: {
+  member: Member;
+  members: Member[];
+  templates: MemberTemplate[];
+  busy: boolean;
+  onOperation: (op: GridOp) => void;
+}) {
+  const [from, setFrom] = useState<number | null>(member.frame);
+  const [to, setTo] = useState<number | null>(member.frame);
+  const [name, setName] = useState('');
+  const own = templates.filter((t) => t.member_kind === member.kind);
+  const [chosen, setChosen] = useState('');
+  const detailed = member.overridden.some((f) => !PLACE.has(f));
+  const targets =
+    from != null && to != null ? copyTargets(member, members, from, to) : ([] as string[]);
+  if (!detailed && own.length === 0) return null;
+  return (
+    <div className="copy-box">
+      {detailed && member.frame != null && (
+        <div className="range-row">
+          <span>Kopieer naar Fr</span>
+          <input
+            className="num small-num"
+            type="number"
+            aria-label="Kopieer van spant"
+            value={from ?? ''}
+            onChange={(e) => setFrom(e.target.value === '' ? null : Number(e.target.value))}
+          />
+          <span>t/m</span>
+          <input
+            className="num small-num"
+            type="number"
+            aria-label="Kopieer tot en met spant"
+            value={to ?? ''}
+            onChange={(e) => setTo(e.target.value === '' ? null : Number(e.target.value))}
+          />
+          <button
+            className="link"
+            disabled={busy || targets.length === 0}
+            onClick={() =>
+              onOperation({
+                kind: 'copy_member_edits',
+                member_id: member.id,
+                targets: targets as [string, ...string[]],
+              })
+            }
+          >
+            Kopieer ({targets.length})
+          </button>
+        </div>
+      )}
+      {detailed && (
+        <div className="range-row">
+          <input
+            aria-label="Naam template"
+            placeholder="Naam template"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+          <button
+            className="link"
+            disabled={busy || name.trim() === ''}
+            onClick={() => {
+              onOperation({
+                kind: 'save_template',
+                name: name.trim(),
+                member_id: member.id,
+                member_kind: member.kind,
+              });
+              setName('');
+            }}
+          >
+            Opslaan als template
+          </button>
+        </div>
+      )}
+      {own.length > 0 && (
+        <div className="range-row">
+          <select aria-label="Template" value={chosen} onChange={(e) => setChosen(e.target.value)}>
+            <option value="">Template kiezen…</option>
+            {own.map((t) => (
+              <option key={t.name} value={t.name}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+          <button
+            className="link"
+            disabled={busy || chosen === ''}
+            onClick={() =>
+              onOperation({ kind: 'apply_template', name: chosen, targets: [member.id] })
+            }
+          >
+            Toepassen
+          </button>
+        </div>
+      )}
+    </div>
+  );
 }

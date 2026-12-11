@@ -422,6 +422,7 @@ class Structure(_Model):
     state_key: str = Field(description="Operation-log state this structure was generated for.")
     bodies: list[Body] = Field(default_factory=list)
     references: list[ReferencePlane] = Field(default_factory=list)
+    templates: list[MemberTemplate] = Field(default_factory=list)
 
 
 class SetGeneratorParams(_Model):
@@ -473,6 +474,37 @@ class MemberOverride(_Model):
 class OverrideMember(_Model):
     kind: Literal["override_member"] = "override_member"
     member_id: str
+    changes: MemberOverride
+
+
+class CopyMemberEdits(_Model):
+    """Copy one member's hand changes (not its place) to other members (ADR 025)."""
+
+    kind: Literal["copy_member_edits"] = "copy_member_edits"
+    member_id: str
+    targets: list[str] = Field(min_length=1)
+
+
+class SaveTemplate(_Model):
+    """Save one member's hand changes (not its place) as a named template (ADR 025)."""
+
+    kind: Literal["save_template"] = "save_template"
+    name: str = Field(min_length=1, max_length=60)
+    member_id: str
+    member_kind: MemberKind
+
+
+class ApplyTemplate(_Model):
+    kind: Literal["apply_template"] = "apply_template"
+    name: str
+    targets: list[str] = Field(min_length=1)
+
+
+class MemberTemplate(_Model):
+    """Named set of member changes, e.g. a frame detail to reuse."""
+
+    name: str
+    member_kind: MemberKind
     changes: MemberOverride
 
 
@@ -538,7 +570,10 @@ VesselOperation = Annotated[
     | OverrideMember
     | DeleteMember
     | RestoreMember
-    | AddMember,
+    | AddMember
+    | CopyMemberEdits
+    | SaveTemplate
+    | ApplyTemplate,
     Field(discriminator="kind"),
 ]
 

@@ -677,6 +677,8 @@ export function App() {
                 onOperation={(op) => void onOperation(op)}
                 onClose={closeDialog}
                 frames={frames}
+                members={structure?.members ?? []}
+                templates={structure?.templates ?? []}
               />
             </FeatureDialog>
           )}

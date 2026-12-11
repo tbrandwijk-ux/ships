@@ -989,3 +989,27 @@ input.list {
 .dialog input.small-num {
   width: 52px;
 }
+.copy-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line, #e3e6ea);
+}
+.copy-box input,
+.copy-box select {
+  font: inherit;
+  padding: 3px 6px;
+  border: 1px solid #cfd5db;
+  border-radius: 6px;
+  background: #fff;
+}
+.copy-box .link {
+  padding: 0 4px;
+  color: #2f6fb0;
+}
+.copy-box .link:disabled {
+  color: #9aa5b1;
+  cursor: default;
+}

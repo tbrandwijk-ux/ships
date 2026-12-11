@@ -2,7 +2,10 @@ import type {
   AddMember,
   AgentReply,
   AgentStatus,
+  ApplyTemplate,
+  CopyMemberEdits,
   DeleteMember,
+  SaveTemplate,
   OverrideMember,
   Profile,
   RestoreMember,
@@ -44,7 +47,10 @@ export type GridOp =
   | OverrideMember
   | DeleteMember
   | RestoreMember
-  | AddMember;
+  | AddMember
+  | CopyMemberEdits
+  | SaveTemplate
+  | ApplyTemplate;
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {

@@ -349,6 +349,33 @@
       "title": "AgentStep",
       "type": "object"
     },
+    "ApplyTemplate": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "apply_template",
+          "default": "apply_template",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "targets"
+      ],
+      "title": "ApplyTemplate",
+      "type": "object"
+    },
     "Body": {
       "additionalProperties": false,
       "description": "A solid of the skin model, recognised as hull or deckhouse (ADR 017).",
@@ -467,6 +494,34 @@
       ],
       "title": "ConnectionType",
       "type": "string"
+    },
+    "CopyMemberEdits": {
+      "additionalProperties": false,
+      "description": "Copy one member's hand changes (not its place) to other members (ADR 025).",
+      "properties": {
+        "kind": {
+          "const": "copy_member_edits",
+          "default": "copy_member_edits",
+          "type": "string"
+        },
+        "member_id": {
+          "type": "string"
+        },
+        "targets": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "member_id",
+        "targets"
+      ],
+      "title": "CopyMemberEdits",
+      "type": "object"
     },
     "DeleteMember": {
       "additionalProperties": false,
@@ -1433,6 +1488,28 @@
       "title": "MemberSource",
       "type": "string"
     },
+    "MemberTemplate": {
+      "additionalProperties": false,
+      "description": "Named set of member changes, e.g. a frame detail to reuse.",
+      "properties": {
+        "changes": {
+          "$ref": "#/$defs/MemberOverride"
+        },
+        "member_kind": {
+          "$ref": "#/$defs/MemberKind"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "member_kind",
+        "changes"
+      ],
+      "title": "MemberTemplate",
+      "type": "object"
+    },
     "Operation": {
       "additionalProperties": false,
       "description": "One entry in the shared operation log (human and AI edits alike). The log is the\nmodel's feature history (ADR 018): the client lists it and can roll back to any entry.",
@@ -1739,6 +1816,36 @@
         "seq"
       ],
       "title": "Rollback",
+      "type": "object"
+    },
+    "SaveTemplate": {
+      "additionalProperties": false,
+      "description": "Save one member's hand changes (not its place) as a named template (ADR 025).",
+      "properties": {
+        "kind": {
+          "const": "save_template",
+          "default": "save_template",
+          "type": "string"
+        },
+        "member_id": {
+          "type": "string"
+        },
+        "member_kind": {
+          "$ref": "#/$defs/MemberKind"
+        },
+        "name": {
+          "maxLength": 60,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "member_id",
+        "member_kind"
+      ],
+      "title": "SaveTemplate",
       "type": "object"
     },
     "SetFrameSpacing": {
@@ -2054,6 +2161,12 @@
         "state_key": {
           "description": "Operation-log state this structure was generated for.",
           "type": "string"
+        },
+        "templates": {
+          "items": {
+            "$ref": "#/$defs/MemberTemplate"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -2067,7 +2180,8 @@
         "deleted",
         "state_key",
         "bodies",
-        "references"
+        "references",
+        "templates"
       ],
       "title": "Structure",
       "type": "object"
@@ -2196,6 +2310,9 @@
     "AgentStep": {
       "$ref": "#/$defs/AgentStep"
     },
+    "ApplyTemplate": {
+      "$ref": "#/$defs/ApplyTemplate"
+    },
     "Body": {
       "$ref": "#/$defs/Body"
     },
@@ -2213,6 +2330,9 @@
     },
     "ConnectionType": {
       "$ref": "#/$defs/ConnectionType"
+    },
+    "CopyMemberEdits": {
+      "$ref": "#/$defs/CopyMemberEdits"
     },
     "DeleteMember": {
       "$ref": "#/$defs/DeleteMember"
@@ -2268,6 +2388,9 @@
     "MemberSource": {
       "$ref": "#/$defs/MemberSource"
     },
+    "MemberTemplate": {
+      "$ref": "#/$defs/MemberTemplate"
+    },
     "Operation": {
       "$ref": "#/$defs/Operation"
     },
@@ -2306,6 +2429,9 @@
     },
     "Rollback": {
       "$ref": "#/$defs/Rollback"
+    },
+    "SaveTemplate": {
+      "$ref": "#/$defs/SaveTemplate"
     },
     "SetFrameSpacing": {
       "$ref": "#/$defs/SetFrameSpacing"
