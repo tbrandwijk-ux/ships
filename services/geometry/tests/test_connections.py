@@ -13,6 +13,8 @@ from keel_schema import (
     GeneratorParams,
     Joint,
     MemberKind,
+    MemberOverride,
+    OverrideMember,
     SetGeneratorParams,
 )
 
@@ -57,3 +59,32 @@ def test_range_makes_frames_continuous_again(mid: str, store: ShellStore) -> Non
     ids = {m.id for m in structure(mid, store).members}
     assert f"frame:{lo}" in ids and f"bkt:deck:{lo}" not in ids and f"floor:{lo}" not in ids
     assert f"bkt:deck:{frames[3]}" in ids
+
+
+def test_deep_edits_reach_every_part(mid: str, store: ShellStore) -> None:
+    """One bracket gets a longer arm, one frame drops its deck bracket, one floor gets
+    another height (ADR 023)."""
+    s = structure(mid, store)
+    frames = sorted(m.frame for m in s.members if m.kind is MemberKind.FRAME and m.frame)
+    a, b = frames[0], frames[1]
+    before = {m.id: m for m in s.members}
+    arm = (before[f"bkt:bottom:{a}"].arm_mm or 0) + 200
+    floor_h = (before[f"floor:{a}"].web_height_mm or 0) + 300
+    for member_id, changes in (
+        (f"bkt:bottom:{a}", MemberOverride(arm_mm=arm, thickness_mm=12)),
+        (f"frame:{b}", MemberOverride(deck_connection=ConnectionType.DIRECT)),
+        (f"floor:{a}", MemberOverride(web_height_mm=floor_h)),
+    ):
+        apply_operation(mid, OverrideMember(member_id=member_id, changes=changes), store)
+    after = {m.id: m for m in structure(mid, store).members}
+    bkt = after[f"bkt:bottom:{a}"]
+    assert bkt.arm_mm == arm and bkt.thickness_mm == 12
+    assert set(bkt.overridden) == {"arm_mm", "thickness_mm"}
+    assert bkt.area_m2 > before[f"bkt:bottom:{a}"].area_m2
+    assert f"bkt:deck:{b}" not in after and f"beam:{b}" in after
+    assert after[f"frame:{b}"].deck_connection is ConnectionType.DIRECT
+    assert "deck_connection" in after[f"frame:{b}"].overridden
+    assert f"bkt:deck:{frames[2]}" in after
+    floor = after[f"floor:{a}"]
+    assert floor.web_height_mm == floor_h
+    assert floor.area_m2 > before[f"floor:{a}"].area_m2

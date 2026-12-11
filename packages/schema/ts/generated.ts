@@ -413,9 +413,21 @@ export interface Member {
    */
   area_m2: number | null;
   /**
+   * Bracket arm length (brackets).
+   */
+  arm_mm: number | null;
+  /**
    * Id of the body (solid) the member belongs to, e.g. 'hull'.
    */
   body: string | null;
+  /**
+   * Frames: how the frame joins the floor (ADR 022).
+   */
+  bottom_connection: ConnectionType | null;
+  /**
+   * Frames: how the frame joins the deck beam (ADR 022).
+   */
+  deck_connection: ConnectionType | null;
   frame: number | null;
   /**
    * Stable id, e.g. 'frame:42', 'long:y:1300', 'bhd:12'.
@@ -471,6 +483,18 @@ export interface Profile {
  * moves a longitudinal member's plane.
  */
 export interface MemberOverride {
+  /**
+   * Brackets: arm length of this bracket.
+   */
+  arm_mm: number | null;
+  /**
+   * Frames: connection to the floor, wins over ranges.
+   */
+  bottom_connection: ConnectionType | null;
+  /**
+   * Frames: connection to the deck beam, wins over ranges.
+   */
+  deck_connection: ConnectionType | null;
   frame: number | null;
   material: Material | null;
   /**

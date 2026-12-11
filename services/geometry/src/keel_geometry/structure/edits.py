@@ -275,6 +275,14 @@ def _overridden(
     if o.material is not None:
         q = replace(q, material=o.material)
         fields.append("material")
+    if o.arm_mm is not None and p.kind is MemberKind.BRACKET:
+        q = replace(q, arm_mm=o.arm_mm)
+        fields.append("arm_mm")
+    if p.kind is MemberKind.FRAME:
+        # Applied by connections.expand, which reads the override itself.
+        fields += [f for f in ("deck_connection", "bottom_connection") if getattr(o, f)]
+    if p.kind is MemberKind.FLOOR and o.web_height_mm is not None:
+        q = replace(q, floor_top_z=bbox.min.z + o.web_height_mm)
     return q, fields
 
 
@@ -320,6 +328,39 @@ def apply(
             taken[p.frame] = p.id
     out = [p for p in out if p.frame is None or taken.get(p.frame, p.id) == p.id]
     return out, overridden, manual
+
+
+def apply_parts(
+    plans: list[MemberPlan],
+    before: set[str],
+    edits: Edits,
+    overridden: dict[str, list[str]],
+    grid: Grid,
+    bbox: BoundingBox,
+) -> list[MemberPlan]:
+    """Apply overrides to the parts that ``connections.expand`` made (deck beams, floors,
+    brackets: ids not in ``before``), so every member can be edited (ADR 023). A floor with
+    another height moves the floor top of its whole frame ring."""
+    frames = _frame_lookup(grid)
+    out: list[MemberPlan] = []
+    floor_top: dict[int, float] = {}
+    for p in plans:
+        o = edits.overrides.get(p.id)
+        if p.id not in before and o is not None:
+            p, fields = _overridden(p, o, grid, frames, bbox)
+            if fields:
+                overridden[p.id] = fields
+            if p.kind is MemberKind.FLOOR and p.frame is not None and p.floor_top_z is not None:
+                floor_top[p.frame] = p.floor_top_z
+        out.append(p)
+    if floor_top:
+        out = [
+            replace(p, floor_top_z=floor_top[p.frame])
+            if p.frame in floor_top and p.part is not None
+            else p
+            for p in out
+        ]
+    return out
 
 
 def validate_add(

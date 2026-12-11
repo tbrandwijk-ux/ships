@@ -14,6 +14,7 @@ from dataclasses import dataclass, replace
 
 from keel_schema import (
     BoundingBox,
+    ConnectionType,
     GeneratorParams,
     Grid,
     Material,
@@ -68,6 +69,8 @@ class MemberPlan:
     split_bottom: bool = False  # the ring is cut at the floor top
     floor_top_z: float | None = None
     arm_mm: float | None = None
+    deck_connection: ConnectionType | None = None  # frames: shown on the member card
+    bottom_connection: ConnectionType | None = None
 
 
 @dataclass(frozen=True)

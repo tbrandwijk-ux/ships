@@ -13,15 +13,29 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from keel_schema import BoundingBox, ConnectionType, GeneratorParams, Joint, MemberKind
+from keel_schema import (
+    BoundingBox,
+    ConnectionType,
+    GeneratorParams,
+    Joint,
+    MemberKind,
+    MemberOverride,
+)
 
 from keel_geometry.structure.plan import MemberPlan
 
 MIN_BRACKET_T_MM = 6.0
 
 
-def connection(params: GeneratorParams, frame: int, joint: Joint) -> ConnectionType:
-    """Connection type at one joint of one frame: the last matching range wins."""
+def connection(
+    params: GeneratorParams, frame: int, joint: Joint, override: MemberOverride | None = None
+) -> ConnectionType:
+    """Connection type at one joint of one frame: a hand edit of that frame wins, then the
+    last matching range, then the default."""
+    if override is not None:
+        own = override.deck_connection if joint is Joint.DECK else override.bottom_connection
+        if own is not None:
+            return own
     out = params.deck_connection if joint is Joint.DECK else params.bottom_connection
     for r in params.connection_ranges:
         if r.joint is joint and r.from_frame <= frame <= r.to_frame:
@@ -33,8 +47,15 @@ def _round10(v: float) -> float:
     return round(v / 10) * 10
 
 
-def expand(plans: list[MemberPlan], params: GeneratorParams, bbox: BoundingBox) -> list[MemberPlan]:
-    """Replace every ordinary frame that is not one continuous ring by its parts."""
+def expand(
+    plans: list[MemberPlan],
+    params: GeneratorParams,
+    bbox: BoundingBox,
+    overrides: dict[str, MemberOverride] | None = None,
+) -> list[MemberPlan]:
+    """Replace every ordinary frame that is not one continuous ring by its parts. Every
+    frame (split or not) records its connection types for the member card."""
+    overrides = overrides or {}
     out: list[MemberPlan] = []
     floor_h = params.floor_height_mm or params.girder_height_mm or 500.0
     floor_top = bbox.min.z + floor_h
@@ -43,8 +64,11 @@ def expand(plans: list[MemberPlan], params: GeneratorParams, bbox: BoundingBox) 
         if p.kind is not MemberKind.FRAME or p.frame is None or p.profile is None:
             out.append(p)
             continue
-        deck = connection(params, p.frame, Joint.DECK)
-        bottom = connection(params, p.frame, Joint.BOTTOM)
+        o = overrides.get(p.id)
+        deck = connection(params, p.frame, Joint.DECK, o)
+        bottom = connection(params, p.frame, Joint.BOTTOM, o)
+        p = replace(p, deck_connection=deck, bottom_connection=bottom)
+        assert p.profile is not None
         if deck is ConnectionType.CONTINUOUS and bottom is ConnectionType.CONTINUOUS:
             out.append(p)
             continue

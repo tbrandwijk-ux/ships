@@ -976,6 +976,18 @@
           "default": null,
           "description": "Molded area of the member face."
         },
+        "arm_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Bracket arm length (brackets)."
+        },
         "body": {
           "anyOf": [
             {
@@ -987,6 +999,30 @@
           ],
           "default": null,
           "description": "Id of the body (solid) the member belongs to, e.g. 'hull'."
+        },
+        "bottom_connection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConnectionType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Frames: how the frame joins the floor (ADR 022)."
+        },
+        "deck_connection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConnectionType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Frames: how the frame joins the deck beam (ADR 022)."
         },
         "frame": {
           "anyOf": [
@@ -1119,6 +1155,9 @@
         "volume_m3",
         "source",
         "overridden",
+        "arm_mm",
+        "deck_connection",
+        "bottom_connection",
         "mesh_key"
       ],
       "title": "Member",
@@ -1146,6 +1185,44 @@
       "additionalProperties": false,
       "description": "Hand changes to one member. They are kept by member id, so they survive a regeneration\n(e.g. a new frame spacing). ``frame`` moves a transverse member to another frame and\n``offset_mm`` places it off the frame (it still follows the frame); ``position_mm``\nmoves a longitudinal member's plane.",
       "properties": {
+        "arm_mm": {
+          "anyOf": [
+            {
+              "maximum": 3000,
+              "minimum": 50,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Brackets: arm length of this bracket."
+        },
+        "bottom_connection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConnectionType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Frames: connection to the floor, wins over ranges."
+        },
+        "deck_connection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConnectionType"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Frames: connection to the deck beam, wins over ranges."
+        },
         "frame": {
           "anyOf": [
             {
@@ -1239,7 +1316,10 @@
         "thickness_mm",
         "web_height_mm",
         "profile",
-        "material"
+        "material",
+        "arm_mm",
+        "deck_connection",
+        "bottom_connection"
       ],
       "title": "MemberOverride",
       "type": "object"
