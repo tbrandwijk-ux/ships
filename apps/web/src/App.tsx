@@ -30,7 +30,9 @@ import { FeatureDialog } from './components/FeatureDialog';
 import { FeaturePanel, type Node } from './components/FeaturePanel';
 import { Icon, type IconName } from './components/Icons';
 import { toFeatures, visibleMembers, type Feature } from './features';
-import { hint, loadChecked, saveChecked, steps, type StepId } from './guide';
+import { hint, loadChecked, ROUTE, saveChecked, steps, type StepId } from './guide';
+import { RouteCard } from './components/RouteCard';
+import { SuperstructureCard } from './components/SuperstructureCard';
 import { Steps } from './components/Steps';
 import type { Axis } from './components/StructureModel';
 import { MemberCard } from './components/MemberCard';
@@ -259,8 +261,7 @@ export function App() {
     if (id === 'shell') {
       if (shell) openNode('shell');
       else input.current?.click();
-    } else if (id === 'edit') closeDialog();
-    else openNode(id);
+    } else openNode(dialogNode === id ? null : id);
   }
 
   function closeDialog() {
@@ -449,7 +450,7 @@ export function App() {
   const dialogNode = member || place ? null : node;
   const features = toFeatures(ops, structure?.members ?? []);
   const guide = steps(!!shell, checked);
-  const current = guide.find((g) => g.state === 'current')?.id ?? 'edit';
+  const current = guide.find((g) => g.state === 'current')?.id ?? null;
   const help = hint({
     hasShell: !!shell,
     step: current,
@@ -510,8 +511,8 @@ export function App() {
               disabled={!grid}
             />
             <Tool
-              label="Constructie"
-              tip="Automatisch gegenereerde constructie: materiaal, profielen, schotten"
+              label="Hoofdconstructie"
+              tip="Automatisch gegenereerde rompconstructie: materiaal, profielen, schotten"
               icon="generate"
               onClick={() => openNode('structure')}
               on={dialogNode === 'structure'}
@@ -672,7 +673,7 @@ export function App() {
           )}
           {dialogNode === 'structure' && grid && (
             <FeatureDialog
-              title="Constructie"
+              title="Hoofdconstructie"
               icon="generate"
               onOk={() => confirm('structure')}
               onCancel={() => void cancelDialog()}
@@ -683,6 +684,42 @@ export function App() {
                 busy={busy}
                 onOperation={(op) => void onOperation(op)}
               />
+            </FeatureDialog>
+          )}
+          {dialogNode === 'superstructure' && (
+            <FeatureDialog
+              title="Opbouw"
+              icon="structure"
+              onOk={() => confirm('superstructure')}
+              onCancel={() => void cancelDialog()}
+            >
+              <SuperstructureCard
+                structure={structure}
+                busy={busy}
+                onOperation={(op) => void onOperation(op)}
+                onIsolate={(bodyId) => {
+                  setHiddenKinds(new Set());
+                  setHidden(
+                    new Set(
+                      bodyId == null
+                        ? []
+                        : (structure?.members ?? [])
+                            .filter((m) => (m.body ?? 'hull') !== bodyId)
+                            .map((m) => m.id),
+                    ),
+                  );
+                }}
+              />
+            </FeatureDialog>
+          )}
+          {(dialogNode === 'detail' || dialogNode === 'production') && (
+            <FeatureDialog
+              title={`${ROUTE.find((r) => r.id === dialogNode)?.label ?? ''} (komt nog)`}
+              icon="feature"
+              onOk={closeDialog}
+              onCancel={closeDialog}
+            >
+              <RouteCard step={ROUTE.find((r) => r.id === dialogNode)!} />
             </FeatureDialog>
           )}
           {!shell && (

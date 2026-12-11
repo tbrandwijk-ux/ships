@@ -3,39 +3,133 @@
  * and one line of help that says what the user can do right now.
  */
 
-export type StepId = 'shell' | 'grid' | 'structure' | 'edit';
-export type StepState = 'done' | 'current' | 'todo';
+export type StepId = 'shell' | 'grid' | 'structure' | 'superstructure' | 'detail' | 'production';
+export type StepState = 'done' | 'current' | 'todo' | 'soon';
+
+/** One thing a step covers, and whether Keel can do it yet. */
+export interface RouteItem {
+  label: string;
+  ready: boolean;
+}
+
+export interface RouteStep {
+  id: StepId;
+  label: string;
+  /** Shipbuilding phase the step belongs to. */
+  phase: string;
+  /** What the user does in this step, one sentence. */
+  goal: string;
+  items: RouteItem[];
+}
+
+/**
+ * The whole route from skin model to production-ready structure (ADR 020). Steps whose items
+ * are not built yet show as "komt nog", so the user sees where the route goes.
+ */
+export const ROUTE: RouteStep[] = [
+  {
+    id: 'shell',
+    label: 'Romp',
+    phase: 'Model',
+    goal: 'Lees het huidmodel in (STEP of IGES), inclusief opbouw.',
+    items: [
+      { label: 'Huidmodel inlezen en controleren', ready: true },
+      { label: 'Romp en dekhuizen herkennen', ready: true },
+    ],
+  },
+  {
+    id: 'grid',
+    label: 'Raster',
+    phase: 'Model',
+    goal: 'Leg de spantafstanden per zone en de langsafstanden vast.',
+    items: [
+      { label: 'Spantafstand per zone', ready: true },
+      { label: 'Langsafstand horizontaal en verticaal', ready: true },
+      { label: 'Keerspant', ready: true },
+    ],
+  },
+  {
+    id: 'structure',
+    label: 'Hoofdconstructie',
+    phase: 'Constructie',
+    goal: 'Controleer de automatisch gegenereerde rompconstructie en pas aan waar nodig.',
+    items: [
+      { label: 'Huid- en dekplaten met dikte', ready: true },
+      { label: 'Schotten, spanten en webspanten', ready: true },
+      { label: 'Langsspanten en zaathouten', ready: true },
+      { label: 'Verbindingen: knieplaat, webframe of direct (dek, huid, tanktop)', ready: false },
+      { label: 'Zelf platen en verstijvers plaatsen', ready: true },
+      { label: 'Profielen en materiaal', ready: true },
+    ],
+  },
+  {
+    id: 'superstructure',
+    label: 'Opbouw',
+    phase: 'Constructie',
+    goal: 'Controleer de constructie van de dekhuizen.',
+    items: [
+      { label: 'Dekhuiswanden en dekken', ready: true },
+      { label: 'Dekbalken en wandverstijvers', ready: true },
+      { label: 'Materiaal opbouw (staal of aluminium)', ready: true },
+    ],
+  },
+  {
+    id: 'detail',
+    label: 'Detaillering',
+    phase: 'Detail',
+    goal: 'Maak de constructie bouwbaar: doorvoeringen, gaten en verbindingen.',
+    items: [
+      { label: 'Uitsparingen voor langsspanten in spanten en schotten', ready: false },
+      { label: 'Las- en lekgaten', ready: false },
+      { label: 'Kraagplaten rond doorvoeringen', ready: false },
+      { label: 'Plaatnaden en lasnaden', ready: false },
+      { label: 'Dikte- en lascorrecties', ready: false },
+    ],
+  },
+  {
+    id: 'production',
+    label: 'Productie',
+    phase: 'Productie',
+    goal: 'Maak de onderdelen klaar voor de werkplaats.',
+    items: [
+      { label: 'Platen opdelen op plaatmaat', ready: false },
+      { label: 'Nesten op standaard plaatformaten', ready: false },
+      { label: 'Onderdelenlijst met gewichten', ready: false },
+      { label: 'Snijbestanden (DXF) en STEP-export', ready: false },
+      { label: 'Werktekeningen per sectie', ready: false },
+    ],
+  },
+];
 
 export interface Step {
   id: StepId;
   label: string;
+  phase: string;
   state: StepState;
 }
 
-const LABELS: Record<StepId, string> = {
-  shell: 'Romp laden',
-  grid: 'Raster controleren',
-  structure: 'Constructie controleren',
-  edit: 'Aanpassen en aanvullen',
-};
+const CONFIRMED: StepId[] = ['grid', 'structure', 'superstructure'];
 
-/** Steps 2 and 3 count as done once the user confirmed their dialog with ✓. */
+/** A step is "soon" while none of its items is built. Built steps 2 to 4 count as done once
+ * the user confirmed their dialog with ✓; the first step not done is the current one. */
 export function steps(hasShell: boolean, checked: ReadonlySet<StepId>): Step[] {
+  const soon = (r: RouteStep) => !r.items.some((i) => i.ready);
   const done = (id: StepId) =>
-    id === 'shell' ? hasShell : id === 'edit' ? false : hasShell && checked.has(id);
-  const order: StepId[] = ['shell', 'grid', 'structure', 'edit'];
-  const current = order.find((id) => !done(id)) ?? 'edit';
-  return order.map((id) => ({
-    id,
-    label: LABELS[id],
-    state: done(id) ? 'done' : id === current ? 'current' : 'todo',
+    id === 'shell' ? hasShell : CONFIRMED.includes(id) && hasShell && checked.has(id);
+  const current = ROUTE.find((r) => !soon(r) && !done(r.id))?.id;
+  return ROUTE.map((r) => ({
+    id: r.id,
+    label: r.label,
+    phase: r.phase,
+    state: soon(r) ? 'soon' : done(r.id) ? 'done' : r.id === current ? 'current' : 'todo',
   }));
 }
 
 export interface HintContext {
   hasShell: boolean;
-  step: StepId;
-  dialog: 'shell' | 'grid' | 'structure' | null;
+  step: StepId | null;
+  dialog: StepId | null;
+  /** Current step, or null when every built step is done. */
   member: { name: string; movable: boolean } | null;
   place: { kind: 'plate' | 'stiffener'; picking: boolean } | null;
   busy: boolean;
@@ -57,12 +151,20 @@ export function hint(c: HintContext): string {
     return 'Controleer de spantafstand per zone en de langsafstand. De constructie volgt direct. ✓ als het klopt.';
   if (c.dialog === 'structure')
     return 'Controleer materiaal, profielen en schotten van de automatische constructie. ✓ als het klopt.';
+  if (c.dialog === 'superstructure')
+    return 'Controleer wanden, dekbalken en verstijvers van de dekhuizen. ✓ als het klopt.';
+  if (c.dialog === 'detail' || c.dialog === 'production')
+    return 'Deze stap komt nog. Hier zie je wat hij gaat doen.';
   if (c.dialog === 'shell') return 'Gegevens van de ingelezen romp.';
   if (c.busy) return 'Constructie wordt bijgewerkt…';
   if (c.step === 'grid')
     return 'Volgende stap: controleer het raster (spantafstanden). Klik op Raster.';
   if (c.step === 'structure')
-    return 'Volgende stap: controleer de automatisch gegenereerde constructie. Klik op Constructie.';
+    return 'Volgende stap: controleer de automatisch gegenereerde hoofdconstructie. Klik op Hoofdconstructie.';
+  if (c.step === 'superstructure')
+    return 'Volgende stap: controleer de opbouw (dekhuizen). Klik op Opbouw.';
+  if (c.step === null)
+    return 'Hoofdconstructie en opbouw zijn gecontroleerd. Pas aan waar nodig: klik een onderdeel, of voeg een Plaat of Verstijver toe.';
   return 'Klik een onderdeel om het te wijzigen. Rechtsklik voor verbergen of isoleren. Plaat of Verstijver voegt zelf iets toe.';
 }
 

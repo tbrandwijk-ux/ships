@@ -2,19 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { hint, steps } from './guide';
 
 describe('steps', () => {
-  it('lights up the first step that is not done', () => {
-    expect(steps(false, new Set()).map((s) => s.state)).toEqual([
-      'current',
-      'todo',
-      'todo',
-      'todo',
-    ]);
-    expect(steps(true, new Set()).map((s) => s.state)).toEqual(['done', 'current', 'todo', 'todo']);
-    expect(steps(true, new Set(['grid', 'structure'])).map((s) => s.state)).toEqual([
+  it('lights up the first built step that is not done; unbuilt steps are "soon"', () => {
+    const st = (shell: boolean, c: string[]) =>
+      steps(shell, new Set(c as never[])).map((s) => s.state);
+    expect(st(false, [])).toEqual(['current', 'todo', 'todo', 'todo', 'soon', 'soon']);
+    expect(st(true, ['grid'])).toEqual(['done', 'done', 'current', 'todo', 'soon', 'soon']);
+    expect(st(true, ['grid', 'structure', 'superstructure'])).toEqual([
       'done',
       'done',
       'done',
-      'current',
+      'done',
+      'soon',
+      'soon',
     ]);
   });
 });
@@ -22,7 +21,7 @@ describe('steps', () => {
 describe('hint', () => {
   const base = {
     hasShell: true,
-    step: 'edit' as const,
+    step: null,
     dialog: null,
     member: null,
     place: null,
