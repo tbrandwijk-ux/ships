@@ -111,12 +111,14 @@ def geom_key(shell_id: str, p: MemberPlan) -> GeomKey:
         p.hole_diameter_mm,
         p.hole_spacing_mm,
         p.corner_radius_mm,
+        p.snipe_angle_deg,
+        p.snipe_toe_mm,
     )
 
 
 _CACHE_SIZE = 5000
 # Bump when member geometry code changes, so cached meshes on disk are rebuilt.
-MEMBER_CACHE_VERSION = "4"
+MEMBER_CACHE_VERSION = "5"
 
 
 def mesh_key(key: GeomKey) -> str:
@@ -372,6 +374,8 @@ def generate(
                 hole_diameter_mm=p.hole_diameter_mm,
                 hole_spacing_mm=p.hole_spacing_mm,
                 corner_radius_mm=p.corner_radius_mm,
+                snipe_angle_deg=p.snipe_angle_deg,
+                snipe_toe_mm=p.snipe_toe_mm,
                 deck_connection=p.deck_connection if p.kind is MemberKind.FRAME else None,
                 bottom_connection=p.bottom_connection if p.kind is MemberKind.FRAME else None,
                 area_m2=g.area_mm2 / 1e6,

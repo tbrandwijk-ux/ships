@@ -20,6 +20,7 @@ Faces are tessellated here so a worker process returns plain arrays.
 from __future__ import annotations
 
 import logging
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -377,6 +378,74 @@ def _connection_layers(face: Face, p: MemberPlan) -> list[_Layer]:
     return out
 
 
+_AXIS_INDEX = {"x": 0, "y": 1, "z": 2}
+SNIPE_MARGIN_MM = 60.0  # the snipe cut reaches past the web top, through the flange
+
+
+def _end_planes(p: MemberPlan, face: Face) -> list[tuple[str, float, int]]:
+    """Free ends of a stiffener as (axis, coordinate, direction into the member). ``face``
+    is the whole section the member lies in."""
+    out: list[tuple[str, float, int]] = []
+    if p.x_range is not None:
+        out += [("x", p.x_range[0], 1), ("x", p.x_range[1], -1)]
+    if p.part in ("side", "beam") and p.ring_depth_mm is not None:
+        h = p.ring_depth_mm
+        bb = face.bounding_box()
+        x = face.center().X
+        side_cut = face & _box(x - 1, x + 1, 0.85 * bb.max.Y, _BIG, -_BIG, _BIG)
+        z_side = side_cut.bounding_box().max.Z if side_cut.faces() else bb.max.Z
+        z_beam = z_side - p.ring_start_mm - h
+        if p.part == "side":
+            if p.split_bottom and p.floor_top_z is not None:
+                out.append(("z", p.floor_top_z, 1))
+            if p.split_deck:
+                out.append(("z", z_beam, -1))
+        else:
+            out.append(("z", z_beam, 1))
+    return out
+
+
+def _snipes(web: Face, p: MemberPlan, section: Face) -> list[Face]:
+    """Triangles to cut off a stiffener web at its free ends (ADR 026): from the toe
+    (``snipe_toe_mm`` off the shell) at the end, at ``snipe_angle_deg`` to the shell, up
+    through the web top and the flange."""
+    angle = p.snipe_angle_deg
+    if not angle or p.ring_depth_mm is None:
+        return []
+    toe = p.snipe_toe_mm if p.snipe_toe_mm is not None else 15.0
+    h = p.ring_depth_mm
+    run = (h + SNIPE_MARGIN_MM - toe) / math.tan(math.radians(angle))
+    out: list[Face] = []
+    outer = section.outer_wire()
+    for axis, c, direction in _end_planes(p, section):
+        i = _AXIS_INDEX[axis]
+        # The web's end edges on this plane; edges sharing a vertex are one web piece.
+        groups: list[list[Vector]] = []
+        for e in web.edges():
+            ends = [e.position_at(0), e.position_at(1)]
+            if not all(abs((v.X, v.Y, v.Z)[i] - c) < 0.5 for v in ends):
+                continue
+            for g in groups:
+                if any((u - v).length < 0.5 for u in g for v in ends):
+                    g.extend(ends)
+                    break
+            else:
+                groups.append(ends)
+        along = Vector(*[direction if k == i else 0.0 for k in range(3)])
+        for g in groups:
+            g.sort(key=lambda v: outer.distance_to(v))
+            shell, top = g[0], g[-1]
+            if (top - shell).length < 1:
+                continue
+            n = (top - shell).normalized()
+            a = shell + n * toe
+            b = shell + n * (h + SNIPE_MARGIN_MM)
+            out.append(
+                Face(Wire.make_polygon([a - along * 5, b - along * 5, b + along * run], close=True))
+            )
+    return out
+
+
 HOLE_FIT = 0.995  # a hole is cut only where it lies wholly inside the web
 
 
@@ -442,9 +511,18 @@ def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape] | None:
     area = 0.0
     parts: list[Solid] = []
     split = _connection_layers if p.part is not None else _layers
-    for layer in (layer for f in faces for layer in split(f, p)):
+    layers = [(f, layer) for f in faces for layer in split(f, p)]
+    snipes: list[Face] = []
+    if p.snipe_angle_deg and p.profile is not None:
+        for f, layer in layers:
+            if layer.web:
+                for w in _cut(_clip(layer.face, p), p).faces():
+                    snipes += _snipes(w, p, f)
+    for _, layer in layers:
         # Clip the planar face, then extrude: far cheaper than clipping solids.
         web = _cut(_clip(layer.face, p), p)
+        for tri in snipes:
+            web = web - tri
         if layer.web and p.hole_diameter_mm:
             web = Compound([_with_holes(f, p, normal) for f in web.faces()])
         for clipped in web.faces():

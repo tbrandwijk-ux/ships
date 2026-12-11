@@ -303,6 +303,8 @@ class Member(_Model):
     corner_radius_mm: float | None = Field(
         default=None, description="Web frames: radius of the inner corners."
     )
+    snipe_angle_deg: float | None = Field(default=None, description="Stiffeners: end snipe.")
+    snipe_toe_mm: float | None = None
     deck_connection: ConnectionType | None = Field(
         default=None, description="Frames: how the frame joins the deck beam (ADR 022)."
     )
@@ -468,6 +470,15 @@ class MemberOverride(_Model):
     )
     corner_radius_mm: float | None = Field(
         default=None, ge=0, le=5000, description="Web frames: inner corner radius; 0 = sharp."
+    )
+    snipe_angle_deg: float | None = Field(
+        default=None,
+        ge=0,
+        le=75,
+        description="Stiffeners: snipe both free ends at this angle to the shell; 0 = square.",
+    )
+    snipe_toe_mm: float | None = Field(
+        default=None, ge=0, le=200, description="Height of the snipe toe; None = 15 mm."
     )
 
 

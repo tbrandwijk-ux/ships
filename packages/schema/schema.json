@@ -1179,6 +1179,29 @@
           ],
           "default": null
         },
+        "snipe_angle_deg": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stiffeners: end snipe."
+        },
+        "snipe_toe_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
         "source": {
           "$ref": "#/$defs/MemberSource",
           "default": "generated"
@@ -1249,6 +1272,8 @@
         "hole_diameter_mm",
         "hole_spacing_mm",
         "corner_radius_mm",
+        "snipe_angle_deg",
+        "snipe_toe_mm",
         "deck_connection",
         "bottom_connection",
         "mesh_key"
@@ -1417,6 +1442,34 @@
           "default": null,
           "description": "Catalogue designation."
         },
+        "snipe_angle_deg": {
+          "anyOf": [
+            {
+              "maximum": 75,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Stiffeners: snipe both free ends at this angle to the shell; 0 = square."
+        },
+        "snipe_toe_mm": {
+          "anyOf": [
+            {
+              "maximum": 200,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Height of the snipe toe; None = 15 mm."
+        },
         "thickness_mm": {
           "anyOf": [
             {
@@ -1457,7 +1510,9 @@
         "bottom_connection",
         "hole_diameter_mm",
         "hole_spacing_mm",
-        "corner_radius_mm"
+        "corner_radius_mm",
+        "snipe_angle_deg",
+        "snipe_toe_mm"
       ],
       "title": "MemberOverride",
       "type": "object"

@@ -478,6 +478,11 @@ export interface Member {
   overridden: string[];
   plane: MemberPlane | null;
   profile: Profile | null;
+  /**
+   * Stiffeners: end snipe.
+   */
+  snipe_angle_deg: number | null;
+  snipe_toe_mm: number | null;
   source: MemberSource;
   thickness_mm: number | null;
   /**
@@ -550,6 +555,14 @@ export interface MemberOverride {
    * Catalogue designation.
    */
   profile: string | null;
+  /**
+   * Stiffeners: snipe both free ends at this angle to the shell; 0 = square.
+   */
+  snipe_angle_deg: number | null;
+  /**
+   * Height of the snipe toe; None = 15 mm.
+   */
+  snipe_toe_mm: number | null;
   thickness_mm: number | null;
   web_height_mm: number | null;
 }

@@ -58,7 +58,7 @@ log = logging.getLogger("keel.geometry")
 # Bump to rebuild stored hull meshes (tessellation settings) and structures (generator)
 # the next time they are requested.
 MESH_VERSION = "2"
-GENERATOR_VERSION = "9"  # 9: templates in the structure (ADR 025)
+GENERATOR_VERSION = "10"  # 10: snipes at stiffener ends (ADR 026)
 
 
 def import_shell(data: bytes, filename: str, store: ShellStore) -> Shell:
