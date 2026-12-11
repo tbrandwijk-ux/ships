@@ -7,6 +7,7 @@ import type {
   Profile,
   RestoreMember,
   GridView,
+  Operation,
   SetGeneratorParams,
   Structure,
   ResetGrid,
@@ -101,6 +102,29 @@ export async function undo(shellId: string, fetchImpl: typeof fetch = fetch): Pr
 
 export async function redo(shellId: string, fetchImpl: typeof fetch = fetch): Promise<GridView> {
   return json<GridView>(await fetchImpl(`/api/shells/${shellId}/redo`, { method: 'POST' }));
+}
+
+/** The operation log: the model's feature history (ADR 018). */
+export async function fetchOperations(
+  shellId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Operation[]> {
+  return json<Operation[]>(await fetchImpl(`/api/shells/${shellId}/operations`));
+}
+
+/** Move the rollback bar to just after entry `seq` (0 = before every feature). */
+export async function rollback(
+  shellId: string,
+  seq: number,
+  fetchImpl: typeof fetch = fetch,
+): Promise<GridView> {
+  return json<GridView>(
+    await fetchImpl(`/api/shells/${shellId}/rollback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ seq }),
+    }),
+  );
 }
 
 export async function fetchProfiles(fetchImpl: typeof fetch = fetch): Promise<Profile[]> {

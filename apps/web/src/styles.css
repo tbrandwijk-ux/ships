@@ -327,9 +327,17 @@ select {
   cursor: default;
 }
 .icon-tool {
-  font-size: 17px;
-  line-height: 1;
-  padding: 4px 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  min-width: 32px;
+  justify-content: center;
+  padding: 0 6px;
+  color: #34495e;
+}
+.tool-text {
+  font-size: 12px;
 }
 .section-ctl {
   display: flex;
@@ -370,22 +378,54 @@ select {
   place-items: center;
 }
 .tree {
-  width: 220px;
+  width: 250px;
   flex: none;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
   background: #fff;
   border-right: 1px solid #e1e6eb;
-  padding: 6px 0;
   font-size: 13px;
+  min-height: 0;
+}
+.tree-section {
+  overflow-y: auto;
+  padding-bottom: 6px;
+}
+.tree-section.features {
+  flex: 1 1 55%;
+  border-bottom: 1px solid #e1e6eb;
+}
+.tree-section.parts {
+  flex: 1 1 45%;
+}
+.tree-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px 4px;
+  background: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #52606d;
+}
+.tree-count {
+  font-weight: 400;
+  color: #9aa5b1;
 }
 .tree-row {
   display: flex;
   align-items: center;
   gap: 6px;
   width: 100%;
+  min-height: 26px;
   border: 0;
   background: none;
-  padding: 4px 12px;
+  padding: 2px 8px 2px 12px;
   text-align: left;
   color: #1f2933;
 }
@@ -396,10 +436,30 @@ select {
   background: #e3edf7;
   color: #1c4f7c;
 }
+.tree-row.rolled {
+  color: #9aa5b1;
+  font-style: italic;
+}
+.tree-row.off .tree-label {
+  color: #9aa5b1;
+}
+.tree-toggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+}
 .tree-icon {
-  width: 14px;
-  color: #7b8794;
-  text-align: center;
+  width: 16px;
+  display: inline-flex;
+  justify-content: center;
+  color: #52606d;
   flex: none;
 }
 .tree-label {
@@ -408,50 +468,190 @@ select {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.tree-detail {
+  color: #7b8794;
+  font-size: 12px;
+}
 .tree-extra {
   color: #7b8794;
   font-size: 12px;
 }
+.tree-extra.ai {
+  color: #8a5cc2;
+}
 .member-row {
-  padding-left: 30px;
+  padding-left: 34px;
 }
-.tree-heading {
-  margin: 10px 12px 2px;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #7b8794;
+.tree-empty {
+  margin: 6px 12px;
+  color: #9aa5b1;
+  font-size: 12px;
 }
-.panel {
-  width: 320px;
+.drop-target {
+  box-shadow: inset 0 -2px 0 #3e7cb1;
+}
+/* Rollback bar (ADR 018): drag it onto a feature to show the model up to there. */
+.rollback {
+  height: 10px;
+  margin: 2px 8px;
+  display: flex;
+  align-items: center;
+  cursor: grab;
+}
+.rollback span {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: #3e7cb1;
+}
+.rollback:hover span {
+  background: #2a5d8a;
+}
+.eye {
   flex: none;
-  overflow-y: auto;
-  background: #f7f9fb;
-  border-left: 1px solid #e1e6eb;
-  padding: 10px;
+  display: inline-flex;
+  border: 0;
+  background: none;
+  padding: 2px;
+  border-radius: 4px;
+  color: #7b8794;
+  opacity: 0.55;
 }
-.panel .card {
+.tree-row:hover .eye,
+.eye.off {
+  opacity: 1;
+}
+.eye:hover {
+  background: #e1e6eb;
+}
+
+/* Feature dialog (ADR 018): floats over the top-left of the model. */
+.dialog {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  width: 330px;
+  max-height: calc(100% - 120px);
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid #d5dce3;
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(31, 41, 51, 0.16);
+  font-size: 13px;
+}
+.dialog-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 6px 10px;
+  border-bottom: 1px solid #e1e6eb;
+  background: #f7f9fb;
+  border-radius: 6px 6px 0 0;
+}
+.dialog-icon {
+  display: inline-flex;
+  color: #3e7cb1;
+}
+.dialog-title {
+  flex: 1;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dialog-btn {
+  display: inline-flex;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: none;
+  padding: 3px;
+}
+.dialog-btn.ok {
+  color: #2f8f4e;
+}
+.dialog-btn.cancel {
+  color: #c0392b;
+}
+.dialog-btn:hover {
+  background: #fff;
+  border-color: #d5dce3;
+}
+.dialog-body {
+  overflow-y: auto;
+}
+.dialog .card {
   box-shadow: none;
-  border: 1px solid #e1e6eb;
-  max-width: none;
+  border-radius: 0;
+  min-width: 0;
+}
+.dialog .card.member > .card-title > .link {
+  display: none;
+}
+
+/* Context menu (ADR 018). */
+.menu {
+  position: fixed;
+  z-index: 10;
+  min-width: 190px;
+  padding: 4px 0;
+  background: #fff;
+  border: 1px solid #d5dce3;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(31, 41, 51, 0.18);
+  font-size: 13px;
+}
+.menu-title {
+  padding: 4px 12px 6px;
+  color: #7b8794;
+  font-size: 12px;
+  border-bottom: 1px solid #eef2f6;
+  margin-bottom: 4px;
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: none;
+  padding: 5px 12px;
+  text-align: left;
+  color: #1f2933;
+}
+.menu-item:hover:not(:disabled) {
+  background: #e3edf7;
+}
+.menu-item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.menu-item.danger {
+  color: #c0392b;
+}
+.menu-icon {
+  width: 16px;
+  display: inline-flex;
+  color: #7b8794;
 }
 input.list {
   width: 100%;
   font: inherit;
   padding: 2px 4px;
 }
-.panel .zones {
+.dialog .zones {
   width: 100%;
 }
-.panel input.num {
+.dialog input.num {
   width: 96px;
 }
 
 /* Place tool (ADR 015): a popover under the toolbar, not a panel. */
 .place {
   position: absolute;
-  top: 8px;
-  left: 8px;
+  top: 10px;
+  left: 10px;
   z-index: 3;
   display: flex;
   flex-direction: column;

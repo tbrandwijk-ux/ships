@@ -1,25 +1,40 @@
-import type { AgentReply, AgentStatus, GridView, Profile, Shell, Structure } from '@keel/schema';
-import { useEffect, useRef, useState } from 'react';
+import type {
+  AgentReply,
+  AgentStatus,
+  GridView,
+  Member,
+  Operation,
+  Profile,
+  Shell,
+  Structure,
+} from '@keel/schema';
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import {
   applyOperation,
   askAgent,
   fetchAgentStatus,
   fetchDemoShell,
   fetchGrid,
+  fetchOperations,
   fetchProfiles,
   fetchStructure,
   redo,
+  rollback,
   undo,
   uploadShell,
   type GridOp,
 } from './api';
 import { AgentBar } from './components/AgentBar';
-import { FeatureTree, type Node } from './components/FeatureTree';
+import { ContextMenu, type MenuItem } from './components/ContextMenu';
+import { FeatureDialog } from './components/FeatureDialog';
+import { FeaturePanel, type Node } from './components/FeaturePanel';
+import { Icon, type IconName } from './components/Icons';
+import { toFeatures, visibleMembers, type Feature } from './features';
 import type { Axis } from './components/StructureModel';
 import { MemberCard } from './components/MemberCard';
 import { PlaceTool } from './components/PlaceTool';
-import { EMPTY_FORM, pickPosition, withRef, type PlaceForm } from './place';
-import { StructureCard } from './components/StructureCard';
+import { EMPTY_FORM, pickPosition, withRef, type PlaceForm, type PlaceKind } from './place';
+import { kindLabel, StructureCard } from './components/StructureCard';
 import { GridCard } from './components/GridCard';
 import { ShellCard } from './components/ShellCard';
 import { mainDimensions, metres } from './format';
@@ -40,6 +55,17 @@ export function App() {
   const [fit, setFit] = useState(0);
   const [place, setPlace] = useState<PlaceForm | null>(null);
   const [placeError, setPlaceError] = useState<string | null>(null);
+  const [ops, setOps] = useState<Operation[]>([]);
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const [hiddenKinds, setHiddenKinds] = useState<ReadonlySet<string>>(new Set());
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    title: string;
+    items: MenuItem[];
+  } | null>(null);
+  // History position when the open dialog was opened: Annuleren rolls back to it.
+  const [openedAt, setOpenedAt] = useState(0);
 
   useEffect(() => {
     fetchAgentStatus()
@@ -113,6 +139,20 @@ export function App() {
     };
   }, [shell]);
 
+  // The feature list follows the operation log: reload it whenever the history moves.
+  const head = grid?.history?.head ?? 0;
+  const total = grid?.history?.total ?? 0;
+  useEffect(() => {
+    if (!shell) return;
+    let cancelled = false;
+    fetchOperations(shell.id)
+      .then((o) => !cancelled && setOps(o))
+      .catch(() => !cancelled && setOps([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [shell, head, total]);
+
   async function onFile(file: File | undefined) {
     if (!file) return;
     const s = await run(() => uploadShell(file));
@@ -121,6 +161,8 @@ export function App() {
       setStructure(null);
       setSelected(null);
       setAgentReply(null);
+      setHidden(new Set());
+      setHiddenKinds(new Set());
       setShell(s);
     }
     if (input.current) input.current.value = '';
@@ -172,6 +214,142 @@ export function App() {
     const g = await run(() => (direction === 'undo' ? undo(shell.id) : redo(shell.id)));
     if (g) setGrid(g);
     await refreshStructure(shell.id);
+  }
+
+  async function rollTo(seq: number) {
+    if (!shell || busy) return;
+    const g = await run(() => rollback(shell.id, seq));
+    if (g) setGrid(g);
+    await refreshStructure(shell.id);
+  }
+
+  /** Open a member's dialog (from the model, the parts list or a feature). */
+  function selectMember(id: string | null) {
+    if (id && id !== selected) setOpenedAt(head);
+    setSelected(id);
+  }
+
+  function openNode(n: Node | null) {
+    setSelected(null);
+    if (n) setOpenedAt(head);
+    setNode(n);
+  }
+
+  function closeDialog() {
+    setSelected(null);
+    setNode(null);
+  }
+
+  // Annuleren: undo whatever this dialog changed.
+  async function cancelDialog() {
+    const back = openedAt < head ? openedAt : null;
+    closeDialog();
+    if (back != null) await rollTo(back);
+  }
+
+  function onFeature(f: Feature) {
+    const t = f.target;
+    if (t.kind === 'member') selectMember(t.id);
+    else if (t.kind === 'grid' || t.kind === 'structure') openNode(t.kind);
+  }
+
+  function startPlace(kind: PlaceKind) {
+    setPlaceError(null);
+    closeDialog();
+    setPlace(place?.kind === kind ? null : { ...EMPTY_FORM, kind });
+  }
+
+  const toggleIn = (set: ReadonlySet<string>, key: string) => {
+    const n = new Set(set);
+    if (n.has(key)) n.delete(key);
+    else n.add(key);
+    return n;
+  };
+  const closeMenu = useCallback(() => setMenu(null), []);
+
+  function memberMenu(m: Member, x: number, y: number) {
+    const all = structure?.members ?? [];
+    const anyHidden = hidden.size > 0 || hiddenKinds.size > 0;
+    setMenu({
+      x,
+      y,
+      title: m.name,
+      items: [
+        { label: 'Bewerken', icon: 'edit', onClick: () => selectMember(m.id) },
+        {
+          label: 'Verbergen',
+          icon: 'eyeOff',
+          onClick: () => {
+            if (selected === m.id) setSelected(null);
+            setHidden(toggleIn(hidden, m.id));
+          },
+        },
+        {
+          label: 'Isoleren',
+          icon: 'eye',
+          onClick: () => {
+            setHiddenKinds(new Set());
+            setHidden(new Set(all.filter((o) => o.id !== m.id).map((o) => o.id)));
+          },
+        },
+        {
+          label: `Alle ${kindLabel(m.kind).toLowerCase()} isoleren`,
+          icon: 'eye',
+          onClick: () => {
+            setHidden(new Set());
+            setHiddenKinds(new Set(all.filter((o) => o.kind !== m.kind).map((o) => o.kind)));
+          },
+        },
+        ...(anyHidden
+          ? [
+              {
+                label: 'Alles tonen',
+                icon: 'eye' as const,
+                onClick: () => {
+                  setHidden(new Set());
+                  setHiddenKinds(new Set());
+                },
+              },
+            ]
+          : []),
+        {
+          label: 'Verwijderen',
+          icon: 'delete',
+          danger: true,
+          disabled: busy,
+          onClick: () => {
+            setSelected(null);
+            void onOperation({ kind: 'delete_member', member_id: m.id });
+          },
+        },
+      ],
+    });
+  }
+
+  function featureMenu(f: Feature, e: MouseEvent) {
+    setMenu({
+      x: e.clientX,
+      y: e.clientY,
+      title: f.label,
+      items: [
+        {
+          label: 'Bewerken',
+          icon: 'edit',
+          disabled: f.target.kind === 'none',
+          onClick: () => onFeature(f),
+        },
+        { label: 'Terugrollen tot hier', icon: 'restore', onClick: () => void rollTo(f.seq) },
+        {
+          label: 'Terugrolbalk naar het einde',
+          icon: 'redo',
+          disabled: head === total,
+          onClick: () => {
+            const last = ops.filter((o) => !o.discarded).at(-1);
+            if (last) void rollTo(last.seq);
+          },
+        },
+      ],
+    });
   }
 
   // Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo (not while typing in a field).
@@ -240,12 +418,20 @@ export function App() {
   }
 
   const d = shell ? mainDimensions(shell.bbox) : null;
-  const panelNode = member ? null : node;
+  const dialogNode = member || place ? null : node;
+  const features = toFeatures(ops, structure?.members ?? []);
+  const shown = structure ? visibleMembers(structure.members, hidden, hiddenKinds) : [];
 
   return (
     <div className="app">
       <header className="toolbar">
         <span className="brand">Keel</span>
+        <Tool
+          label={shell ? 'Andere romp laden (STEP / IGES)' : 'Romp laden'}
+          icon="open"
+          onClick={() => input.current?.click()}
+          disabled={busy}
+        />
         {shell && d && (
           <span className="doc" title={shell.filename}>
             {shell.filename}{' '}
@@ -254,120 +440,126 @@ export function App() {
             </span>
           </span>
         )}
-        <span className="sep" />
-        <button className="tool" disabled={busy} onClick={() => input.current?.click()}>
-          {shell ? 'Andere romp' : 'Romp laden'}
-        </button>
         {shell && (
-          <button
-            className={`tool${showStructure ? ' on' : ''}`}
-            onClick={() => setShowStructure(!showStructure)}
-            title={showStructure ? 'Alleen de romp tonen' : 'Constructie tonen'}
-          >
-            Constructie
-          </button>
-        )}
-        {h && (
           <>
-            <button
-              className="tool icon-tool"
-              aria-label="Ongedaan maken"
-              title="Ongedaan maken (⌘Z)"
-              disabled={busy || !h.can_undo}
+            <span className="sep" />
+            <Tool
+              label="Ongedaan maken (⌘Z)"
+              icon="undo"
               onClick={() => void history('undo')}
-            >
-              ↶
-            </button>
-            <button
-              className="tool icon-tool"
-              aria-label="Opnieuw"
-              title="Opnieuw (⇧⌘Z)"
-              disabled={busy || !h.can_redo}
-              onClick={() => void history('redo')}
-            >
-              ↷
-            </button>
-          </>
-        )}
-        <span className="sep" />
-        {shell && (
-          <button className="tool" onClick={() => setFit(fit + 1)} title="Passend in beeld">
-            Passend
-          </button>
-        )}
-        {grid && (
-          <button className={`tool${showGrid ? ' on' : ''}`} onClick={() => setShowGrid(!showGrid)}>
-            Grid
-          </button>
-        )}
-        {shell && (
-          <button
-            className={`tool${section != null ? ' on' : ''}`}
-            onClick={toggleSection}
-            title="Doorsnede op een spant: toont de echte plaatdiktes"
-          >
-            Doorsnede
-          </button>
-        )}
-        {section != null && shell && (
-          <span className="section-ctl">
-            <input
-              type="range"
-              aria-label="Doorsnede x"
-              min={shell.bbox.min.x}
-              max={shell.bbox.max.x}
-              step={10}
-              value={section}
-              onChange={(e) => setSection(Number(e.target.value))}
+              disabled={busy || !h?.can_undo}
             />
-            <span className="muted small">x {Math.round(section)}</span>
-          </span>
-        )}
-        {shell && (
-          <button
-            className={`tool${place ? ' on' : ''}`}
-            disabled={busy && !place}
-            onClick={() => {
-              setPlaceError(null);
-              setPlace(place ? null : EMPTY_FORM);
-            }}
-            title="Plaat of verstijver met de hand plaatsen"
-          >
-            Plaatsen
-          </button>
+            <Tool
+              label="Opnieuw (⇧⌘Z)"
+              icon="redo"
+              onClick={() => void history('redo')}
+              disabled={busy || !h?.can_redo}
+            />
+            <span className="sep" />
+            <Tool
+              label="Raster: spantafstanden en langsafstand"
+              icon="grid"
+              onClick={() => openNode('grid')}
+              on={dialogNode === 'grid'}
+              disabled={!grid}
+            />
+            <Tool
+              label="Genereren: automatische constructie en instellingen"
+              icon="generate"
+              onClick={() => openNode('structure')}
+              on={dialogNode === 'structure'}
+              disabled={!grid}
+            />
+            <span className="sep" />
+            <Tool
+              label="Plaat plaatsen (schot, dek, platform)"
+              icon="plate"
+              onClick={() => startPlace('plate')}
+              on={place?.kind === 'plate'}
+              disabled={busy && !place}
+            />
+            <Tool
+              label="Verstijver plaatsen (spant, langsspant)"
+              icon="stiffener"
+              onClick={() => startPlace('stiffener')}
+              on={place?.kind === 'stiffener'}
+              disabled={busy && !place}
+            />
+            <span className="sep" />
+            <Tool
+              label="Doorsnede op een spant: toont de echte plaatdiktes"
+              icon="section"
+              onClick={toggleSection}
+              on={section != null}
+            />
+            {section != null && (
+              <span className="section-ctl">
+                <input
+                  type="range"
+                  aria-label="Doorsnede x"
+                  min={shell.bbox.min.x}
+                  max={shell.bbox.max.x}
+                  step={10}
+                  value={section}
+                  onChange={(e) => setSection(Number(e.target.value))}
+                />
+                <span className="muted small">x {Math.round(section)}</span>
+              </span>
+            )}
+            <Tool label="Passend in beeld" icon="fit" onClick={() => setFit(fit + 1)} />
+            <Tool
+              label="Raster tonen"
+              icon="grid"
+              onClick={() => setShowGrid(!showGrid)}
+              on={showGrid}
+              disabled={!grid}
+              text={'lijnen'}
+            />
+          </>
         )}
         {(busy || generating) && <span className="spinner" aria-label="Bezig" />}
       </header>
       <div className="main">
         {shell && (
-          <FeatureTree
+          <FeaturePanel
             shell={shell}
-            structure={structure}
-            node={node}
+            features={features}
+            head={head}
+            members={structure?.members ?? []}
+            node={dialogNode}
             selected={selected}
-            onNode={(n) => {
-              setSelected(null);
-              setNode(node === n ? null : n);
-            }}
-            onSelect={setSelected}
+            showStructure={showStructure}
+            hidden={hidden}
+            hiddenKinds={hiddenKinds}
+            onNode={(n) => openNode(dialogNode === n ? null : n)}
+            onFeature={onFeature}
+            onRollback={(seq) => void rollTo(seq)}
+            onSelect={(id) => selectMember(id)}
+            onToggleStructure={() => setShowStructure(!showStructure)}
+            onToggleKind={(k) => setHiddenKinds(toggleIn(hiddenKinds, k))}
+            onToggleMember={(id) => setHidden(toggleIn(hidden, id))}
+            onMemberMenu={(m, e) => memberMenu(m, e.clientX, e.clientY)}
+            onFeatureMenu={featureMenu}
           />
         )}
-        <div className="view">
+        <div className="view" onContextMenu={(e) => e.preventDefault()}>
           <Viewport
             meshUrl={shell?.mesh_url ?? null}
             gridLines={showGrid && grid ? grid.lines : null}
             structure={
-              showStructure && shell && structure
-                ? { shellId: shell.id, members: structure.members }
-                : null
+              showStructure && shell && structure ? { shellId: shell.id, members: shown } : null
             }
             onError={setError}
             selected={selected}
-            onSelect={setSelected}
+            onSelect={selectMember}
             sectionMm={section}
             moveAxis={moveAxis}
             onMove={onMove}
             fitSignal={fit}
+            onMenu={(id, x, y) => {
+              const m = structure?.members.find((o) => o.id === id);
+              if (m) memberMenu(m, x, y);
+            }}
             onPick={
               place
                 ? (p, ids) => {
@@ -391,6 +583,59 @@ export function App() {
               onClose={() => setPlace(null)}
             />
           )}
+          {!place && member && (
+            <FeatureDialog
+              title={member.name}
+              icon={member.source === 'manual' ? 'plate' : 'edit'}
+              onOk={closeDialog}
+              onCancel={() => void cancelDialog()}
+            >
+              <MemberCard
+                member={member}
+                profiles={profiles}
+                busy={busy}
+                onOperation={(op) => void onOperation(op)}
+                onClose={closeDialog}
+                frames={frames}
+              />
+            </FeatureDialog>
+          )}
+          {dialogNode === 'shell' && shell && (
+            <FeatureDialog title="Romp" icon="hull" onOk={closeDialog} onCancel={closeDialog}>
+              <ShellCard shell={shell} />
+            </FeatureDialog>
+          )}
+          {dialogNode === 'grid' && grid && (
+            <FeatureDialog
+              title="Raster"
+              icon="grid"
+              onOk={closeDialog}
+              onCancel={() => void cancelDialog()}
+            >
+              <GridCard
+                view={grid}
+                busy={busy}
+                visible={showGrid}
+                onToggle={() => setShowGrid(!showGrid)}
+                onOperation={(op) => void onOperation(op)}
+              />
+            </FeatureDialog>
+          )}
+          {dialogNode === 'structure' && grid && (
+            <FeatureDialog
+              title="Genereren"
+              icon="generate"
+              onOk={closeDialog}
+              onCancel={() => void cancelDialog()}
+            >
+              <StructureCard
+                structure={structure}
+                grid={grid.grid}
+                busy={busy}
+                onOperation={(op) => void onOperation(op)}
+              />
+            </FeatureDialog>
+          )}
           {!shell && (
             <div className="empty">
               <button className="primary" disabled={busy} onClick={() => input.current?.click()}>
@@ -411,39 +656,16 @@ export function App() {
             )}
           </div>
         </div>
-        {(member || panelNode) && (
-          <aside className="panel">
-            {member && (
-              <MemberCard
-                member={member}
-                profiles={profiles}
-                busy={busy}
-                onOperation={(op) => void onOperation(op)}
-                onClose={() => setSelected(null)}
-                frames={frames}
-              />
-            )}
-            {panelNode === 'shell' && shell && <ShellCard shell={shell} />}
-            {panelNode === 'grid' && grid && (
-              <GridCard
-                view={grid}
-                busy={busy}
-                visible={showGrid}
-                onToggle={() => setShowGrid(!showGrid)}
-                onOperation={(op) => void onOperation(op)}
-              />
-            )}
-            {panelNode === 'structure' && grid && (
-              <StructureCard
-                structure={structure}
-                grid={grid.grid}
-                busy={busy}
-                onOperation={(op) => void onOperation(op)}
-              />
-            )}
-          </aside>
-        )}
       </div>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          title={menu.title}
+          items={menu.items}
+          onClose={closeMenu}
+        />
+      )}
       <input
         ref={input}
         type="file"
@@ -453,5 +675,34 @@ export function App() {
         onChange={(e) => void onFile(e.target.files?.[0])}
       />
     </div>
+  );
+}
+
+function Tool({
+  label,
+  icon,
+  onClick,
+  on = false,
+  disabled = false,
+  text,
+}: {
+  label: string;
+  icon: IconName;
+  onClick: () => void;
+  on?: boolean;
+  disabled?: boolean;
+  text?: string;
+}) {
+  return (
+    <button
+      className={`tool icon-tool${on ? ' on' : ''}`}
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <Icon name={icon} />
+      {text && <span className="tool-text">{text}</span>}
+    </button>
   );
 }

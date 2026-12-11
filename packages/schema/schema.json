@@ -1174,7 +1174,7 @@
     },
     "Operation": {
       "additionalProperties": false,
-      "description": "One entry in the shared operation log (human and AI edits alike).\n\nNot used yet in iteration 0; defined now so the log format is fixed early.",
+      "description": "One entry in the shared operation log (human and AI edits alike). The log is the\nmodel's feature history (ADR 018): the client lists it and can roll back to any entry.",
       "properties": {
         "active": {
           "default": true,
@@ -1187,6 +1187,11 @@
         "created_at": {
           "format": "date-time",
           "type": "string"
+        },
+        "discarded": {
+          "default": false,
+          "description": "Undone and then replaced by a later operation: no longer redoable.",
+          "type": "boolean"
         },
         "id": {
           "type": "string"
@@ -1223,7 +1228,8 @@
         "params",
         "prompt",
         "created_at",
-        "active"
+        "active",
+        "discarded"
       ],
       "title": "Operation",
       "type": "object"
@@ -1457,6 +1463,21 @@
         "member_id"
       ],
       "title": "RestoreMember",
+      "type": "object"
+    },
+    "Rollback": {
+      "additionalProperties": false,
+      "description": "Move the rollback bar: entries up to and including ``seq`` apply, later ones are\nundone but stay redoable until a new operation replaces them. ``seq`` 0 = bare hull.",
+      "properties": {
+        "seq": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "seq"
+      ],
+      "title": "Rollback",
       "type": "object"
     },
     "SetFrameSpacing": {
@@ -2012,6 +2033,9 @@
     },
     "RestoreMember": {
       "$ref": "#/$defs/RestoreMember"
+    },
+    "Rollback": {
+      "$ref": "#/$defs/Rollback"
     },
     "SetFrameSpacing": {
       "$ref": "#/$defs/SetFrameSpacing"

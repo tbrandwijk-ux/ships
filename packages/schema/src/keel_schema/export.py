@@ -22,6 +22,7 @@ from keel_schema.models import (
     Project,
     ResetGrid,
     RestoreMember,
+    Rollback,
     SetFrameSpacing,
     SetGeneratorParams,
     SetLongitudinalSpacing,
@@ -46,6 +47,7 @@ ROOT_MODELS: list[type[BaseModel]] = [
     RestoreMember,
     AddMember,
     AgentRequest,
+    Rollback,
     AgentReply,
     AgentStatus,
 ]

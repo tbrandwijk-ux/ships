@@ -76,6 +76,7 @@ export interface Keel {
   ReferencePlane?: ReferencePlane;
   ResetGrid?: ResetGrid;
   RestoreMember?: RestoreMember;
+  Rollback?: Rollback;
   SetFrameSpacing?: SetFrameSpacing;
   SetGeneratorParams?: SetGeneratorParams;
   SetLongitudinalSpacing?: SetLongitudinalSpacing;
@@ -150,9 +151,8 @@ export interface AgentReply {
   stop_reason: string;
 }
 /**
- * One entry in the shared operation log (human and AI edits alike).
- *
- * Not used yet in iteration 0; defined now so the log format is fixed early.
+ * One entry in the shared operation log (human and AI edits alike). The log is the
+ * model's feature history (ADR 018): the client lists it and can roll back to any entry.
  */
 export interface Operation {
   /**
@@ -161,6 +161,10 @@ export interface Operation {
   active: boolean;
   author: OperationAuthor;
   created_at: string;
+  /**
+   * Undone and then replaced by a later operation: no longer redoable.
+   */
+  discarded: boolean;
   id: string;
   /**
    * Operation type, e.g. 'import_shell', 'set_frame_spacing'.
@@ -530,6 +534,13 @@ export interface ResetGrid {
 export interface RestoreMember {
   kind: 'restore_member';
   member_id: string;
+}
+/**
+ * Move the rollback bar: entries up to and including ``seq`` apply, later ones are
+ * undone but stay redoable until a new operation replaces them. ``seq`` 0 = bare hull.
+ */
+export interface Rollback {
+  seq: number;
 }
 /**
  * Change the frame spacing of one zone. The zone keeps its length as closely as a

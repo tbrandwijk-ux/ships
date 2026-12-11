@@ -492,10 +492,8 @@ class OperationAuthor(StrEnum):
 
 
 class Operation(_Model):
-    """One entry in the shared operation log (human and AI edits alike).
-
-    Not used yet in iteration 0; defined now so the log format is fixed early.
-    """
+    """One entry in the shared operation log (human and AI edits alike). The log is the
+    model's feature history (ADR 018): the client lists it and can roll back to any entry."""
 
     id: str
     seq: int
@@ -507,6 +505,17 @@ class Operation(_Model):
     active: bool = Field(
         default=True, description="False when undone (or discarded by a later operation)."
     )
+    discarded: bool = Field(
+        default=False,
+        description="Undone and then replaced by a later operation: no longer redoable.",
+    )
+
+
+class Rollback(_Model):
+    """Move the rollback bar: entries up to and including ``seq`` apply, later ones are
+    undone but stay redoable until a new operation replaces them. ``seq`` 0 = bare hull."""
+
+    seq: int = Field(ge=0)
 
 
 class AgentRequest(_Model):
