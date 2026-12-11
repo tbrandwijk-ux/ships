@@ -1,11 +1,12 @@
 import type { Member, Shell } from '@keel/schema';
 import { useState, type MouseEvent } from 'react';
 import type { Feature } from '../features';
+import type { StepId } from '../guide';
 import { partGroups } from '../features';
 import { mainDimensions, metres } from '../format';
 import { Icon, type IconName } from './Icons';
 
-export type Node = 'shell' | 'grid' | 'structure';
+export type Node = StepId;
 
 /**
  * Left panel in the Onshape layout (ADR 018). Top: the feature list, i.e. the operation log
@@ -83,7 +84,7 @@ export function FeaturePanel({
     <button
       className={`tree-row${node === n && !selected ? ' active' : ''}`}
       onClick={() => onNode(n)}
-      {...(n === 'structure' ? drop(0) : {})}
+      {...(n === 'superstructure' ? drop(0) : {})}
     >
       <span className="tree-icon">
         <Icon name={icon} size={15} />
@@ -113,7 +114,8 @@ export function FeaturePanel({
         </div>
         {base('shell', 'hull', 'Romp', metres(d.length))}
         {base('grid', 'grid', 'Raster')}
-        {base('structure', 'generate', 'Constructie')}
+        {base('structure', 'generate', 'Hoofdconstructie')}
+        {base('superstructure', 'structure', 'Opbouw')}
         {head === 0 && bar}
         {features.map((f) => (
           <div key={f.seq} className={dropAt === f.seq ? 'drop-target' : undefined}>

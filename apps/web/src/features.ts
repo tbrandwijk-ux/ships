@@ -97,7 +97,7 @@ export function toFeatures(ops: Operation[], members: Member[]): Feature[] {
         case 'set_generator_params':
           return {
             ...base,
-            label: 'Generator-instellingen',
+            label: 'Instellingen constructie',
             detail: '',
             icon: 'generate',
             target: { kind: 'structure' },

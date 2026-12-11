@@ -30,8 +30,12 @@ import { FeatureDialog } from './components/FeatureDialog';
 import { FeaturePanel, type Node } from './components/FeaturePanel';
 import { Icon, type IconName } from './components/Icons';
 import { toFeatures, visibleMembers, type Feature } from './features';
-import { hint, loadChecked, saveChecked, steps, type StepId } from './guide';
+import { hint, loadChecked, ROUTE, saveChecked, steps, type StepId } from './guide';
+import { RouteCard } from './components/RouteCard';
+import { SuperstructureCard } from './components/SuperstructureCard';
 import { Steps } from './components/Steps';
+import { Wizard } from './components/Wizard';
+import { currentAnswers, wizardOps, type WizardAnswers } from './wizard';
 import type { Axis } from './components/StructureModel';
 import { MemberCard } from './components/MemberCard';
 import { PlaceTool } from './components/PlaceTool';
@@ -70,6 +74,8 @@ export function App() {
   const [openedAt, setOpenedAt] = useState(0);
   // Guided workflow (ADR 019): which steps the user confirmed for this hull.
   const [checked, setChecked] = useState<ReadonlySet<StepId>>(new Set());
+  // Set-up wizard (ADR 021): opens by itself for a hull whose set-up was never done.
+  const [wizard, setWizard] = useState(false);
 
   useEffect(() => {
     fetchAgentStatus()
@@ -94,7 +100,9 @@ export function App() {
         if (s && !cancelled)
           setShell((current) => {
             if (current) return current;
-            setChecked(loadChecked(s.id));
+            const c = loadChecked(s.id);
+            setChecked(c);
+            setWizard(!c.has('grid'));
             return s;
           });
       })
@@ -173,6 +181,7 @@ export function App() {
       setHidden(new Set());
       setHiddenKinds(new Set());
       setChecked(loadChecked(s.id));
+      setWizard(true);
       setShell(s);
     }
     if (input.current) input.current.value = '';
@@ -255,12 +264,40 @@ export function App() {
     closeDialog();
   }
 
+  async function applyWizard(answers: WizardAnswers) {
+    if (!shell || !grid || !structure) return;
+    const ops = wizardOps(
+      answers,
+      currentAnswers(structure.resolved, grid.grid),
+      structure.params,
+      grid.grid,
+    );
+    let g: GridView | undefined;
+    for (const op of ops) {
+      g = await run(() => applyOperation(shell.id, op));
+      if (!g) break;
+    }
+    if (g) setGrid(g);
+    setWizard(false);
+    closeDialog();
+    if (!checked.has('grid')) {
+      const next = new Set(checked).add('grid');
+      setChecked(next);
+      saveChecked(shell.id, next);
+    }
+    if (ops.length) await refreshStructure(shell.id);
+  }
+
   function onStep(id: StepId) {
+    if (id === 'grid') {
+      closeDialog();
+      setWizard(true);
+      return;
+    }
     if (id === 'shell') {
       if (shell) openNode('shell');
       else input.current?.click();
-    } else if (id === 'edit') closeDialog();
-    else openNode(id);
+    } else openNode(dialogNode === id ? null : id);
   }
 
   function closeDialog() {
@@ -449,7 +486,7 @@ export function App() {
   const dialogNode = member || place ? null : node;
   const features = toFeatures(ops, structure?.members ?? []);
   const guide = steps(!!shell, checked);
-  const current = guide.find((g) => g.state === 'current')?.id ?? 'edit';
+  const current = guide.find((g) => g.state === 'current')?.id ?? null;
   const help = hint({
     hasShell: !!shell,
     step: current,
@@ -457,6 +494,7 @@ export function App() {
     member: member && !place ? { name: member.name, movable: moveAxis != null } : null,
     place: place ? { kind: place.kind, picking: place.picking != null } : null,
     busy: busy || generating,
+    wizard,
   });
   const shown = structure ? visibleMembers(structure.members, hidden, hiddenKinds) : [];
 
@@ -510,8 +548,8 @@ export function App() {
               disabled={!grid}
             />
             <Tool
-              label="Constructie"
-              tip="Automatisch gegenereerde constructie: materiaal, profielen, schotten"
+              label="Hoofdconstructie"
+              tip="Automatisch gegenereerde rompconstructie: materiaal, profielen, schotten"
               icon="generate"
               onClick={() => openNode('structure')}
               on={dialogNode === 'structure'}
@@ -672,7 +710,7 @@ export function App() {
           )}
           {dialogNode === 'structure' && grid && (
             <FeatureDialog
-              title="Constructie"
+              title="Hoofdconstructie"
               icon="generate"
               onOk={() => confirm('structure')}
               onCancel={() => void cancelDialog()}
@@ -685,6 +723,53 @@ export function App() {
               />
             </FeatureDialog>
           )}
+          {dialogNode === 'superstructure' && (
+            <FeatureDialog
+              title="Opbouw"
+              icon="structure"
+              onOk={() => confirm('superstructure')}
+              onCancel={() => void cancelDialog()}
+            >
+              <SuperstructureCard
+                structure={structure}
+                busy={busy}
+                onOperation={(op) => void onOperation(op)}
+                onIsolate={(bodyId) => {
+                  setHiddenKinds(new Set());
+                  setHidden(
+                    new Set(
+                      bodyId == null
+                        ? []
+                        : (structure?.members ?? [])
+                            .filter((m) => (m.body ?? 'hull') !== bodyId)
+                            .map((m) => m.id),
+                    ),
+                  );
+                }}
+              />
+            </FeatureDialog>
+          )}
+          {(dialogNode === 'detail' || dialogNode === 'production') && (
+            <FeatureDialog
+              title={`${ROUTE.find((r) => r.id === dialogNode)?.label ?? ''} (komt nog)`}
+              icon="feature"
+              onOk={closeDialog}
+              onCancel={closeDialog}
+            >
+              <RouteCard step={ROUTE.find((r) => r.id === dialogNode)!} />
+            </FeatureDialog>
+          )}
+          {wizard && shell && grid && structure && (
+            <Wizard
+              initial={currentAnswers(structure.resolved, grid.grid)}
+              lengthM={mainDimensions(shell.bbox).length}
+              hasSuperstructure={structure.bodies.some((b) => b.kind === 'deckhouse')}
+              profiles={profiles}
+              busy={busy}
+              onApply={(a) => void applyWizard(a)}
+              onClose={() => setWizard(false)}
+            />
+          )}
           {!shell && (
             <div className="empty">
               <button className="primary" disabled={busy} onClick={() => input.current?.click()}>
@@ -692,7 +777,9 @@ export function App() {
               </button>
             </div>
           )}
-          {shell && !place && !member && !dialogNode && <Steps steps={guide} onStep={onStep} />}
+          {shell && !wizard && !place && !member && !dialogNode && (
+            <Steps steps={guide} onStep={onStep} />
+          )}
           <div className="statusbar" role="status">
             <span className="status-hint">{help}</span>
             <span className="status-mouse">
