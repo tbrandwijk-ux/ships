@@ -73,6 +73,9 @@ class MemberPlan:
     hole_diameter_mm: float | None = None
     hole_spacing_mm: float | None = None
     corner_radius_mm: float | None = None
+    # Snipes at the free ends of a profile (ADR 026).
+    snipe_angle_deg: float | None = None
+    snipe_toe_mm: float | None = None
     deck_connection: ConnectionType | None = None  # frames: shown on the member card
     bottom_connection: ConnectionType | None = None
 

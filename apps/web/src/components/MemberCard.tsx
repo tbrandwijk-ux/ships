@@ -23,6 +23,8 @@ export const NO_CHANGE: MemberOverride = {
   hole_diameter_mm: null,
   hole_spacing_mm: null,
   corner_radius_mm: null,
+  snipe_angle_deg: null,
+  snipe_toe_mm: null,
 };
 
 /**
@@ -129,6 +131,32 @@ export function MemberCard({
                   value={member.arm_mm}
                   disabled={busy}
                   onCommit={(v) => v != null && override({ arm_mm: v })}
+                />
+              </td>
+            </tr>
+          )}
+          {member.profile && (
+            <tr>
+              <td>Snipe (°)</td>
+              <td>
+                <SpacingInput
+                  label="Snipe"
+                  value={member.snipe_angle_deg ?? 0}
+                  disabled={busy}
+                  onCommit={(v) => override({ snipe_angle_deg: v ?? 0 })}
+                />
+              </td>
+            </tr>
+          )}
+          {member.profile && member.snipe_angle_deg != null && (
+            <tr>
+              <td>Teen (mm)</td>
+              <td>
+                <SpacingInput
+                  label="Teen"
+                  value={member.snipe_toe_mm ?? 15}
+                  disabled={busy}
+                  onCommit={(v) => v != null && override({ snipe_toe_mm: v })}
                 />
               </td>
             </tr>

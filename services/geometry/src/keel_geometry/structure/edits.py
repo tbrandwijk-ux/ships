@@ -319,6 +319,12 @@ def _overridden(
     if o.corner_radius_mm is not None and p.kind is MemberKind.WEB_FRAME:
         q = replace(q, corner_radius_mm=o.corner_radius_mm or None)
         fields.append("corner_radius_mm")
+    if o.snipe_angle_deg is not None and p.profile is not None:
+        q = replace(q, snipe_angle_deg=o.snipe_angle_deg or None)
+        fields.append("snipe_angle_deg")
+    if o.snipe_toe_mm is not None and p.profile is not None:
+        q = replace(q, snipe_toe_mm=o.snipe_toe_mm)
+        fields.append("snipe_toe_mm")
     if p.kind is MemberKind.FRAME:
         # Applied by connections.expand, which reads the override itself.
         fields += [f for f in ("deck_connection", "bottom_connection") if getattr(o, f)]

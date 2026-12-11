@@ -41,6 +41,8 @@ function changeText(key: string, v: unknown): string {
       return n ? `gaten Ø${n}` : 'geen gaten';
     case 'corner_radius_mm':
       return `R ${n}`;
+    case 'snipe_angle_deg':
+      return n ? `snipe ${n}°` : 'geen snipe';
     default:
       return String(v);
   }
