@@ -44,8 +44,10 @@ function str(v: unknown): string {
   return typeof v === 'string' ? v : '';
 }
 
+/** The member's name without its current offset ("Webspant Fr 30 +300" -> "Webspant Fr 30"),
+ * so every edit of one member reads the same while the detail says what changed. */
 function memberName(id: string, members: Map<string, Member>): string {
-  return members.get(id)?.name ?? id;
+  return (members.get(id)?.name ?? id).replace(/ [+-]\d+$/, '');
 }
 
 function where(p: Record<string, unknown>): string {

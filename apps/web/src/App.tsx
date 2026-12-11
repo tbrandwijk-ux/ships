@@ -30,6 +30,8 @@ import { FeatureDialog } from './components/FeatureDialog';
 import { FeaturePanel, type Node } from './components/FeaturePanel';
 import { Icon, type IconName } from './components/Icons';
 import { toFeatures, visibleMembers, type Feature } from './features';
+import { hint, loadChecked, saveChecked, steps, type StepId } from './guide';
+import { Steps } from './components/Steps';
 import type { Axis } from './components/StructureModel';
 import { MemberCard } from './components/MemberCard';
 import { PlaceTool } from './components/PlaceTool';
@@ -66,6 +68,8 @@ export function App() {
   } | null>(null);
   // History position when the open dialog was opened: Annuleren rolls back to it.
   const [openedAt, setOpenedAt] = useState(0);
+  // Guided workflow (ADR 019): which steps the user confirmed for this hull.
+  const [checked, setChecked] = useState<ReadonlySet<StepId>>(new Set());
 
   useEffect(() => {
     fetchAgentStatus()
@@ -87,7 +91,12 @@ export function App() {
     let cancelled = false;
     fetchDemoShell()
       .then((s) => {
-        if (s && !cancelled) setShell((current) => current ?? s);
+        if (s && !cancelled)
+          setShell((current) => {
+            if (current) return current;
+            setChecked(loadChecked(s.id));
+            return s;
+          });
       })
       .catch(() => {
         // No demo is fine: the user can still load a hull.
@@ -163,6 +172,7 @@ export function App() {
       setAgentReply(null);
       setHidden(new Set());
       setHiddenKinds(new Set());
+      setChecked(loadChecked(s.id));
       setShell(s);
     }
     if (input.current) input.current.value = '';
@@ -233,6 +243,24 @@ export function App() {
     setSelected(null);
     if (n) setOpenedAt(head);
     setNode(n);
+  }
+
+  /** ✓ in the Raster or Constructie dialog: that step of the guide is done. */
+  function confirm(step: StepId) {
+    if (shell && !checked.has(step)) {
+      const next = new Set(checked).add(step);
+      setChecked(next);
+      saveChecked(shell.id, next);
+    }
+    closeDialog();
+  }
+
+  function onStep(id: StepId) {
+    if (id === 'shell') {
+      if (shell) openNode('shell');
+      else input.current?.click();
+    } else if (id === 'edit') closeDialog();
+    else openNode(id);
   }
 
   function closeDialog() {
@@ -420,18 +448,22 @@ export function App() {
   const d = shell ? mainDimensions(shell.bbox) : null;
   const dialogNode = member || place ? null : node;
   const features = toFeatures(ops, structure?.members ?? []);
+  const guide = steps(!!shell, checked);
+  const current = guide.find((g) => g.state === 'current')?.id ?? 'edit';
+  const help = hint({
+    hasShell: !!shell,
+    step: current,
+    dialog: dialogNode,
+    member: member && !place ? { name: member.name, movable: moveAxis != null } : null,
+    place: place ? { kind: place.kind, picking: place.picking != null } : null,
+    busy: busy || generating,
+  });
   const shown = structure ? visibleMembers(structure.members, hidden, hiddenKinds) : [];
 
   return (
     <div className="app">
       <header className="toolbar">
         <span className="brand">Keel</span>
-        <Tool
-          label={shell ? 'Andere romp laden (STEP / IGES)' : 'Romp laden'}
-          icon="open"
-          onClick={() => input.current?.click()}
-          disabled={busy}
-        />
         {shell && d && (
           <span className="doc" title={shell.filename}>
             {shell.filename}{' '}
@@ -440,54 +472,74 @@ export function App() {
             </span>
           </span>
         )}
+        <Tool
+          label={shell ? 'Andere romp' : 'Romp laden'}
+          tip="Een romp inlezen (STEP of IGES)"
+          icon="open"
+          onClick={() => input.current?.click()}
+          disabled={busy}
+          iconOnly={!!shell}
+        />
         {shell && (
           <>
             <span className="sep" />
             <Tool
-              label="Ongedaan maken (⌘Z)"
+              label="Ongedaan maken"
+              tip="Ongedaan maken (⌘Z)"
               icon="undo"
               onClick={() => void history('undo')}
               disabled={busy || !h?.can_undo}
+              iconOnly
             />
             <Tool
-              label="Opnieuw (⇧⌘Z)"
+              label="Opnieuw"
+              tip="Opnieuw (⇧⌘Z)"
               icon="redo"
               onClick={() => void history('redo')}
               disabled={busy || !h?.can_redo}
+              iconOnly
             />
             <span className="sep" />
+            <span className="tool-group">Automatisch</span>
             <Tool
-              label="Raster: spantafstanden en langsafstand"
+              label="Raster"
+              tip="Spantafstanden per zone en langsafstand"
               icon="grid"
               onClick={() => openNode('grid')}
               on={dialogNode === 'grid'}
               disabled={!grid}
             />
             <Tool
-              label="Genereren: automatische constructie en instellingen"
+              label="Constructie"
+              tip="Automatisch gegenereerde constructie: materiaal, profielen, schotten"
               icon="generate"
               onClick={() => openNode('structure')}
               on={dialogNode === 'structure'}
               disabled={!grid}
             />
             <span className="sep" />
+            <span className="tool-group">Zelf toevoegen</span>
             <Tool
-              label="Plaat plaatsen (schot, dek, platform)"
+              label="Plaat"
+              tip="Plaat plaatsen: schot, dek of platform"
               icon="plate"
               onClick={() => startPlace('plate')}
               on={place?.kind === 'plate'}
               disabled={busy && !place}
             />
             <Tool
-              label="Verstijver plaatsen (spant, langsspant)"
+              label="Verstijver"
+              tip="Verstijver plaatsen: spant of langsspant"
               icon="stiffener"
               onClick={() => startPlace('stiffener')}
               on={place?.kind === 'stiffener'}
               disabled={busy && !place}
             />
             <span className="sep" />
+            <span className="tool-group">Bekijken</span>
             <Tool
-              label="Doorsnede op een spant: toont de echte plaatdiktes"
+              label="Doorsnede"
+              tip="Doorsnede op een spant: toont de echte plaatdiktes"
               icon="section"
               onClick={toggleSection}
               on={section != null}
@@ -506,14 +558,11 @@ export function App() {
                 <span className="muted small">x {Math.round(section)}</span>
               </span>
             )}
-            <Tool label="Passend in beeld" icon="fit" onClick={() => setFit(fit + 1)} />
             <Tool
-              label="Raster tonen"
-              icon="grid"
-              onClick={() => setShowGrid(!showGrid)}
-              on={showGrid}
-              disabled={!grid}
-              text={'lijnen'}
+              label="Passend"
+              tip="Alles passend in beeld"
+              icon="fit"
+              onClick={() => setFit(fit + 1)}
             />
           </>
         )}
@@ -545,7 +594,7 @@ export function App() {
         <div className="view" onContextMenu={(e) => e.preventDefault()}>
           <Viewport
             meshUrl={shell?.mesh_url ?? null}
-            gridLines={showGrid && grid ? grid.lines : null}
+            gridLines={(showGrid || dialogNode === 'grid') && grid ? grid.lines : null}
             structure={
               showStructure && shell && structure ? { shellId: shell.id, members: shown } : null
             }
@@ -609,7 +658,7 @@ export function App() {
             <FeatureDialog
               title="Raster"
               icon="grid"
-              onOk={closeDialog}
+              onOk={() => confirm('grid')}
               onCancel={() => void cancelDialog()}
             >
               <GridCard
@@ -623,9 +672,9 @@ export function App() {
           )}
           {dialogNode === 'structure' && grid && (
             <FeatureDialog
-              title="Genereren"
+              title="Constructie"
               icon="generate"
-              onOk={closeDialog}
+              onOk={() => confirm('structure')}
               onCancel={() => void cancelDialog()}
             >
               <StructureCard
@@ -643,9 +692,16 @@ export function App() {
               </button>
             </div>
           )}
+          {shell && !place && !member && !dialogNode && <Steps steps={guide} onStep={onStep} />}
+          <div className="statusbar" role="status">
+            <span className="status-hint">{help}</span>
+            <span className="status-mouse">
+              Draaien: linker muisknop · Schuiven: rechter · Zoomen: scrollen
+            </span>
+          </div>
           <div className="bottom">
             {error && <div className="issue error">{error}</div>}
-            {shell && (
+            {shell && agent?.available && (
               <AgentBar
                 status={agent}
                 busy={busy}
@@ -680,29 +736,31 @@ export function App() {
 
 function Tool({
   label,
+  tip,
   icon,
   onClick,
   on = false,
   disabled = false,
-  text,
+  iconOnly = false,
 }: {
   label: string;
+  tip: string;
   icon: IconName;
   onClick: () => void;
   on?: boolean;
   disabled?: boolean;
-  text?: string;
+  iconOnly?: boolean;
 }) {
   return (
     <button
       className={`tool icon-tool${on ? ' on' : ''}`}
       aria-label={label}
-      title={label}
+      title={tip}
       disabled={disabled}
       onClick={onClick}
     >
       <Icon name={icon} />
-      {text && <span className="tool-text">{text}</span>}
+      {!iconOnly && <span className="tool-text">{label}</span>}
     </button>
   );
 }
