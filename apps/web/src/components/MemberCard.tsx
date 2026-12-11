@@ -1,10 +1,11 @@
 import type { Frame, Member, MemberOverride, Profile } from '@keel/schema';
 import type { GridOp } from '../api';
 import { SpacingInput } from './SpacingInput';
+import { CONNECTIONS } from './StructureCard';
 
 const TRANSVERSE = new Set(['frame', 'web_frame', 'bulkhead']);
 const PLATES = new Set(['shell_plate', 'deck_plate', 'wall_plate']);
-const NO_CHANGE: MemberOverride = {
+export const NO_CHANGE: MemberOverride = {
   frame: null,
   offset_mm: null,
   position_mm: null,
@@ -12,6 +13,9 @@ const NO_CHANGE: MemberOverride = {
   web_height_mm: null,
   profile: null,
   material: null,
+  arm_mm: null,
+  deck_connection: null,
+  bottom_connection: null,
 };
 
 /**
@@ -105,6 +109,46 @@ export function MemberCard({
               </td>
             </tr>
           )}
+          {member.arm_mm != null && (
+            <tr>
+              <td>Arm (mm)</td>
+              <td>
+                <SpacingInput
+                  label="Arm"
+                  value={member.arm_mm}
+                  disabled={busy}
+                  onCommit={(v) => v != null && override({ arm_mm: v })}
+                />
+              </td>
+            </tr>
+          )}
+          {(
+            [
+              ['deck_connection', 'Aan dekbalk', member.deck_connection],
+              ['bottom_connection', 'Aan wrang', member.bottom_connection],
+            ] as const
+          ).map(
+            ([field, label, value]) =>
+              value != null && (
+                <tr key={field}>
+                  <td>{label}</td>
+                  <td>
+                    <select
+                      aria-label={label}
+                      value={value}
+                      disabled={busy}
+                      onChange={(e) => override({ [field]: e.target.value as typeof value })}
+                    >
+                      {CONNECTIONS.map(([v, l]) => (
+                        <option key={v} value={v}>
+                          {l}
+                        </option>
+                      ))}
+                    </select>
+                  </td>
+                </tr>
+              ),
+          )}
           {TRANSVERSE.has(member.kind) && member.frame != null && (
             <tr>
               <td>Spant</td>
@@ -131,7 +175,7 @@ export function MemberCard({
               </td>
             </tr>
           )}
-          {!TRANSVERSE.has(member.kind) && member.plane && (
+          {!TRANSVERSE.has(member.kind) && member.plane && member.plane.axis !== 'x' && (
             <tr>
               <td>Positie {member.plane.axis} (mm)</td>
               <td>

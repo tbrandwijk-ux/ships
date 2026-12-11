@@ -18,6 +18,9 @@ const m = (id: string, kind: Member['kind']): Member => ({
   volume_m3: null,
   source: 'generated',
   overridden: [],
+  arm_mm: null,
+  deck_connection: null,
+  bottom_connection: null,
   mesh_key: null,
 });
 

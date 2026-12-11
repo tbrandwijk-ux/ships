@@ -33,7 +33,7 @@ from keel_geometry.analysis import is_closed
 from keel_geometry.slicing import TriMesh
 from keel_geometry.structure import geometry, superstructure
 from keel_geometry.structure.connections import expand
-from keel_geometry.structure.edits import Edits
+from keel_geometry.structure.edits import Edits, apply_parts
 from keel_geometry.structure.edits import apply as apply_edits
 from keel_geometry.structure.glb import Node, write_glb
 from keel_geometry.structure.plan import MemberPlan, orient, plan, resolve
@@ -281,7 +281,11 @@ def generate(
         plan(resolved, shell.bbox, grid_), edits, resolved, shell.bbox, grid_
     )
     # Connections (ADR 022) split the edited frames into parts; a deleted part stays deleted.
-    plans = [p for p in expand(plans, resolved, shell.bbox) if p.id not in edits.deleted]
+    before = {p.id for p in plans}
+    plans = [
+        p for p in expand(plans, resolved, shell.bbox, edits.overrides) if p.id not in edits.deleted
+    ]
+    plans = apply_parts(plans, before, edits, overridden, grid_, shell.bbox)
     plans = trim(orient(plans, resolved, shell.bbox, grid_), manual)
 
     solid = as_solid(shape)
@@ -361,6 +365,9 @@ def generate(
                 web_height_mm=p.web_height_mm,
                 profile=p.profile,
                 body=p.body,
+                arm_mm=p.arm_mm if p.kind is MemberKind.BRACKET else None,
+                deck_connection=p.deck_connection if p.kind is MemberKind.FRAME else None,
+                bottom_connection=p.bottom_connection if p.kind is MemberKind.FRAME else None,
                 area_m2=g.area_mm2 / 1e6,
                 volume_m3=g.volume_mm3 / 1e9,
                 source=MemberSource.MANUAL if p.id in manual else MemberSource.GENERATED,

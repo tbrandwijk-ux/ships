@@ -297,6 +297,13 @@ class Member(_Model):
     overridden: list[str] = Field(
         default_factory=list, description="Fields set by hand that override the generator."
     )
+    arm_mm: float | None = Field(default=None, description="Bracket arm length (brackets).")
+    deck_connection: ConnectionType | None = Field(
+        default=None, description="Frames: how the frame joins the deck beam (ADR 022)."
+    )
+    bottom_connection: ConnectionType | None = Field(
+        default=None, description="Frames: how the frame joins the floor (ADR 022)."
+    )
     mesh_key: str | None = Field(
         default=None,
         description="Name of this member's mesh; it changes when its geometry changes. "
@@ -434,6 +441,16 @@ class MemberOverride(_Model):
     web_height_mm: float | None = Field(default=None, gt=0, le=5000)
     profile: str | None = Field(default=None, description="Catalogue designation.")
     material: Material | None = None
+    # Deep edits of one member (ADR 023).
+    arm_mm: float | None = Field(
+        default=None, ge=50, le=3000, description="Brackets: arm length of this bracket."
+    )
+    deck_connection: ConnectionType | None = Field(
+        default=None, description="Frames: connection to the deck beam, wins over ranges."
+    )
+    bottom_connection: ConnectionType | None = Field(
+        default=None, description="Frames: connection to the floor, wins over ranges."
+    )
 
 
 class OverrideMember(_Model):

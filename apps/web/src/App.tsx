@@ -7,6 +7,7 @@ import type {
   Profile,
   Shell,
   Structure,
+  MemberOverride,
 } from '@keel/schema';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import {
@@ -37,7 +38,7 @@ import { Steps } from './components/Steps';
 import { Wizard } from './components/Wizard';
 import { currentAnswers, wizardOps, type WizardAnswers } from './wizard';
 import type { Axis } from './components/StructureModel';
-import { MemberCard } from './components/MemberCard';
+import { MemberCard, NO_CHANGE } from './components/MemberCard';
 import { PlaceTool } from './components/PlaceTool';
 import { EMPTY_FORM, pickPosition, withRef, type PlaceForm, type PlaceKind } from './place';
 import { kindLabel, StructureCard } from './components/StructureCard';
@@ -450,15 +451,7 @@ export function App() {
   function onMove(deltaMm: number) {
     if (!member?.plane) return;
     const target = member.plane.position_mm + deltaMm;
-    const changes = {
-      frame: null as number | null,
-      offset_mm: null as number | null,
-      position_mm: null as number | null,
-      thickness_mm: null,
-      web_height_mm: null,
-      profile: null,
-      material: null,
-    };
+    const changes: MemberOverride = { ...NO_CHANGE };
     if (member.plane.axis === 'x') {
       if (frames.length === 0) return;
       // Snap to a frame within 30 mm, otherwise stay off the nearest frame by 5 mm steps.
