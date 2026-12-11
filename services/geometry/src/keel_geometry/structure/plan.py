@@ -69,6 +69,10 @@ class MemberPlan:
     split_bottom: bool = False  # the ring is cut at the floor top
     floor_top_z: float | None = None
     arm_mm: float | None = None
+    # Deep edits (ADR 024): lightening holes in the web, rounded inner corners of a ring.
+    hole_diameter_mm: float | None = None
+    hole_spacing_mm: float | None = None
+    corner_radius_mm: float | None = None
     deck_connection: ConnectionType | None = None  # frames: shown on the member card
     bottom_connection: ConnectionType | None = None
 

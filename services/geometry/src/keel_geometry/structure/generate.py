@@ -108,12 +108,15 @@ def geom_key(shell_id: str, p: MemberPlan) -> GeomKey:
         p.split_bottom,
         p.floor_top_z,
         p.arm_mm,
+        p.hole_diameter_mm,
+        p.hole_spacing_mm,
+        p.corner_radius_mm,
     )
 
 
 _CACHE_SIZE = 5000
 # Bump when member geometry code changes, so cached meshes on disk are rebuilt.
-MEMBER_CACHE_VERSION = "3"
+MEMBER_CACHE_VERSION = "4"
 
 
 def mesh_key(key: GeomKey) -> str:
@@ -366,6 +369,9 @@ def generate(
                 profile=p.profile,
                 body=p.body,
                 arm_mm=p.arm_mm if p.kind is MemberKind.BRACKET else None,
+                hole_diameter_mm=p.hole_diameter_mm,
+                hole_spacing_mm=p.hole_spacing_mm,
+                corner_radius_mm=p.corner_radius_mm,
                 deck_connection=p.deck_connection if p.kind is MemberKind.FRAME else None,
                 bottom_connection=p.bottom_connection if p.kind is MemberKind.FRAME else None,
                 area_m2=g.area_mm2 / 1e6,

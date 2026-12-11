@@ -425,10 +425,19 @@ export interface Member {
    */
   bottom_connection: ConnectionType | null;
   /**
+   * Web frames: radius of the inner corners.
+   */
+  corner_radius_mm: number | null;
+  /**
    * Frames: how the frame joins the deck beam (ADR 022).
    */
   deck_connection: ConnectionType | null;
   frame: number | null;
+  /**
+   * Lightening holes.
+   */
+  hole_diameter_mm: number | null;
+  hole_spacing_mm: number | null;
   /**
    * Stable id, e.g. 'frame:42', 'long:y:1300', 'bhd:12'.
    */
@@ -492,10 +501,22 @@ export interface MemberOverride {
    */
   bottom_connection: ConnectionType | null;
   /**
+   * Web frames: inner corner radius; 0 = sharp.
+   */
+  corner_radius_mm: number | null;
+  /**
    * Frames: connection to the deck beam, wins over ranges.
    */
   deck_connection: ConnectionType | null;
   frame: number | null;
+  /**
+   * Floors and web frames: lightening holes of this diameter; 0 = none.
+   */
+  hole_diameter_mm: number | null;
+  /**
+   * Centre distance; None = 2.5 x diameter.
+   */
+  hole_spacing_mm: number | null;
   material: Material | null;
   /**
    * Transverse: distance from its frame.

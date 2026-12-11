@@ -21,6 +21,9 @@ const m = (id: string, kind: Member['kind']): Member => ({
   arm_mm: null,
   deck_connection: null,
   bottom_connection: null,
+  hole_diameter_mm: null,
+  hole_spacing_mm: null,
+  corner_radius_mm: null,
   mesh_key: null,
 });
 

@@ -298,6 +298,11 @@ class Member(_Model):
         default_factory=list, description="Fields set by hand that override the generator."
     )
     arm_mm: float | None = Field(default=None, description="Bracket arm length (brackets).")
+    hole_diameter_mm: float | None = Field(default=None, description="Lightening holes.")
+    hole_spacing_mm: float | None = None
+    corner_radius_mm: float | None = Field(
+        default=None, description="Web frames: radius of the inner corners."
+    )
     deck_connection: ConnectionType | None = Field(
         default=None, description="Frames: how the frame joins the deck beam (ADR 022)."
     )
@@ -450,6 +455,18 @@ class MemberOverride(_Model):
     )
     bottom_connection: ConnectionType | None = Field(
         default=None, description="Frames: connection to the floor, wins over ranges."
+    )
+    hole_diameter_mm: float | None = Field(
+        default=None,
+        ge=0,
+        le=2000,
+        description="Floors and web frames: lightening holes of this diameter; 0 = none.",
+    )
+    hole_spacing_mm: float | None = Field(
+        default=None, gt=0, le=10000, description="Centre distance; None = 2.5 x diameter."
+    )
+    corner_radius_mm: float | None = Field(
+        default=None, ge=0, le=5000, description="Web frames: inner corner radius; 0 = sharp."
     )
 
 

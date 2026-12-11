@@ -30,6 +30,7 @@ from build123d import (
     Face,
     Kind,
     Location,
+    Plane,
     Shape,
     Solid,
     Vector,
@@ -154,7 +155,29 @@ class _Offsets:
                 return inner, area
         return None
 
-    def band(self, start: float, end: float) -> Face | None:
+    def rounded(self, depth: float, radius: float) -> Wire | None:
+        """Inner boundary at ``depth`` whose corners have at least ``radius`` (a
+        morphological opening: shrink by depth + radius, grow back by radius with arcs)."""
+        shrunk = self.at(depth + radius)
+        if shrunk is None:
+            return None
+        try:
+            out = shrunk[0].offset_2d(radius, kind=Kind.ARC)
+            return out if Face(out).area > 0 else None
+        except Exception:
+            return None
+
+    def band(self, start: float, end: float, radius: float | None = None) -> Face | None:
+        """Band from ``start`` to ``end``; ``radius`` rounds the inner (free) edge's corners."""
+        if radius:
+            outer = self.at(start)
+            inner_wire = self.rounded(end, radius)
+            if outer is not None and inner_wire is not None:
+                try:
+                    if Face(inner_wire).area < outer[1]:
+                        return Face(outer[0], [inner_wire])
+                except Exception:
+                    pass
         """Band along the boundary between two inward offsets. Sections too small for a band
         (near the ends of the ship) are filled: there the member fills the section."""
         outer = self.at(start)
@@ -206,7 +229,11 @@ def _layers(face: Face, p: MemberPlan) -> list[_Layer]:
             side = 0 if fl.symmetric else p.side
             out.append(_Layer(top, *_interval(side, fl.width_mm, (lo + hi) / 2), False))
         return out
-    web = face if p.ring_depth_mm is None else off.band(start, start + p.ring_depth_mm)
+    web = (
+        face
+        if p.ring_depth_mm is None
+        else off.band(start, start + p.ring_depth_mm, p.corner_radius_mm)
+    )
     if web is None:
         return []
     return [_Layer(web, *_interval(p.side, p.thickness_mm or 10.0), True)]
@@ -350,6 +377,61 @@ def _connection_layers(face: Face, p: MemberPlan) -> list[_Layer]:
     return out
 
 
+HOLE_FIT = 0.995  # a hole is cut only where it lies wholly inside the web
+
+
+def _circle(center: Vector, normal: Vector, d: float) -> Face:
+    return Face(Wire.make_circle(d / 2, Plane(origin=center, z_dir=normal)))
+
+
+def _hole_centres(face: Face, p: MemberPlan, d: float, spacing: float) -> list[Vector]:
+    """Candidate hole centres in a web face (ADR 024): floors on a horizontal line halfway
+    up between the shell and the floor top, off the centre line (keel girder); rings along
+    the middle of the band, evenly spread."""
+    bb = face.bounding_box()
+    if p.part == "floor":
+        x = face.center().X
+        top = p.floor_top_z if p.floor_top_z is not None else bb.max.Z
+        out = []
+        k = 0
+        while True:
+            y = (k + 0.5) * spacing
+            if y > bb.max.Y and -y < bb.min.Y:
+                break
+            for yy in (y, -y):
+                cut = face & _box(x - 1, x + 1, yy - 1, yy + 1, -_BIG, _BIG)
+                if cut.faces():
+                    z0 = cut.bounding_box().min.Z
+                    out.append(Vector(x, yy, (z0 + top) / 2))
+            k += 1
+        return out
+    if p.ring_depth_mm is None:
+        return []
+    mid = _offsets(face).at(p.ring_start_mm + p.ring_depth_mm / 2)
+    if mid is None:
+        return []
+    wire = mid[0]
+    n = int(wire.length // spacing)
+    return [wire.position_at((i + 0.5) / n) for i in range(n)] if n > 0 else []
+
+
+def _with_holes(layer_face: Face, p: MemberPlan, normal: Vector) -> Shape:
+    d = p.hole_diameter_mm
+    if not d:
+        return layer_face
+    spacing = p.hole_spacing_mm or 2.5 * d
+    out: Shape = layer_face
+    for c in _hole_centres(layer_face, p, d, spacing):
+        hole = _circle(c, normal, d)
+        try:
+            inside = (layer_face & hole).area
+        except Exception:
+            continue
+        if inside >= HOLE_FIT * hole.area:
+            out = out - hole
+    return out
+
+
 def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape] | None:
     """(moulded area, member solid) or None when the plane misses the shell."""
     assert p.plane is not None
@@ -362,7 +444,10 @@ def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape] | None:
     split = _connection_layers if p.part is not None else _layers
     for layer in (layer for f in faces for layer in split(f, p)):
         # Clip the planar face, then extrude: far cheaper than clipping solids.
-        for clipped in _cut(_clip(layer.face, p), p).faces():
+        web = _cut(_clip(layer.face, p), p)
+        if layer.web and p.hole_diameter_mm:
+            web = Compound([_with_holes(f, p, normal) for f in web.faces()])
+        for clipped in web.faces():
             if layer.web:
                 area += clipped.area
             parts.append(_slab(clipped, normal, layer.lo, layer.hi))

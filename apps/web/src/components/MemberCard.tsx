@@ -5,6 +5,8 @@ import { CONNECTIONS } from './StructureCard';
 
 const TRANSVERSE = new Set(['frame', 'web_frame', 'bulkhead']);
 const PLATES = new Set(['shell_plate', 'deck_plate', 'wall_plate']);
+/** Members that can get lightening holes (ADR 024). */
+const HOLED = new Set(['floor', 'web_frame']);
 export const NO_CHANGE: MemberOverride = {
   frame: null,
   offset_mm: null,
@@ -16,6 +18,9 @@ export const NO_CHANGE: MemberOverride = {
   arm_mm: null,
   deck_connection: null,
   bottom_connection: null,
+  hole_diameter_mm: null,
+  hole_spacing_mm: null,
+  corner_radius_mm: null,
 };
 
 /**
@@ -118,6 +123,45 @@ export function MemberCard({
                   value={member.arm_mm}
                   disabled={busy}
                   onCommit={(v) => v != null && override({ arm_mm: v })}
+                />
+              </td>
+            </tr>
+          )}
+          {member.kind === 'web_frame' && (
+            <tr>
+              <td>Hoekradius (mm)</td>
+              <td>
+                <SpacingInput
+                  label="Hoekradius"
+                  value={member.corner_radius_mm ?? 0}
+                  disabled={busy}
+                  onCommit={(v) => override({ corner_radius_mm: v ?? 0 })}
+                />
+              </td>
+            </tr>
+          )}
+          {HOLED.has(member.kind) && (
+            <tr>
+              <td>Gaten Ø (mm)</td>
+              <td>
+                <SpacingInput
+                  label="Gatdiameter"
+                  value={member.hole_diameter_mm ?? 0}
+                  disabled={busy}
+                  onCommit={(v) => override({ hole_diameter_mm: v ?? 0 })}
+                />
+              </td>
+            </tr>
+          )}
+          {HOLED.has(member.kind) && member.hole_diameter_mm != null && (
+            <tr>
+              <td>Hart op hart (mm)</td>
+              <td>
+                <SpacingInput
+                  label="Hart op hart"
+                  value={member.hole_spacing_mm ?? Math.round(2.5 * member.hole_diameter_mm)}
+                  disabled={busy}
+                  onCommit={(v) => v != null && override({ hole_spacing_mm: v })}
                 />
               </td>
             </tr>
