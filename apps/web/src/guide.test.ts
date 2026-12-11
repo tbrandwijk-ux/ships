@@ -29,7 +29,7 @@ describe('hint', () => {
   };
   it('says what to do in the most specific context', () => {
     expect(hint({ ...base, hasShell: false })).toMatch(/Laad een romp/);
-    expect(hint({ ...base, step: 'grid' })).toMatch(/Raster/);
+    expect(hint({ ...base, step: 'grid' })).toMatch(/Opzet/);
     expect(hint({ ...base, member: { name: 'Spant 12', movable: true } })).toMatch(
       /Sleep de pijl om Spant 12/,
     );

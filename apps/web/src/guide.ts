@@ -39,13 +39,14 @@ export const ROUTE: RouteStep[] = [
   },
   {
     id: 'grid',
-    label: 'Raster',
+    label: 'Opzet',
     phase: 'Model',
-    goal: 'Leg de spantafstanden per zone en de langsafstanden vast.',
+    goal: 'Beantwoord een paar vragen die de standaardopbouw van romp en opbouw bepalen.',
     items: [
-      { label: 'Spantafstand per zone', ready: true },
-      { label: 'Langsafstand horizontaal en verticaal', ready: true },
-      { label: 'Keerspant', ready: true },
+      { label: 'Materiaal romp en opbouw', ready: true },
+      { label: 'Spantsysteem, spantafstand en webspanten', ready: true },
+      { label: 'Profielen', ready: true },
+      { label: 'Verbindingen (knieplaten, wrangen)', ready: false },
     ],
   },
   {
@@ -133,11 +134,14 @@ export interface HintContext {
   member: { name: string; movable: boolean } | null;
   place: { kind: 'plate' | 'stiffener'; picking: boolean } | null;
   busy: boolean;
+  wizard?: boolean;
 }
 
 /** One line: what the user can do now. Most specific context first. */
 export function hint(c: HintContext): string {
   if (!c.hasShell) return 'Laad een romp (STEP of IGES) om te beginnen.';
+  if (c.wizard)
+    return 'Beantwoord de vragen voor romp en opbouw en kies Constructie maken. De standaardantwoorden zijn al ingevuld.';
   if (c.place?.picking) return 'Klik in het model het onderdeel aan dat de grens vormt.';
   if (c.place)
     return `Kies het vlak en klik in het model waar de ${
@@ -158,7 +162,7 @@ export function hint(c: HintContext): string {
   if (c.dialog === 'shell') return 'Gegevens van de ingelezen romp.';
   if (c.busy) return 'Constructie wordt bijgewerkt…';
   if (c.step === 'grid')
-    return 'Volgende stap: controleer het raster (spantafstanden). Klik op Raster.';
+    return 'Volgende stap: de opzet. Klik op Opzet en beantwoord een paar vragen over de constructie.';
   if (c.step === 'structure')
     return 'Volgende stap: controleer de automatisch gegenereerde hoofdconstructie. Klik op Hoofdconstructie.';
   if (c.step === 'superstructure')

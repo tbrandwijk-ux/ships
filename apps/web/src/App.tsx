@@ -34,6 +34,8 @@ import { hint, loadChecked, ROUTE, saveChecked, steps, type StepId } from './gui
 import { RouteCard } from './components/RouteCard';
 import { SuperstructureCard } from './components/SuperstructureCard';
 import { Steps } from './components/Steps';
+import { Wizard } from './components/Wizard';
+import { currentAnswers, wizardOps, type WizardAnswers } from './wizard';
 import type { Axis } from './components/StructureModel';
 import { MemberCard } from './components/MemberCard';
 import { PlaceTool } from './components/PlaceTool';
@@ -72,6 +74,8 @@ export function App() {
   const [openedAt, setOpenedAt] = useState(0);
   // Guided workflow (ADR 019): which steps the user confirmed for this hull.
   const [checked, setChecked] = useState<ReadonlySet<StepId>>(new Set());
+  // Set-up wizard (ADR 021): opens by itself for a hull whose set-up was never done.
+  const [wizard, setWizard] = useState(false);
 
   useEffect(() => {
     fetchAgentStatus()
@@ -96,7 +100,9 @@ export function App() {
         if (s && !cancelled)
           setShell((current) => {
             if (current) return current;
-            setChecked(loadChecked(s.id));
+            const c = loadChecked(s.id);
+            setChecked(c);
+            setWizard(!c.has('grid'));
             return s;
           });
       })
@@ -175,6 +181,7 @@ export function App() {
       setHidden(new Set());
       setHiddenKinds(new Set());
       setChecked(loadChecked(s.id));
+      setWizard(true);
       setShell(s);
     }
     if (input.current) input.current.value = '';
@@ -257,7 +264,36 @@ export function App() {
     closeDialog();
   }
 
+  async function applyWizard(answers: WizardAnswers) {
+    if (!shell || !grid || !structure) return;
+    const ops = wizardOps(
+      answers,
+      currentAnswers(structure.resolved, grid.grid),
+      structure.params,
+      grid.grid,
+    );
+    let g: GridView | undefined;
+    for (const op of ops) {
+      g = await run(() => applyOperation(shell.id, op));
+      if (!g) break;
+    }
+    if (g) setGrid(g);
+    setWizard(false);
+    closeDialog();
+    if (!checked.has('grid')) {
+      const next = new Set(checked).add('grid');
+      setChecked(next);
+      saveChecked(shell.id, next);
+    }
+    if (ops.length) await refreshStructure(shell.id);
+  }
+
   function onStep(id: StepId) {
+    if (id === 'grid') {
+      closeDialog();
+      setWizard(true);
+      return;
+    }
     if (id === 'shell') {
       if (shell) openNode('shell');
       else input.current?.click();
@@ -458,6 +494,7 @@ export function App() {
     member: member && !place ? { name: member.name, movable: moveAxis != null } : null,
     place: place ? { kind: place.kind, picking: place.picking != null } : null,
     busy: busy || generating,
+    wizard,
   });
   const shown = structure ? visibleMembers(structure.members, hidden, hiddenKinds) : [];
 
@@ -722,6 +759,17 @@ export function App() {
               <RouteCard step={ROUTE.find((r) => r.id === dialogNode)!} />
             </FeatureDialog>
           )}
+          {wizard && shell && grid && structure && (
+            <Wizard
+              initial={currentAnswers(structure.resolved, grid.grid)}
+              lengthM={mainDimensions(shell.bbox).length}
+              hasSuperstructure={structure.bodies.some((b) => b.kind === 'deckhouse')}
+              profiles={profiles}
+              busy={busy}
+              onApply={(a) => void applyWizard(a)}
+              onClose={() => setWizard(false)}
+            />
+          )}
           {!shell && (
             <div className="empty">
               <button className="primary" disabled={busy} onClick={() => input.current?.click()}>
@@ -729,7 +777,9 @@ export function App() {
               </button>
             </div>
           )}
-          {shell && !place && !member && !dialogNode && <Steps steps={guide} onStep={onStep} />}
+          {shell && !wizard && !place && !member && !dialogNode && (
+            <Steps steps={guide} onStep={onStep} />
+          )}
           <div className="statusbar" role="status">
             <span className="status-hint">{help}</span>
             <span className="status-mouse">
