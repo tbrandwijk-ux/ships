@@ -1,4 +1,11 @@
-import type { GeneratorParams, Grid, Member, Structure } from '@keel/schema';
+import type {
+  ConnectionRange,
+  ConnectionType,
+  GeneratorParams,
+  Grid,
+  Member,
+  Structure,
+} from '@keel/schema';
 import { useState } from 'react';
 import type { GridOp } from '../api';
 import { SpacingInput } from './SpacingInput';
@@ -15,6 +22,8 @@ const KIND_LABEL: Record<string, string> = {
   wall_plate: 'Dekhuiswanden',
   deck_beam: 'Dekbalken',
   stiffener: 'Wandverstijvers',
+  floor: 'Wrangen',
+  bracket: 'Knieplaten',
 };
 
 export function kindLabel(kind: string): string {
@@ -133,6 +142,52 @@ function StructureForm({
               </td>
             </tr>
           ))}
+          {(
+            [
+              ['deck_connection', 'Spant – dek'],
+              ['bottom_connection', 'Spant – bodem'],
+            ] as const
+          ).map(([key, label]) => (
+            <tr key={key}>
+              <td>{label}</td>
+              <td colSpan={2}>
+                <select
+                  aria-label={label}
+                  value={p[key]}
+                  disabled={busy}
+                  onChange={(e) => set({ [key]: e.target.value as ConnectionType })}
+                >
+                  {CONNECTIONS.map(([v, l]) => (
+                    <option key={v} value={v}>
+                      {l}
+                    </option>
+                  ))}
+                </select>
+              </td>
+            </tr>
+          ))}
+          <tr>
+            <td>Knieplaat arm</td>
+            <td colSpan={2}>
+              <select
+                aria-label="Knieplaat arm"
+                value={p.bracket_arm_factor}
+                disabled={busy}
+                onChange={(e) => set({ bracket_arm_factor: Number(e.target.value) })}
+              >
+                {[2, 2.5, 3, 3.5, 4].map((f) => (
+                  <option key={f} value={f}>
+                    {f} × profielhoogte
+                  </option>
+                ))}
+              </select>
+            </td>
+          </tr>
+          <ConnectionRanges
+            ranges={p.connection_ranges}
+            busy={busy}
+            onChange={(connection_ranges) => set({ connection_ranges })}
+          />
           <tr>
             <td>Webspant elke</td>
             <td colSpan={2}>
@@ -268,5 +323,108 @@ function StructureForm({
         · {structure.compute_ms.toFixed(0)} ms
       </div>
     </div>
+  );
+}
+
+export const CONNECTIONS: [ConnectionType, string][] = [
+  ['bracket', 'Knieplaat'],
+  ['continuous', 'Doorlopende ring'],
+  ['direct', 'Direct gelast'],
+];
+
+/** Other connection types for a range of frames (high-level parametric edit, ADR 021/022). */
+function ConnectionRanges({
+  ranges,
+  busy,
+  onChange,
+}: {
+  ranges: ConnectionRange[];
+  busy: boolean;
+  onChange: (r: ConnectionRange[]) => void;
+}) {
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [joint, setJoint] = useState<ConnectionRange['joint']>('deck');
+  const [type, setType] = useState<ConnectionType>('continuous');
+  const label = (t: ConnectionType) => CONNECTIONS.find(([v]) => v === t)?.[1] ?? t;
+  return (
+    <>
+      {ranges.map((r, i) => (
+        <tr key={i}>
+          <td className="muted">
+            Fr {r.from_frame}–{r.to_frame}
+          </td>
+          <td>
+            {r.joint === 'deck' ? 'dek' : 'bodem'}: {label(r.type).toLowerCase()}
+          </td>
+          <td>
+            <button
+              className="link"
+              disabled={busy}
+              onClick={() => onChange(ranges.filter((_, j) => j !== i))}
+            >
+              ×
+            </button>
+          </td>
+        </tr>
+      ))}
+      <tr>
+        <td>Bereik</td>
+        <td colSpan={2}>
+          <span className="range-row">
+            <input
+              className="num small-num"
+              aria-label="Van spant"
+              placeholder="van"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+            <input
+              className="num small-num"
+              aria-label="Tot spant"
+              placeholder="tot"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
+            <select
+              aria-label="Verbinding"
+              value={joint}
+              onChange={(e) => setJoint(e.target.value as ConnectionRange['joint'])}
+            >
+              <option value="deck">dek</option>
+              <option value="bottom">bodem</option>
+            </select>
+            <select
+              aria-label="Type"
+              value={type}
+              onChange={(e) => setType(e.target.value as ConnectionType)}
+            >
+              {CONNECTIONS.map(([v, l]) => (
+                <option key={v} value={v}>
+                  {l}
+                </option>
+              ))}
+            </select>
+            <button
+              className="link"
+              disabled={busy || !from || !to}
+              onClick={() => {
+                const a = Math.round(Number(from));
+                const b = Math.round(Number(to));
+                if (!Number.isFinite(a) || !Number.isFinite(b)) return;
+                onChange([
+                  ...ranges,
+                  { from_frame: Math.min(a, b), to_frame: Math.max(a, b), joint, type },
+                ]);
+                setFrom('');
+                setTo('');
+              }}
+            >
+              Toevoegen
+            </button>
+          </span>
+        </td>
+      </tr>
+    </>
   );
 }

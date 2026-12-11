@@ -32,6 +32,7 @@ from keel_schema import (
 from keel_geometry.analysis import is_closed
 from keel_geometry.slicing import TriMesh
 from keel_geometry.structure import geometry, superstructure
+from keel_geometry.structure.connections import expand
 from keel_geometry.structure.edits import Edits
 from keel_geometry.structure.edits import apply as apply_edits
 from keel_geometry.structure.glb import Node, write_glb
@@ -52,6 +53,8 @@ PALETTE: dict[MemberKind, tuple[float, float, float, float]] = {
     MemberKind.WALL_PLATE: (0.80, 0.80, 0.76, 0.25),
     MemberKind.DECK_BEAM: (0.75, 0.35, 0.20, 1.0),
     MemberKind.STIFFENER: (0.20, 0.55, 0.60, 1.0),
+    MemberKind.FLOOR: (0.36, 0.50, 0.66, 1.0),
+    MemberKind.BRACKET: (0.93, 0.76, 0.25, 1.0),
 }
 KINDS = list(PALETTE)
 
@@ -100,12 +103,17 @@ def geom_key(shell_id: str, p: MemberPlan) -> GeomKey:
         prof,
         p.side,
         p.ring_start_mm,
+        p.part,
+        p.split_deck,
+        p.split_bottom,
+        p.floor_top_z,
+        p.arm_mm,
     )
 
 
 _CACHE_SIZE = 5000
 # Bump when member geometry code changes, so cached meshes on disk are rebuilt.
-MEMBER_CACHE_VERSION = "2"
+MEMBER_CACHE_VERSION = "3"
 
 
 def mesh_key(key: GeomKey) -> str:
@@ -201,7 +209,14 @@ def build_all(
             buf = io.BytesIO()
             export_brep(solid, buf, binary=True, triangulation=False)
             brep = buf.getvalue()
-            batches = [todo[i::n] for i in range(n)]
+            # Contiguous runs by plane: the parts of one frame (ADR 022) share a section and
+            # its offsets, which each worker computes once (geometry._sections).
+            ordered = sorted(
+                todo,
+                key=lambda p: (p.plane.axis.value, p.plane.position_mm) if p.plane else ("", 0.0),
+            )
+            size = -(-len(ordered) // n)
+            batches = [ordered[i : i + size] for i in range(0, len(ordered), size)]
             futures = [_executor().submit(_build_batch, shell_id, brep, b) for b in batches if b]
             by_id = {g.id: g for f in futures for g in f.result()}
             results = [by_id[p.id] for p in todo]
@@ -265,6 +280,8 @@ def generate(
     plans, overridden, manual = apply_edits(
         plan(resolved, shell.bbox, grid_), edits, resolved, shell.bbox, grid_
     )
+    # Connections (ADR 022) split the edited frames into parts; a deleted part stays deleted.
+    plans = [p for p in expand(plans, resolved, shell.bbox) if p.id not in edits.deleted]
     plans = trim(orient(plans, resolved, shell.bbox, grid_), manual)
 
     solid = as_solid(shape)

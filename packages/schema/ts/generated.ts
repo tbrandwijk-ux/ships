@@ -11,7 +11,9 @@ export type MemberKind =
   | 'girder'
   | 'wall_plate'
   | 'deck_beam'
-  | 'stiffener';
+  | 'stiffener'
+  | 'floor'
+  | 'bracket';
 export type OperationAuthor = 'human' | 'ai';
 export type BodyKind = 'hull' | 'deckhouse';
 export type Material = 'steel' | 'aluminium';
@@ -19,6 +21,22 @@ export type Material = 'steel' | 'aluminium';
  * One side of a hand-placed member's bounding box (ADR 015).
  */
 export type Bound = 'from_frame' | 'to_frame' | 'y_min' | 'y_max' | 'z_min' | 'z_max';
+export type Joint = 'deck' | 'bottom';
+/**
+ * How an ordinary frame joins the deck beam (deck joint) or the floor (bottom joint),
+ * ADR 022.
+ */
+export type ConnectionType = 'bracket' | 'continuous' | 'direct';
+/**
+ * How an ordinary frame joins the deck beam (deck joint) or the floor (bottom joint),
+ * ADR 022.
+ */
+export type ConnectionType1 = 'bracket' | 'continuous' | 'direct';
+/**
+ * How an ordinary frame joins the deck beam (deck joint) or the floor (bottom joint),
+ * ADR 022.
+ */
+export type ConnectionType2 = 'bracket' | 'continuous' | 'direct';
 export type Material1 = 'steel' | 'aluminium';
 /**
  * Which side of the model surface the shell and deck plating lies on (ADR 010).
@@ -47,6 +65,8 @@ export interface Keel {
   BodyKind?: BodyKind;
   Bound?: Bound;
   BoundingBox?: BoundingBox;
+  ConnectionRange?: ConnectionRange;
+  ConnectionType?: ConnectionType;
   DeleteMember?: DeleteMember;
   Frame?: Frame;
   FrameTable?: FrameTable;
@@ -57,6 +77,7 @@ export interface Keel {
   GridView?: GridView;
   History?: History;
   HullFormat?: HullFormat;
+  Joint?: Joint;
   LongitudinalTable?: LongitudinalTable;
   Material?: Material;
   Member?: Member;
@@ -232,6 +253,15 @@ export interface Vec3 {
   y: number;
   z: number;
 }
+/**
+ * Another connection type for frames from_frame..to_frame (inclusive) at one joint.
+ */
+export interface ConnectionRange {
+  from_frame: number;
+  joint: Joint;
+  to_frame: number;
+  type: ConnectionType;
+}
 export interface DeleteMember {
   kind: 'delete_member';
   member_id: string;
@@ -269,9 +299,21 @@ export interface Zone {
  * ASSUMPTIONS for all defaults are listed in ADR 007.
  */
 export interface GeneratorParams {
+  bottom_connection: ConnectionType1;
+  /**
+   * Bracket arm length as a multiple of the frame profile height. Rule minimum is 2x (ICS large yachts 612.3); 2.5x is our ASSUMPTION.
+   */
+  bracket_arm_factor: number;
   bulkhead_frames: number[] | null;
   bulkhead_thickness_mm: number | null;
+  connection_ranges: ConnectionRange[];
+  deck_connection: ConnectionType2;
   deck_thickness_mm: number | null;
+  /**
+   * Height of the plate floors. None = girder height.
+   */
+  floor_height_mm: number | null;
+  floor_thickness_mm: number | null;
   /**
    * Catalogue designation.
    */

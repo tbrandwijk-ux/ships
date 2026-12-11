@@ -61,6 +61,13 @@ class MemberPlan:
     # measured inward from the shell's moulded line.
     side: int = 1
     ring_start_mm: float = 0.0
+    # Frame connections (ADR 022, connections.py): which part of a split frame ring this is,
+    # with the levels the geometry needs. None = the member as planned above.
+    part: str | None = None  # "side", "beam", "floor", "bracket_deck", "bracket_bottom"
+    split_deck: bool = False  # the ring is cut at the deck beam
+    split_bottom: bool = False  # the ring is cut at the floor top
+    floor_top_z: float | None = None
+    arm_mm: float | None = None
 
 
 @dataclass(frozen=True)
@@ -157,6 +164,12 @@ def resolve(
         # ASSUMPTION (ADR 017): deckhouses in the hull material unless set; steel hulls with
         # aluminium houses (common on yachts) are one parameter away.
         superstructure_material=params.superstructure_material or params.material,
+        deck_connection=params.deck_connection,
+        bottom_connection=params.bottom_connection,
+        connection_ranges=params.connection_ranges,
+        bracket_arm_factor=params.bracket_arm_factor,
+        floor_height_mm=params.floor_height_mm or girder_h,
+        floor_thickness_mm=params.floor_thickness_mm or bhd_t,
     )
 
 

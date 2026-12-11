@@ -1,4 +1,5 @@
-import type { Material, Profile, StructuralSystem } from '@keel/schema';
+import type { ConnectionType, Material, Profile, StructuralSystem } from '@keel/schema';
+import { CONNECTIONS } from './StructureCard';
 import { useState, type ReactNode } from 'react';
 import { reasons, type WizardAnswers } from '../wizard';
 import { Icon } from './Icons';
@@ -136,10 +137,24 @@ export function Wizard({
                   </select>
                 </Question>
               )}
-              <p className="wizard-later">
-                Verbindingen (knieplaten, wrangen, doorlopende ringen) komen hier als volgende vraag
-                bij.
-              </p>
+              {a.system === 'transverse' && (
+                <>
+                  <Question label="Spant aan dekbalk" why={why.deckConnection}>
+                    <Choice
+                      value={a.deckConnection}
+                      options={CONNECTIONS}
+                      onChange={(v) => set({ deckConnection: v as ConnectionType })}
+                    />
+                  </Question>
+                  <Question label="Spant aan wrang" why={why.bottomConnection}>
+                    <Choice
+                      value={a.bottomConnection}
+                      options={CONNECTIONS}
+                      onChange={(v) => set({ bottomConnection: v as ConnectionType })}
+                    />
+                  </Question>
+                </>
+              )}
             </>
           ) : (
             <>
