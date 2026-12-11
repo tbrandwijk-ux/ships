@@ -36,6 +36,10 @@ NAMES = {
 }
 
 
+# Members that can get lightening holes (ADR 024).
+HOLED = {MemberKind.FLOOR, MemberKind.WEB_FRAME}
+
+
 class EditError(ValueError):
     pass
 
@@ -278,6 +282,15 @@ def _overridden(
     if o.arm_mm is not None and p.kind is MemberKind.BRACKET:
         q = replace(q, arm_mm=o.arm_mm)
         fields.append("arm_mm")
+    if o.hole_diameter_mm is not None and p.kind in HOLED:
+        q = replace(q, hole_diameter_mm=o.hole_diameter_mm or None)
+        fields.append("hole_diameter_mm")
+    if o.hole_spacing_mm is not None and p.kind in HOLED:
+        q = replace(q, hole_spacing_mm=o.hole_spacing_mm)
+        fields.append("hole_spacing_mm")
+    if o.corner_radius_mm is not None and p.kind is MemberKind.WEB_FRAME:
+        q = replace(q, corner_radius_mm=o.corner_radius_mm or None)
+        fields.append("corner_radius_mm")
     if p.kind is MemberKind.FRAME:
         # Applied by connections.expand, which reads the override itself.
         fields += [f for f in ("deck_connection", "bottom_connection") if getattr(o, f)]

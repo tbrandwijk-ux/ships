@@ -1012,6 +1012,18 @@
           "default": null,
           "description": "Frames: how the frame joins the floor (ADR 022)."
         },
+        "corner_radius_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Web frames: radius of the inner corners."
+        },
         "deck_connection": {
           "anyOf": [
             {
@@ -1028,6 +1040,29 @@
           "anyOf": [
             {
               "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "hole_diameter_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Lightening holes."
+        },
+        "hole_spacing_mm": {
+          "anyOf": [
+            {
+              "type": "number"
             },
             {
               "type": "null"
@@ -1156,6 +1191,9 @@
         "source",
         "overridden",
         "arm_mm",
+        "hole_diameter_mm",
+        "hole_spacing_mm",
+        "corner_radius_mm",
         "deck_connection",
         "bottom_connection",
         "mesh_key"
@@ -1211,6 +1249,20 @@
           "default": null,
           "description": "Frames: connection to the floor, wins over ranges."
         },
+        "corner_radius_mm": {
+          "anyOf": [
+            {
+              "maximum": 5000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Web frames: inner corner radius; 0 = sharp."
+        },
         "deck_connection": {
           "anyOf": [
             {
@@ -1233,6 +1285,34 @@
             }
           ],
           "default": null
+        },
+        "hole_diameter_mm": {
+          "anyOf": [
+            {
+              "maximum": 2000,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Floors and web frames: lightening holes of this diameter; 0 = none."
+        },
+        "hole_spacing_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 10000,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Centre distance; None = 2.5 x diameter."
         },
         "material": {
           "anyOf": [
@@ -1319,7 +1399,10 @@
         "material",
         "arm_mm",
         "deck_connection",
-        "bottom_connection"
+        "bottom_connection",
+        "hole_diameter_mm",
+        "hole_spacing_mm",
+        "corner_radius_mm"
       ],
       "title": "MemberOverride",
       "type": "object"
