@@ -432,6 +432,42 @@
       "title": "BoundingBox",
       "type": "object"
     },
+    "ConnectionRange": {
+      "additionalProperties": false,
+      "description": "Another connection type for frames from_frame..to_frame (inclusive) at one joint.",
+      "properties": {
+        "from_frame": {
+          "type": "integer"
+        },
+        "joint": {
+          "$ref": "#/$defs/Joint"
+        },
+        "to_frame": {
+          "type": "integer"
+        },
+        "type": {
+          "$ref": "#/$defs/ConnectionType"
+        }
+      },
+      "required": [
+        "joint",
+        "type",
+        "from_frame",
+        "to_frame"
+      ],
+      "title": "ConnectionRange",
+      "type": "object"
+    },
+    "ConnectionType": {
+      "description": "How an ordinary frame joins the deck beam (deck joint) or the floor (bottom joint),\nADR 022.",
+      "enum": [
+        "bracket",
+        "continuous",
+        "direct"
+      ],
+      "title": "ConnectionType",
+      "type": "string"
+    },
     "DeleteMember": {
       "additionalProperties": false,
       "properties": {
@@ -493,6 +529,17 @@
       "additionalProperties": false,
       "description": "The ~10 parameters the deterministic generator needs. None = derive a default.\n\nASSUMPTIONS for all defaults are listed in ADR 007.",
       "properties": {
+        "bottom_connection": {
+          "$ref": "#/$defs/ConnectionType",
+          "default": "bracket"
+        },
+        "bracket_arm_factor": {
+          "default": 2.5,
+          "description": "Bracket arm length as a multiple of the frame profile height. Rule minimum is 2x (ICS large yachts 612.3); 2.5x is our ASSUMPTION.",
+          "maximum": 6.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
         "bulkhead_frames": {
           "anyOf": [
             {
@@ -519,7 +566,42 @@
           ],
           "default": null
         },
+        "connection_ranges": {
+          "items": {
+            "$ref": "#/$defs/ConnectionRange"
+          },
+          "type": "array"
+        },
+        "deck_connection": {
+          "$ref": "#/$defs/ConnectionType",
+          "default": "bracket"
+        },
         "deck_thickness_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "floor_height_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Height of the plate floors. None = girder height."
+        },
+        "floor_thickness_mm": {
           "anyOf": [
             {
               "exclusiveMinimum": 0,
@@ -666,7 +748,13 @@
         "bulkhead_thickness_mm",
         "plating_side",
         "turning_frame",
-        "superstructure_material"
+        "superstructure_material",
+        "deck_connection",
+        "bottom_connection",
+        "connection_ranges",
+        "bracket_arm_factor",
+        "floor_height_mm",
+        "floor_thickness_mm"
       ],
       "title": "GeneratorParams",
       "type": "object"
@@ -816,6 +904,14 @@
         "iges"
       ],
       "title": "HullFormat",
+      "type": "string"
+    },
+    "Joint": {
+      "enum": [
+        "deck",
+        "bottom"
+      ],
+      "title": "Joint",
       "type": "string"
     },
     "LongitudinalTable": {
@@ -1039,7 +1135,9 @@
         "girder",
         "wall_plate",
         "deck_beam",
-        "stiffener"
+        "stiffener",
+        "floor",
+        "bracket"
       ],
       "title": "MemberKind",
       "type": "string"
@@ -1947,6 +2045,12 @@
     "BoundingBox": {
       "$ref": "#/$defs/BoundingBox"
     },
+    "ConnectionRange": {
+      "$ref": "#/$defs/ConnectionRange"
+    },
+    "ConnectionType": {
+      "$ref": "#/$defs/ConnectionType"
+    },
     "DeleteMember": {
       "$ref": "#/$defs/DeleteMember"
     },
@@ -1976,6 +2080,9 @@
     },
     "HullFormat": {
       "$ref": "#/$defs/HullFormat"
+    },
+    "Joint": {
+      "$ref": "#/$defs/Joint"
     },
     "LongitudinalTable": {
       "$ref": "#/$defs/LongitudinalTable"

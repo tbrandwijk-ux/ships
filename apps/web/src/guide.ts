@@ -46,7 +46,7 @@ export const ROUTE: RouteStep[] = [
       { label: 'Materiaal romp en opbouw', ready: true },
       { label: 'Spantsysteem, spantafstand en webspanten', ready: true },
       { label: 'Profielen', ready: true },
-      { label: 'Verbindingen (knieplaten, wrangen)', ready: false },
+      { label: 'Verbindingen (knieplaten, wrangen)', ready: true },
     ],
   },
   {
@@ -58,7 +58,7 @@ export const ROUTE: RouteStep[] = [
       { label: 'Huid- en dekplaten met dikte', ready: true },
       { label: 'Schotten, spanten en webspanten', ready: true },
       { label: 'Langsspanten en zaathouten', ready: true },
-      { label: 'Verbindingen: knieplaat, webframe of direct (dek, huid, tanktop)', ready: false },
+      { label: 'Wrangen, dekbalken en knieplaten; per spantbereik aan te passen', ready: true },
       { label: 'Zelf platen en verstijvers plaatsen', ready: true },
       { label: 'Profielen en materiaal', ready: true },
     ],

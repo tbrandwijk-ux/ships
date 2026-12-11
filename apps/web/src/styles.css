@@ -980,3 +980,12 @@ input.list {
 .sep-flex {
   flex: 1;
 }
+.range-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.dialog input.small-num {
+  width: 52px;
+}

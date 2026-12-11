@@ -197,6 +197,29 @@ class StructuralSystem(StrEnum):
     LONGITUDINAL = "longitudinal"  # longitudinals, web frames every n, no ordinary frames
 
 
+class ConnectionType(StrEnum):
+    """How an ordinary frame joins the deck beam (deck joint) or the floor (bottom joint),
+    ADR 022."""
+
+    BRACKET = "bracket"  # separate members joined by a knee plate
+    CONTINUOUS = "continuous"  # one continuous ring, as a web frame
+    DIRECT = "direct"  # separate members, butt-welded, no bracket
+
+
+class Joint(StrEnum):
+    DECK = "deck"  # frame to deck beam
+    BOTTOM = "bottom"  # frame to floor / tank top
+
+
+class ConnectionRange(_Model):
+    """Another connection type for frames from_frame..to_frame (inclusive) at one joint."""
+
+    joint: Joint
+    type: ConnectionType
+    from_frame: int
+    to_frame: int
+
+
 class ProfileType(StrEnum):
     HP = "HP"  # bulb flat
     L = "L"  # angle
@@ -226,6 +249,8 @@ class MemberKind(StrEnum):
     WALL_PLATE = "wall_plate"  # deckhouse wall plating
     DECK_BEAM = "deck_beam"  # transverse beam under a deckhouse deck
     STIFFENER = "stiffener"  # deckhouse wall stiffener
+    FLOOR = "floor"  # plate floor: bottom part of a frame ring, up to the tank top (ADR 022)
+    BRACKET = "bracket"  # knee plate joining two members, e.g. frame to deck beam (ADR 022)
 
 
 class PlaneAxis(StrEnum):
@@ -317,6 +342,22 @@ class GeneratorParams(_Model):
     superstructure_material: Material | None = Field(
         default=None, description="Material of the deckhouses. None = same as the hull."
     )
+    # Frame connections (ADR 022). Defaults follow MGN 628 Part 4 (4.4.1,
+    # 4.8.4, 4.12.1): plate floors at every frame, frames bracketed to beams and floors.
+    deck_connection: ConnectionType = ConnectionType.BRACKET
+    bottom_connection: ConnectionType = ConnectionType.BRACKET
+    connection_ranges: list[ConnectionRange] = Field(default_factory=list)
+    bracket_arm_factor: float = Field(
+        default=2.5,
+        ge=1.0,
+        le=6.0,
+        description="Bracket arm length as a multiple of the frame profile height. Rule "
+        "minimum is 2x (ICS large yachts 612.3); 2.5x is our ASSUMPTION.",
+    )
+    floor_height_mm: float | None = Field(
+        default=None, gt=0, description="Height of the plate floors. None = girder height."
+    )
+    floor_thickness_mm: float | None = Field(default=None, gt=0)
 
 
 class BodyKind(StrEnum):

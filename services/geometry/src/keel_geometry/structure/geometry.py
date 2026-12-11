@@ -67,6 +67,29 @@ class MemberGeometry:
     mesh_only: int = 0  # face pieces that are display meshes, not solids
 
 
+# Per process: the last sections and their offsets, so the parts of one frame (side, beam,
+# floor, brackets; ADR 022) section the hull once.
+_SECTIONS: dict[tuple[int, str, float], list[Face]] = {}
+_OFFSETS: dict[tuple[int, int], _Offsets] = {}
+
+
+def _sections(solid: Shape, axis: str, position: float) -> list[Face]:
+    key = (id(solid), axis, round(position, 3))
+    if key not in _SECTIONS:
+        if len(_SECTIONS) > 32:
+            _SECTIONS.clear()
+            _OFFSETS.clear()
+        _SECTIONS[key] = _plane_faces(solid, axis, position)
+    return _SECTIONS[key]
+
+
+def _offsets(face: Face) -> _Offsets:
+    key = (id(face), 0)
+    if key not in _OFFSETS:
+        _OFFSETS[key] = _Offsets(face)
+    return _OFFSETS[key]
+
+
 def _plane_faces(solid: Shape, axis: str, position: float) -> list[Face]:
     n = _AXES[axis]
     origin = tuple(position * c for c in n)
@@ -168,7 +191,7 @@ class _Layer:
 
 def _layers(face: Face, p: MemberPlan) -> list[_Layer]:
     start = p.ring_start_mm
-    off = _Offsets(face)
+    off = _offsets(face)
     if p.profile is not None:
         prof = p.profile
         h, tw = prof.height_mm, prof.web_thickness_mm
@@ -231,16 +254,113 @@ def _cut(shape: Shape, p: MemberPlan) -> Shape:
     return shape
 
 
+def _box(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float) -> Shape:
+    return Location((x0, y0, z0)) * Box(
+        x1 - x0, y1 - y0, z1 - z0, align=(Align.MIN, Align.MIN, Align.MIN)
+    )
+
+
+def _zband(shape: Shape, z0: float, z1: float) -> list[Face]:
+    """The faces of a planar (x = const) shape between two heights."""
+    if z1 <= z0:
+        return []
+    bb = shape.bounding_box()
+    return list((shape & _box(bb.min.X - 1, bb.max.X + 1, -_BIG, _BIG, z0, z1)).faces())
+
+
+def _half_breadth(region: Face, z: float, sign: int) -> float | None:
+    """Outermost |y| of a planar region at height z on one side (None: nothing there)."""
+    bb = region.bounding_box()
+    y0, y1 = (0.0, _BIG) if sign > 0 else (-_BIG, 0.0)
+    cut = region & _box(bb.min.X - 1, bb.max.X + 1, y0, y1, z - 2, z + 2)
+    if not cut.faces():
+        return None
+    cb = cut.bounding_box()
+    return float(cb.max.Y) if sign > 0 else float(-cb.min.Y)
+
+
+def _polygon(x: float, pts: list[tuple[float, float]]) -> Face:
+    return Face(Wire.make_polygon([Vector(x, y, z) for y, z in pts], close=True))
+
+
+def _connection_layers(face: Face, p: MemberPlan) -> list[_Layer]:
+    """Parts of a split frame ring (ADR 022, connections.py), in the moulded plane."""
+    h = p.ring_depth_mm or 100.0
+    x = face.center().X
+    bb = face.bounding_box()
+    # Deck height at the ship's side: highest point of the section outboard of 85 % beam.
+    side_cut = face & _box(x - 1, x + 1, 0.85 * bb.max.Y, _BIG, -_BIG, _BIG)
+    z_side = side_cut.bounding_box().max.Z if side_cut.faces() else bb.max.Z
+    z_beam = z_side - p.ring_start_mm - h  # underside of the deck beam at the side
+    z_floor = p.floor_top_z if p.floor_top_z is not None else bb.min.Z
+    z_lo = z_floor if p.split_bottom else -_BIG
+    z_hi = z_beam if p.split_deck else _BIG
+    t = p.thickness_mm or 10.0
+
+    if p.part in ("side", "beam"):
+        lo_z, hi_z = (z_lo, z_hi) if p.part == "side" else (z_beam, _BIG)
+        return [
+            _Layer(f, layer.lo, layer.hi, layer.web)
+            for layer in _layers(face, p)
+            for f in _zband(layer.face, lo_z, hi_z)
+        ]
+    if p.part == "floor":
+        lo, hi = _interval(p.side, t)
+        return [_Layer(f, lo, hi, True) for f in _zband(face, -_BIG, z_floor)]
+
+    # Brackets: the corner between two members, cut off by a straight free edge, inside the
+    # ring's inner boundary (so the bracket meets both members' inner edges).
+    inner = _offsets(face).at(p.ring_start_mm + h)
+    if inner is None or p.arm_mm is None:
+        return []
+    region = Face(inner[0])
+    a = p.arm_mm
+    lo, hi = _interval(p.side, t)
+    out: list[_Layer] = []
+    for sign in (1, -1):
+        if p.part == "bracket_deck":
+            yc, yb = (
+                _half_breadth(region, z_beam - 5, sign),
+                _half_breadth(region, z_beam - a, sign),
+            )
+            if yc is None or yb is None:
+                continue
+            pts = [
+                (yb, z_beam - a),
+                (yc - a, z_beam),
+                (yc - a, z_beam + h + 200),
+                (yb + 2000, z_beam + h + 200),
+                (yb + 2000, z_beam - a),
+            ]
+        else:
+            yc, yb = (
+                _half_breadth(region, z_floor + 5, sign),
+                _half_breadth(region, z_floor + a, sign),
+            )
+            if yc is None or yb is None:
+                continue
+            pts = [
+                (yc - a, z_floor),
+                (yb, z_floor + a),
+                (yb + 2000, z_floor + a),
+                (yb + 2000, z_floor),
+            ]
+        q = _polygon(x, [(sign * y, z) for y, z in pts])
+        out += [_Layer(f, lo, hi, True) for f in (region & q).faces()]
+    return out
+
+
 def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape] | None:
     """(moulded area, member solid) or None when the plane misses the shell."""
     assert p.plane is not None
-    faces = _plane_faces(solid, p.plane.axis.value, p.plane.position_mm)
+    faces = _sections(solid, p.plane.axis.value, p.plane.position_mm)
     if not faces:
         return None
     normal = Vector(*_AXES[p.plane.axis.value])
     area = 0.0
     parts: list[Solid] = []
-    for layer in (layer for f in faces for layer in _layers(f, p)):
+    split = _connection_layers if p.part is not None else _layers
+    for layer in (layer for f in faces for layer in split(f, p)):
         # Clip the planar face, then extrude: far cheaper than clipping solids.
         for clipped in _cut(_clip(layer.face, p), p).faces():
             if layer.web:
