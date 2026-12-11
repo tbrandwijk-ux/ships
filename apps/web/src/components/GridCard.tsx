@@ -20,7 +20,7 @@ export function GridCard({
   return (
     <div className="card">
       <div className="card-title row">
-        <span>Grid</span>
+        <span>Raster</span>
         <label className="toggle">
           <input type="checkbox" checked={visible} onChange={onToggle} /> tonen
         </label>

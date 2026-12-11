@@ -17,7 +17,7 @@ function op(seq: number, kind: string, params: Record<string, unknown>, extra = 
   } as Operation;
 }
 
-const web = { id: 'web:22', name: 'Webspant 22', kind: 'web_frame' } as Member;
+const web = { id: 'web:22', name: 'Webspant 22 +120', kind: 'web_frame' } as Member;
 
 describe('toFeatures', () => {
   it('turns the operation log into readable features', () => {

@@ -586,7 +586,8 @@ select {
   border-radius: 0;
   min-width: 0;
 }
-.dialog .card.member > .card-title > .link {
+.dialog .card.member > .card-title,
+.dialog .card > .card-title:first-child:not(.row) {
   display: none;
 }
 
@@ -689,4 +690,122 @@ input.list {
   background: #e3edf7;
   color: #1c4f7c;
   font-size: 12px;
+}
+
+/* Guided workflow (ADR 019). */
+.tool-group {
+  font-size: 11px;
+  color: #9aa5b1;
+  margin: 0 2px 0 4px;
+  white-space: nowrap;
+}
+.tool-text {
+  font-size: 13px;
+}
+.icon-tool {
+  padding: 0 8px;
+}
+.steps {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #e1e6eb;
+  border-radius: 20px;
+  box-shadow: 0 2px 8px rgba(31, 41, 51, 0.08);
+}
+.step button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 16px;
+  background: none;
+  padding: 4px 12px 4px 4px;
+  color: #7b8794;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.step button:hover {
+  background: #f1f4f7;
+}
+.step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e8edf2;
+  font-size: 12px;
+  font-weight: 600;
+}
+.step.done button {
+  color: #2f8f4e;
+}
+.step.done .step-num {
+  background: #dff3e6;
+}
+.step.current button {
+  background: #3e7cb1;
+  color: #fff;
+}
+.step.current .step-num {
+  background: #fff;
+  color: #3e7cb1;
+}
+.statusbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 30px;
+  padding: 0 12px;
+  background: rgba(255, 255, 255, 0.92);
+  border-top: 1px solid #e1e6eb;
+  font-size: 13px;
+}
+.status-hint {
+  flex: 1;
+  color: #1f2933;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.status-mouse {
+  color: #9aa5b1;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.view .bottom {
+  bottom: 44px;
+}
+.tree-fold {
+  width: 100%;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.tree-fold-hint {
+  margin-left: auto;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  color: #9aa5b1;
+}
+.tree-section.parts {
+  flex: 0 0 auto;
+}
+.tree-section.parts.open {
+  flex: 1 1 45%;
 }

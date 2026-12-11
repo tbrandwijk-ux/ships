@@ -1,4 +1,4 @@
-import { Bounds, GizmoHelper, GizmoViewcube, Grid, OrbitControls } from '@react-three/drei';
+import { Bounds, GizmoHelper, GizmoViewcube, OrbitControls } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
 import { Suspense, useMemo } from 'react';
 import * as THREE from 'three';
@@ -61,15 +61,6 @@ export function Viewport({
       style={{ background: 'linear-gradient(#fbfcfd, #dfe5eb)' }}
     >
       <Studio />
-      <Grid
-        rotation={[Math.PI / 2, 0, 0]}
-        infiniteGrid
-        cellSize={1}
-        sectionSize={10}
-        cellColor="#dde3e8"
-        sectionColor="#bcc6cf"
-        fadeDistance={600}
-      />
       {meshUrl && (
         <Suspense fallback={null}>
           <Bounds key={meshUrl} fit clip observe margin={1.2}>

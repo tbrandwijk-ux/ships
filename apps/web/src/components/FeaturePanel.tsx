@@ -54,6 +54,8 @@ export function FeaturePanel({
 }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [dropAt, setDropAt] = useState<number | null>(null);
+  // The parts list is folded away until asked for: less on screen at once.
+  const [partsOpen, setPartsOpen] = useState(false);
   const d = mainDimensions(shell.bbox);
   const toggle = (k: string) =>
     setOpen((s) => {
@@ -111,7 +113,7 @@ export function FeaturePanel({
         </div>
         {base('shell', 'hull', 'Romp', metres(d.length))}
         {base('grid', 'grid', 'Raster')}
-        {base('structure', 'generate', 'Genereren')}
+        {base('structure', 'generate', 'Constructie')}
         {head === 0 && bar}
         {features.map((f) => (
           <div key={f.seq} className={dropAt === f.seq ? 'drop-target' : undefined}>
@@ -145,7 +147,8 @@ export function FeaturePanel({
         ))}
         {features.length === 0 && (
           <p className="tree-empty">
-            Nog geen bewerkingen. Alles wat je wijzigt of plaatst verschijnt hier als feature.
+            Nog geen eigen wijzigingen. Alles wat je verandert of toevoegt komt hier onder elkaar,
+            zodat je altijd terug kunt.
           </p>
         )}
         {after.length > 0 && (
@@ -153,56 +156,62 @@ export function FeaturePanel({
         )}
       </section>
 
-      <section className="tree-section parts">
-        <div className="tree-heading">
-          Onderdelen <span className="tree-count">{members.length}</span>
-        </div>
-        <div className="tree-row">
-          <span className="tree-icon">
-            <Icon name="structure" size={15} />
-          </span>
-          <span className="tree-label">Constructie</span>
-          <Eye on={showStructure} label="Constructie" onClick={onToggleStructure} />
-        </div>
-        {partGroups(members).map((g) => {
-          const kindOff = hiddenKinds.has(g.kind);
-          return (
-            <div key={g.kind}>
-              <div className={`tree-row group${kindOff ? ' off' : ''}`}>
-                <button className="tree-toggle" onClick={() => toggle(g.kind)}>
-                  <span className="tree-icon">{open.has(g.kind) ? '▾' : '▸'}</span>
-                  <span className="tree-label">{g.label}</span>
-                  <span className="tree-extra">{g.members.length}</span>
-                </button>
-                <Eye on={!kindOff} label={g.label} onClick={() => onToggleKind(g.kind)} />
-              </div>
-              {open.has(g.kind) &&
-                g.members.map((m) => {
-                  const off = kindOff || hidden.has(m.id);
-                  return (
-                    <div
-                      key={m.id}
-                      className={`tree-row member-row${m.id === selected ? ' active' : ''}${
-                        off ? ' off' : ''
-                      }`}
-                      onContextMenu={(e) => {
-                        e.preventDefault();
-                        onMemberMenu(m, e);
-                      }}
-                    >
-                      <button className="tree-toggle" onClick={() => onSelect(m.id)}>
-                        <span className="tree-label">{m.name}</span>
-                        {(m.overridden.length > 0 || m.source === 'manual') && (
-                          <span className="tree-extra">✎</span>
-                        )}
-                      </button>
-                      <Eye on={!off} label={m.name} onClick={() => onToggleMember(m.id)} />
-                    </div>
-                  );
-                })}
+      <section className={`tree-section parts${partsOpen ? ' open' : ''}`}>
+        <button className="tree-heading tree-fold" onClick={() => setPartsOpen(!partsOpen)}>
+          <span>{partsOpen ? '▾' : '▸'}</span> Onderdelen{' '}
+          <span className="tree-count">{members.length}</span>
+          <span className="tree-fold-hint">{partsOpen ? '' : 'tonen, verbergen'}</span>
+        </button>
+        {partsOpen && (
+          <>
+            <div className="tree-row">
+              <span className="tree-icon">
+                <Icon name="structure" size={15} />
+              </span>
+              <span className="tree-label">Constructie</span>
+              <Eye on={showStructure} label="Constructie" onClick={onToggleStructure} />
             </div>
-          );
-        })}
+            {partGroups(members).map((g) => {
+              const kindOff = hiddenKinds.has(g.kind);
+              return (
+                <div key={g.kind}>
+                  <div className={`tree-row group${kindOff ? ' off' : ''}`}>
+                    <button className="tree-toggle" onClick={() => toggle(g.kind)}>
+                      <span className="tree-icon">{open.has(g.kind) ? '▾' : '▸'}</span>
+                      <span className="tree-label">{g.label}</span>
+                      <span className="tree-extra">{g.members.length}</span>
+                    </button>
+                    <Eye on={!kindOff} label={g.label} onClick={() => onToggleKind(g.kind)} />
+                  </div>
+                  {open.has(g.kind) &&
+                    g.members.map((m) => {
+                      const off = kindOff || hidden.has(m.id);
+                      return (
+                        <div
+                          key={m.id}
+                          className={`tree-row member-row${m.id === selected ? ' active' : ''}${
+                            off ? ' off' : ''
+                          }`}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            onMemberMenu(m, e);
+                          }}
+                        >
+                          <button className="tree-toggle" onClick={() => onSelect(m.id)}>
+                            <span className="tree-label">{m.name}</span>
+                            {(m.overridden.length > 0 || m.source === 'manual') && (
+                              <span className="tree-extra">✎</span>
+                            )}
+                          </button>
+                          <Eye on={!off} label={m.name} onClick={() => onToggleMember(m.id)} />
+                        </div>
+                      );
+                    })}
+                </div>
+              );
+            })}
+          </>
+        )}
       </section>
     </nav>
   );
