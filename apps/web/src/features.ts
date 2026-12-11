@@ -35,6 +35,12 @@ function changeText(key: string, v: unknown): string {
       return `t ${n}`;
     case 'web_height_mm':
       return `h ${n}`;
+    case 'arm_mm':
+      return `arm ${n}`;
+    case 'hole_diameter_mm':
+      return n ? `gaten Ø${n}` : 'geen gaten';
+    case 'corner_radius_mm':
+      return `R ${n}`;
     default:
       return String(v);
   }
@@ -123,6 +129,35 @@ export function toFeatures(ops: Operation[], members: Member[]): Feature[] {
             detail: [...new Set(changes)].join(', '),
             icon: 'edit',
             target: { kind: 'member', id },
+          };
+        }
+        case 'copy_member_edits': {
+          const n = Array.isArray(p.targets) ? p.targets.length : 0;
+          return {
+            ...base,
+            label: `Kopie ${memberName(id, byId)}`,
+            detail: `naar ${n} ${n === 1 ? 'onderdeel' : 'onderdelen'}`,
+            icon: 'edit',
+            target: { kind: 'member', id },
+          };
+        }
+        case 'save_template':
+          return {
+            ...base,
+            label: `Template ${str(p.name)}`,
+            detail: memberName(id, byId),
+            icon: 'feature',
+            target: { kind: 'member', id },
+          };
+        case 'apply_template': {
+          const n = Array.isArray(p.targets) ? p.targets.length : 0;
+          const first = Array.isArray(p.targets) ? str(p.targets[0]) : '';
+          return {
+            ...base,
+            label: `Template ${str(p.name)}`,
+            detail: n === 1 ? memberName(first, byId) : `${n} onderdelen`,
+            icon: 'edit',
+            target: first ? { kind: 'member', id: first } : { kind: 'none' },
           };
         }
         case 'delete_member':

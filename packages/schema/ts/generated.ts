@@ -61,12 +61,14 @@ export interface Keel {
   AgentRequest?: AgentRequest;
   AgentStatus?: AgentStatus;
   AgentStep?: AgentStep;
+  ApplyTemplate?: ApplyTemplate;
   Body?: Body;
   BodyKind?: BodyKind;
   Bound?: Bound;
   BoundingBox?: BoundingBox;
   ConnectionRange?: ConnectionRange;
   ConnectionType?: ConnectionType;
+  CopyMemberEdits?: CopyMemberEdits;
   DeleteMember?: DeleteMember;
   Frame?: Frame;
   FrameTable?: FrameTable;
@@ -85,6 +87,7 @@ export interface Keel {
   MemberOverride?: MemberOverride;
   MemberPlane?: MemberPlane;
   MemberSource?: MemberSource1;
+  MemberTemplate?: MemberTemplate;
   Operation?: Operation;
   OperationAuthor?: OperationAuthor;
   OverrideMember?: OverrideMember;
@@ -98,6 +101,7 @@ export interface Keel {
   ResetGrid?: ResetGrid;
   RestoreMember?: RestoreMember;
   Rollback?: Rollback;
+  SaveTemplate?: SaveTemplate;
   SetFrameSpacing?: SetFrameSpacing;
   SetGeneratorParams?: SetGeneratorParams;
   SetLongitudinalSpacing?: SetLongitudinalSpacing;
@@ -224,6 +228,14 @@ export interface AgentStatus {
   reason: string | null;
   region: string | null;
 }
+export interface ApplyTemplate {
+  kind: 'apply_template';
+  name: string;
+  /**
+   * @minItems 1
+   */
+  targets: [string, ...string[]];
+}
 /**
  * A solid of the skin model, recognised as hull or deckhouse (ADR 017).
  */
@@ -261,6 +273,17 @@ export interface ConnectionRange {
   joint: Joint;
   to_frame: number;
   type: ConnectionType;
+}
+/**
+ * Copy one member's hand changes (not its place) to other members (ADR 025).
+ */
+export interface CopyMemberEdits {
+  kind: 'copy_member_edits';
+  member_id: string;
+  /**
+   * @minItems 1
+   */
+  targets: [string, ...string[]];
 }
 export interface DeleteMember {
   kind: 'delete_member';
@@ -530,6 +553,14 @@ export interface MemberOverride {
   thickness_mm: number | null;
   web_height_mm: number | null;
 }
+/**
+ * Named set of member changes, e.g. a frame detail to reuse.
+ */
+export interface MemberTemplate {
+  changes: MemberOverride;
+  member_kind: MemberKind;
+  name: string;
+}
 export interface OverrideMember {
   changes: MemberOverride;
   kind: 'override_member';
@@ -630,6 +661,15 @@ export interface Rollback {
   seq: number;
 }
 /**
+ * Save one member's hand changes (not its place) as a named template (ADR 025).
+ */
+export interface SaveTemplate {
+  kind: 'save_template';
+  member_id: string;
+  member_kind: MemberKind;
+  name: string;
+}
+/**
  * Change the frame spacing of one zone. The zone keeps its length as closely as a
  * whole number of frames allows; frames further from frame 0 are renumbered.
  */
@@ -674,4 +714,5 @@ export interface Structure {
    * Operation-log state this structure was generated for.
    */
   state_key: string;
+  templates: MemberTemplate[];
 }

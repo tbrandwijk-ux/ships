@@ -429,6 +429,7 @@ def generate(
         state_key=state_key,
         bodies=sup.bodies if solid is not None else [],
         references=sup.references if solid is not None else [],
+        templates=list(edits.templates.values()),
     )
     log.info("structure %s: %d members in %.0f ms", shell.id, len(members), structure.compute_ms)
     return structure, glb

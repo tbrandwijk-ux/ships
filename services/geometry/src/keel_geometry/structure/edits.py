@@ -19,6 +19,7 @@ from keel_schema import (
     MemberKind,
     MemberOverride,
     MemberPlane,
+    MemberTemplate,
     PlaneAxis,
 )
 
@@ -36,6 +37,7 @@ NAMES = {
 }
 
 
+PLACE_FIELDS = ("frame", "offset_mm", "position_mm")
 # Members that can get lightening holes (ADR 024).
 HOLED = {MemberKind.FLOOR, MemberKind.WEB_FRAME}
 
@@ -49,11 +51,37 @@ class Edits:
     overrides: dict[str, MemberOverride] = field(default_factory=dict)
     deleted: set[str] = field(default_factory=set)
     added: dict[str, AddMember] = field(default_factory=dict)
+    templates: dict[str, MemberTemplate] = field(default_factory=dict)
 
     def override(self, member_id: str, changes: MemberOverride) -> None:
         current = self.overrides.get(member_id, MemberOverride())
         merged = current.model_copy(update=changes.model_dump(exclude_none=True))
         self.overrides[member_id] = merged
+
+    def detail(self, member_id: str) -> MemberOverride:
+        """A member's hand changes without its place (frame, offset, position): what a copy
+        or a template carries (ADR 025)."""
+        o = self.overrides.get(member_id, MemberOverride())
+        return o.model_copy(update={f: None for f in PLACE_FIELDS})
+
+    def copy(self, member_id: str, targets: list[str]) -> None:
+        changes = self.detail(member_id)
+        for t in targets:
+            if t != member_id:
+                self.override(t, changes)
+
+    def save_template(self, name: str, member_id: str, kind: MemberKind) -> None:
+        changes = self.detail(member_id)
+        if not changes.model_dump(exclude_none=True):
+            raise EditError("This member has no changes to save as a template.")
+        self.templates[name] = MemberTemplate(name=name, member_kind=kind, changes=changes)
+
+    def apply_template(self, name: str, targets: list[str]) -> None:
+        t = self.templates.get(name)
+        if t is None:
+            raise EditError(f"Unknown template '{name}'.")
+        for target in targets:
+            self.override(target, t.changes)
 
     def restore(self, member_id: str) -> None:
         self.overrides.pop(member_id, None)
