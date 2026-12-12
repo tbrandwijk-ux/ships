@@ -46,6 +46,8 @@ import { GridCard } from './components/GridCard';
 import { ShellCard } from './components/ShellCard';
 import { mainDimensions, metres } from './format';
 import { Viewport } from './components/Viewport';
+import { SelectionBar } from './components/SelectionBar';
+import { mergeEdits } from './selection';
 
 export function App() {
   const [shell, setShell] = useState<Shell | null>(null);
@@ -77,6 +79,9 @@ export function App() {
   const [checked, setChecked] = useState<ReadonlySet<StepId>>(new Set());
   // Set-up wizard (ADR 021): opens by itself for a hull whose set-up was never done.
   const [wizard, setWizard] = useState(false);
+  // ADR 027: the full member card only on "Meer"; the side panel folds to a rail.
+  const [more, setMore] = useState(false);
+  const [panel, setPanel] = useState<'features' | 'parts' | null>(null);
 
   useEffect(() => {
     fetchAgentStatus()
@@ -246,6 +251,7 @@ export function App() {
   /** Open a member's dialog (from the model, the parts list or a feature). */
   function selectMember(id: string | null) {
     if (id && id !== selected) setOpenedAt(head);
+    if (id !== selected) setMore(false);
     setSelected(id);
   }
 
@@ -304,6 +310,7 @@ export function App() {
   function closeDialog() {
     setSelected(null);
     setNode(null);
+    setMore(false);
   }
 
   // Annuleren: undo whatever this dialog changed.
@@ -421,8 +428,21 @@ export function App() {
   // Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z or Ctrl+Y redo (not while typing in a field).
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      const tag = (e.target as HTMLElement).tagName;
+      if (
+        e.key === 'Escape' &&
+        tag !== 'INPUT' &&
+        tag !== 'SELECT' &&
+        selected &&
+        !place &&
+        !menu
+      ) {
+        if (more) setMore(false);
+        else setSelected(null);
+        return;
+      }
       if (!(e.ctrlKey || e.metaKey)) return;
-      if ((e.target as HTMLElement).tagName === 'INPUT') return;
+      if (tag === 'INPUT') return;
       const key = e.key.toLowerCase();
       if (key === 'z' && !e.shiftKey) {
         e.preventDefault();
@@ -477,7 +497,7 @@ export function App() {
 
   const d = shell ? mainDimensions(shell.bbox) : null;
   const dialogNode = member || place ? null : node;
-  const features = toFeatures(ops, structure?.members ?? []);
+  const features = mergeEdits(toFeatures(ops, structure?.members ?? []), head);
   const guide = steps(!!shell, checked);
   const current = guide.find((g) => g.state === 'current')?.id ?? null;
   const help = hint({
@@ -530,44 +550,75 @@ export function App() {
               disabled={busy || !h?.can_redo}
               iconOnly
             />
-            <span className="sep" />
-            <span className="tool-group">Automatisch</span>
             <Tool
-              label="Raster"
-              tip="Spantafstanden per zone en langsafstand"
-              icon="grid"
-              onClick={() => openNode('grid')}
-              on={dialogNode === 'grid'}
-              disabled={!grid}
+              label="Passend"
+              tip="Alles passend in beeld"
+              icon="fit"
+              onClick={() => setFit(fit + 1)}
+              iconOnly
             />
+            <span className="grow" />
             <Tool
-              label="Hoofdconstructie"
-              tip="Automatisch gegenereerde rompconstructie: materiaal, profielen, schotten"
+              label="Genereer"
+              tip="Automatische constructie: opzet, raster, hoofdconstructie, opbouw"
               icon="generate"
-              onClick={() => openNode('structure')}
-              on={dialogNode === 'structure'}
+              on={wizard || ['grid', 'structure', 'superstructure'].includes(dialogNode ?? '')}
               disabled={!grid}
+              onClick={(e) =>
+                setMenu({
+                  ...below(e),
+                  title: 'Genereer',
+                  items: [
+                    {
+                      label: 'Opzet (vragen)',
+                      icon: 'generate',
+                      onClick: () => {
+                        closeDialog();
+                        setWizard(true);
+                      },
+                    },
+                    { label: 'Raster', icon: 'grid', onClick: () => openNode('grid') },
+                    {
+                      label: 'Hoofdconstructie',
+                      icon: 'generate',
+                      onClick: () => openNode('structure'),
+                    },
+                    {
+                      label: 'Opbouw',
+                      icon: 'structure',
+                      onClick: () => openNode('superstructure'),
+                    },
+                  ],
+                })
+              }
             />
-            <span className="sep" />
-            <span className="tool-group">Zelf toevoegen</span>
             <Tool
-              label="Plaat"
-              tip="Plaat plaatsen: schot, dek of platform"
+              label="Plaatsen"
+              tip="Zelf een plaat of verstijver plaatsen"
               icon="plate"
-              onClick={() => startPlace('plate')}
-              on={place?.kind === 'plate'}
+              on={place != null}
               disabled={busy && !place}
+              onClick={(e) =>
+                place
+                  ? setPlace(null)
+                  : setMenu({
+                      ...below(e),
+                      title: 'Plaatsen',
+                      items: [
+                        {
+                          label: 'Plaat (schot, dek, platform)',
+                          icon: 'plate',
+                          onClick: () => startPlace('plate'),
+                        },
+                        {
+                          label: 'Verstijver (spant, langsspant)',
+                          icon: 'stiffener',
+                          onClick: () => startPlace('stiffener'),
+                        },
+                      ],
+                    })
+              }
             />
-            <Tool
-              label="Verstijver"
-              tip="Verstijver plaatsen: spant of langsspant"
-              icon="stiffener"
-              onClick={() => startPlace('stiffener')}
-              on={place?.kind === 'stiffener'}
-              disabled={busy && !place}
-            />
-            <span className="sep" />
-            <span className="tool-group">Bekijken</span>
             <Tool
               label="Doorsnede"
               tip="Doorsnede op een spant: toont de echte plaatdiktes"
@@ -589,19 +640,37 @@ export function App() {
                 <span className="muted small">x {Math.round(section)}</span>
               </span>
             )}
-            <Tool
-              label="Passend"
-              tip="Alles passend in beeld"
-              icon="fit"
-              onClick={() => setFit(fit + 1)}
-            />
           </>
         )}
         {(busy || generating) && <span className="spinner" aria-label="Bezig" />}
       </header>
       <div className="main">
-        {shell && (
+        {shell && !panel && (
+          <nav className="rail" aria-label="Panelen">
+            <button
+              className="rail-btn"
+              aria-label="Geschiedenis"
+              title="Geschiedenis: alle wijzigingen, terugrollen"
+              onClick={() => setPanel('features')}
+            >
+              <Icon name="history" />
+              {features.length > 0 && <span className="rail-count">{features.length}</span>}
+            </button>
+            <button
+              className="rail-btn"
+              aria-label="Onderdelen"
+              title="Onderdelen: zoeken, tonen en verbergen"
+              onClick={() => setPanel('parts')}
+            >
+              <Icon name="parts" />
+            </button>
+          </nav>
+        )}
+        {shell && panel && (
           <FeaturePanel
+            key={panel}
+            initialParts={panel === 'parts'}
+            onClose={() => setPanel(null)}
             shell={shell}
             features={features}
             head={head}
@@ -636,6 +705,18 @@ export function App() {
             moveAxis={moveAxis}
             onMove={onMove}
             fitSignal={fit}
+            selectionBar={
+              member && !place && !more ? (
+                <SelectionBar
+                  member={member}
+                  profiles={profiles}
+                  busy={busy}
+                  onOperation={(op) => void onOperation(op)}
+                  onMore={() => setMore(true)}
+                  onClose={() => setSelected(null)}
+                />
+              ) : null
+            }
             onMenu={(id, x, y) => {
               const m = structure?.members.find((o) => o.id === id);
               if (m) memberMenu(m, x, y);
@@ -663,11 +744,11 @@ export function App() {
               onClose={() => setPlace(null)}
             />
           )}
-          {!place && member && (
+          {!place && member && more && (
             <FeatureDialog
               title={member.name}
               icon={member.source === 'manual' ? 'plate' : 'edit'}
-              onOk={closeDialog}
+              onOk={() => setMore(false)}
               onCancel={() => void cancelDialog()}
             >
               <MemberCard
@@ -828,7 +909,7 @@ function Tool({
   label: string;
   tip: string;
   icon: IconName;
-  onClick: () => void;
+  onClick: (e: MouseEvent<HTMLButtonElement>) => void;
   on?: boolean;
   disabled?: boolean;
   iconOnly?: boolean;
@@ -845,4 +926,10 @@ function Tool({
       {!iconOnly && <span className="tool-text">{label}</span>}
     </button>
   );
+}
+
+/** Open a toolbar menu just under the button that was clicked. */
+function below(e: MouseEvent<HTMLButtonElement>): { x: number; y: number } {
+  const r = e.currentTarget.getBoundingClientRect();
+  return { x: r.left, y: r.bottom + 4 };
 }

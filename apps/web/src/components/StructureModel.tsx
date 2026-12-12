@@ -1,12 +1,14 @@
 import type { ThreeEvent } from '@react-three/fiber';
 import type { Member } from '@keel/schema';
-import { TransformControls } from '@react-three/drei';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Html, TransformControls } from '@react-three/drei';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { addEdges } from './Studio';
 
 const HIGHLIGHT = new THREE.Color('#ff3d71');
+/** Hover (ADR 027): a light tint towards this colour shows what a click would select. */
+const HOVER = new THREE.Color('#2f80d1');
 const UNCHECKED = '#b8c0c8';
 const CAP = '#2b3540';
 
@@ -114,6 +116,7 @@ export function StructureModel({
   onPick,
   onMenu,
   onError,
+  bar = null,
 }: {
   shellId: string;
   members: Member[];
@@ -129,7 +132,10 @@ export function StructureModel({
   /** Right click (without dragging) on a member: open its context menu at the cursor. */
   onMenu?: (id: string, clientX: number, clientY: number) => void;
   onError?: (message: string) => void;
+  /** Context bar shown next to the selected member (ADR 027). */
+  bar?: ReactNode;
 }) {
+  const [hovered, setHovered] = useState<string | null>(null);
   const object = useMemo(() => new THREE.Group(), []);
   const [version, setVersion] = useState(0);
   useEffect(() => {
@@ -189,8 +195,16 @@ export function StructureModel({
       if (id !== null && id === selected) m.color.copy(HIGHLIGHT);
       else if (colors) m.color.set((id !== null && colors.get(id)) || UNCHECKED);
       else m.color.copy(m.userData.baseColor as THREE.Color);
+      if (id !== null && id === hovered && id !== selected) m.color.lerp(HOVER, 0.45);
     });
-  }, [object, selected, colors, version]);
+  }, [object, selected, hovered, colors, version]);
+
+  useEffect(() => {
+    document.body.style.cursor = hovered ? 'pointer' : '';
+    return () => {
+      document.body.style.cursor = '';
+    };
+  }, [hovered]);
 
   // Gizmo anchor: centre of the selected member, in world (ship axes, metres).
   const selectedMesh = useMemo(() => {
@@ -249,6 +263,17 @@ export function StructureModel({
     onMenu(id, e.clientX, e.clientY);
   }
 
+  // Hover: the member a click would select, never while a button is held (orbit, drag).
+  function onPointerMove(e: ThreeEvent<PointerEvent>) {
+    if (e.buttons !== 0) return;
+    const hit =
+      e.intersections.find(
+        (i) => !((i.object as THREE.Mesh).material as THREE.Material).transparent,
+      ) ?? e.intersections[0];
+    const id = hit ? memberId(hit.object) : null;
+    if (id !== hovered) setHovered(id);
+  }
+
   function delta(): THREE.Vector3 {
     return proxy.current && anchor
       ? proxy.current.position.clone().sub(anchor)
@@ -263,9 +288,16 @@ export function StructureModel({
           onClick={onClick}
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
+          onPointerMove={onPointerMove}
+          onPointerOut={() => setHovered(null)}
           onPointerMissed={() => !onPick && onSelect(null)}
         />
       </group>
+      {anchor && selectedMesh && bar && (
+        <Html position={anchor} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+          <div className="selbar-anchor">{bar}</div>
+        </Html>
+      )}
       {anchor && moveAxis && selectedMesh && (
         <group
           ref={(g) => {
