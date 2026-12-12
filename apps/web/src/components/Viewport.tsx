@@ -1,6 +1,6 @@
 import { Bounds, GizmoHelper, GizmoViewcube, OrbitControls } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
-import { Suspense, useMemo } from 'react';
+import { Suspense, useMemo, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { GridLines } from './GridLines';
 import { HullModel } from './HullModel';
@@ -27,6 +27,7 @@ export function Viewport({
   onPick,
   onMenu,
   onError,
+  selectionBar = null,
 }: {
   meshUrl: string | null;
   gridLines: GridLine[] | null;
@@ -44,6 +45,8 @@ export function Viewport({
   onPick?: (point: { x: number; y: number; z: number }, memberIds: string[]) => void;
   onMenu?: (id: string, clientX: number, clientY: number) => void;
   onError?: (message: string) => void;
+  /** Context bar for the selected member, drawn next to it in the model (ADR 027). */
+  selectionBar?: ReactNode;
 }) {
   const clip = useMemo(
     () =>
@@ -89,6 +92,7 @@ export function Viewport({
             onMove={onMove}
             onPick={onPick}
             onMenu={onMenu}
+            bar={selectionBar}
           />
         </Suspense>
       )}

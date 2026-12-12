@@ -32,6 +32,8 @@ export function FeaturePanel({
   onToggleMember,
   onMemberMenu,
   onFeatureMenu,
+  initialParts = false,
+  onClose,
 }: {
   shell: Shell;
   features: Feature[];
@@ -52,11 +54,15 @@ export function FeaturePanel({
   onToggleMember: (id: string) => void;
   onMemberMenu: (m: Member, e: MouseEvent) => void;
   onFeatureMenu: (f: Feature, e: MouseEvent) => void;
+  /** Open with the parts list unfolded (from the rail's Onderdelen button). */
+  initialParts?: boolean;
+  /** Fold the panel back to the rail (ADR 027). */
+  onClose?: () => void;
 }) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [dropAt, setDropAt] = useState<number | null>(null);
   // The parts list is folded away until asked for: less on screen at once.
-  const [partsOpen, setPartsOpen] = useState(false);
+  const [partsOpen, setPartsOpen] = useState(initialParts);
   const d = mainDimensions(shell.bbox);
   const toggle = (k: string) =>
     setOpen((s) => {
@@ -109,8 +115,20 @@ export function FeaturePanel({
   return (
     <nav className="tree" aria-label="Features en onderdelen">
       <section className="tree-section features">
-        <div className="tree-heading">
-          Features <span className="tree-count">{features.length}</span>
+        <div className="tree-heading row">
+          <span>
+            Geschiedenis <span className="tree-count">{features.length}</span>
+          </span>
+          {onClose && (
+            <button
+              className="tree-close"
+              aria-label="Paneel inklappen"
+              title="Inklappen"
+              onClick={onClose}
+            >
+              <Icon name="close" size={13} />
+            </button>
+          )}
         </div>
         {base('shell', 'hull', 'Romp', metres(d.length))}
         {base('grid', 'grid', 'Raster')}

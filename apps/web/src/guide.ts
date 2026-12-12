@@ -149,8 +149,8 @@ export function hint(c: HintContext): string {
     } moet komen. Of typ de positie en druk op Plaatsen.`;
   if (c.member)
     return c.member.movable
-      ? `Sleep de pijl om ${c.member.name} te verplaatsen, of wijzig de maten in het venster. ✓ bevestigt, ✕ draait terug.`
-      : `Wijzig de maten van ${c.member.name} in het venster. ✓ bevestigt, ✕ draait terug.`;
+      ? `${c.member.name}: wijzig de maten in het balkje of sleep de pijl om te verplaatsen. Wijzigingen gelden direct, Ctrl+Z draait terug. Meer toont alle details.`
+      : `${c.member.name}: wijzig de maten in het balkje. Wijzigingen gelden direct, Ctrl+Z draait terug. Meer toont alle details.`;
   if (c.dialog === 'grid')
     return 'Controleer de spantafstand per zone en de langsafstand. De constructie volgt direct. ✓ als het klopt.';
   if (c.dialog === 'structure')
@@ -162,14 +162,14 @@ export function hint(c: HintContext): string {
   if (c.dialog === 'shell') return 'Gegevens van de ingelezen romp.';
   if (c.busy) return 'Constructie wordt bijgewerkt…';
   if (c.step === 'grid')
-    return 'Volgende stap: de opzet. Klik op Opzet en beantwoord een paar vragen over de constructie.';
+    return 'Volgende stap: de opzet. Klik op Opzet bovenaan en beantwoord een paar vragen over de constructie.';
   if (c.step === 'structure')
     return 'Volgende stap: controleer de automatisch gegenereerde hoofdconstructie. Klik op Hoofdconstructie.';
   if (c.step === 'superstructure')
     return 'Volgende stap: controleer de opbouw (dekhuizen). Klik op Opbouw.';
   if (c.step === null)
-    return 'Hoofdconstructie en opbouw zijn gecontroleerd. Pas aan waar nodig: klik een onderdeel, of voeg een Plaat of Verstijver toe.';
-  return 'Klik een onderdeel om het te wijzigen. Rechtsklik voor verbergen of isoleren. Plaat of Verstijver voegt zelf iets toe.';
+    return 'Hoofdconstructie en opbouw zijn gecontroleerd. Pas aan waar nodig: klik een onderdeel, of voeg zelf iets toe met Plaatsen.';
+  return 'Klik een onderdeel om het te wijzigen. Rechtsklik voor verbergen of isoleren. Plaatsen voegt zelf iets toe.';
 }
 
 const KEY = 'keel.checked.';

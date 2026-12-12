@@ -31,7 +31,7 @@ describe('hint', () => {
     expect(hint({ ...base, hasShell: false })).toMatch(/Laad een romp/);
     expect(hint({ ...base, step: 'grid' })).toMatch(/Opzet/);
     expect(hint({ ...base, member: { name: 'Spant 12', movable: true } })).toMatch(
-      /Sleep de pijl om Spant 12/,
+      /Spant 12: .*sleep de pijl/,
     );
     expect(hint({ ...base, place: { kind: 'plate', picking: false } })).toMatch(/plaat moet komen/);
     expect(hint({ ...base, place: { kind: 'plate', picking: true } })).toMatch(/grens/);

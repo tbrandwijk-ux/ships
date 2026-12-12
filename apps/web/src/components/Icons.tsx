@@ -32,6 +32,8 @@ const PATHS: Record<string, ReactElement> = {
   delete: <path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" />,
   restore: <path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5" />,
   feature: <circle cx={12} cy={12} r={3} />,
+  history: <path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2" />,
+  parts: <path d="M4 4h16v16H4zM4 10h16M10 10v10" />,
   eye: (
     <>
       <path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z" />
