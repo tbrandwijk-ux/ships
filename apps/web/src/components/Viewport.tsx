@@ -30,6 +30,7 @@ export function Viewport({
   selectionBar = null,
   marked = null,
   dragLabel,
+  onHoverPoint,
 }: {
   meshUrl: string | null;
   gridLines: GridLine[] | null;
@@ -51,6 +52,7 @@ export function Viewport({
   selectionBar?: ReactNode;
   marked?: ReadonlySet<string> | null;
   dragLabel?: (deltaMm: number) => string;
+  onHoverPoint?: (point: { x: number; y: number; z: number } | null) => void;
 }) {
   const clip = useMemo(
     () =>
@@ -99,6 +101,7 @@ export function Viewport({
             bar={selectionBar}
             marked={marked}
             dragLabel={dragLabel}
+            onHoverPoint={onHoverPoint}
           />
         </Suspense>
       )}

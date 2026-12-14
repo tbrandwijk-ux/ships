@@ -23,6 +23,7 @@ export function SelectionBar({
   scope = 'one',
   onScope,
   others = [],
+  onRange,
 }: {
   member: Member;
   profiles: Profile[];
@@ -36,6 +37,8 @@ export function SelectionBar({
   onScope?: (s: 'one' | 'all') => void;
   /** More selected members (Shift or double click, ADR 031): changes apply to all of them. */
   others?: string[];
+  /** Start "copy to a range" (ADR 032); only when the member has changes of its own. */
+  onRange?: () => void;
 }) {
   const override = (changes: Partial<MemberOverride>) =>
     onOperation(
@@ -218,6 +221,15 @@ export function SelectionBar({
         <button className="selbar-btn" onClick={onMore}>
           Meer
         </button>
+        {onRange && others.length === 0 && (
+          <button
+            className="selbar-btn"
+            title="Kopieer de wijzigingen van dit onderdeel naar een bereik spanten"
+            onClick={onRange}
+          >
+            Kopieer naar…
+          </button>
+        )}
         {member.overridden.length > 0 && others.length === 0 && (
           <button
             className="selbar-btn"

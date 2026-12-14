@@ -121,6 +121,7 @@ export function StructureModel({
   bar = null,
   marked = null,
   dragLabel,
+  onHoverPoint,
 }: {
   shellId: string;
   members: Member[];
@@ -143,6 +144,8 @@ export function StructureModel({
   marked?: ReadonlySet<string> | null;
   /** Live dimension while dragging the move arrow (ADR 031), from the drag in mm. */
   dragLabel?: (deltaMm: number) => string;
+  /** Range tools (ADR 032): the model point under the cursor, ship axes in mm. */
+  onHoverPoint?: (point: { x: number; y: number; z: number } | null) => void;
 }) {
   const [dragMm, setDragMm] = useState<number | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -288,6 +291,7 @@ export function StructureModel({
   // Hover: the member a click would select, never while a button is held (orbit, drag).
   function onPointerMove(e: ThreeEvent<PointerEvent>) {
     if (e.buttons !== 0) return;
+    onHoverPoint?.({ x: e.point.x * 1000, y: e.point.y * 1000, z: e.point.z * 1000 });
     const hit =
       e.intersections.find(
         (i) => !((i.object as THREE.Mesh).material as THREE.Material).transparent,
@@ -312,7 +316,10 @@ export function StructureModel({
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
           onPointerMove={onPointerMove}
-          onPointerOut={() => setHovered(null)}
+          onPointerOut={() => {
+            setHovered(null);
+            onHoverPoint?.(null);
+          }}
           onPointerMissed={() => !onPick && onSelect(null)}
         />
       </group>

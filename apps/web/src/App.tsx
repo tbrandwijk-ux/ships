@@ -48,6 +48,8 @@ import { ShellCard } from './components/ShellCard';
 import { mainDimensions, metres } from './format';
 import { Viewport } from './components/Viewport';
 import { SelectionBar } from './components/SelectionBar';
+import { RangeBar } from './components/RangeBar';
+import { copyTargets } from './copy';
 import { mergeEdits, moveLabel, ringOf, similarTo, snapToFrame } from './selection';
 
 export function App() {
@@ -87,6 +89,8 @@ export function App() {
   const [scope, setScope] = useState<'one' | 'all'>('one');
   // ADR 031: more members selected with Shift or a double click (the primary is `selected`).
   const [extra, setExtra] = useState<ReadonlySet<string>>(new Set());
+  // ADR 032: copy the selected member's changes to a range of frames picked in the model.
+  const [range, setRange] = useState<{ from: number | null; hover: number | null } | null>(null);
 
   useEffect(() => {
     fetchAgentStatus()
@@ -269,6 +273,7 @@ export function App() {
       setScope('one');
     }
     setExtra(new Set());
+    setRange(null);
     setSelected(id);
   }
 
@@ -563,9 +568,22 @@ export function App() {
     busy: busy || generating,
     wizard,
     progress,
+    range: range != null,
   });
   const similar = member ? similarTo(member, structure?.members ?? []) : [];
-  const marked = member && scope === 'all' && !place ? new Set(similar.map((m) => m.id)) : null;
+  const rangeEnd = range ? (range.hover ?? range.from) : null;
+  const rangeTargets =
+    member && range && rangeEnd != null
+      ? copyTargets(member, structure?.members ?? [], range.from ?? rangeEnd, rangeEnd)
+      : [];
+  const detailed = !!member?.overridden.some(
+    (f) => !['frame', 'offset_mm', 'position_mm'].includes(f),
+  );
+  /** Members tinted as going along: the copy range, all of the kind, or the extra selection. */
+  let marked: ReadonlySet<string> | null = null;
+  if (member && range) marked = new Set(rangeTargets);
+  else if (member && !place && scope === 'all') marked = new Set(similar.map((m) => m.id));
+  else if (member && !place && extra.size > 0) marked = extra;
   const shown = structure ? visibleMembers(structure.members, hidden, hiddenKinds) : [];
 
   return (
@@ -768,8 +786,24 @@ export function App() {
             onMove={onMove}
             fitSignal={fit}
             marked={marked}
+            onHoverPoint={
+              range
+                ? (pt) => {
+                    const f = pt ? snapToFrame(pt.x, frames) : null;
+                    setRange((r) => (r ? { ...r, hover: f ? f.frame : null } : r));
+                  }
+                : undefined
+            }
             selectionBar={
-              member && !place && !more ? (
+              member && range ? (
+                <RangeBar
+                  member={member}
+                  from={range.from}
+                  to={rangeEnd}
+                  count={rangeTargets.length}
+                  onCancel={() => setRange(null)}
+                />
+              ) : member && !place && !more ? (
                 <SelectionBar
                   member={member}
                   profiles={profiles}
@@ -781,6 +815,11 @@ export function App() {
                   scope={scope}
                   onScope={setScope}
                   others={[...extra]}
+                  onRange={
+                    member.frame != null && detailed
+                      ? () => setRange({ from: null, hover: null })
+                      : undefined
+                  }
                 />
               ) : null
             }
@@ -789,15 +828,37 @@ export function App() {
               if (m) memberMenu(m, x, y);
             }}
             onPick={
-              place
-                ? (p, ids) => {
-                    if (!place.picking)
-                      return setPlace({ ...place, position: pickPosition(p, place.axis, frames) });
-                    const next = withRef(place, structure?.members ?? [], ids);
-                    setPlaceError(typeof next === 'string' ? next : null);
-                    if (typeof next !== 'string') setPlace(next);
+              range && member
+                ? (pt) => {
+                    const f = snapToFrame(pt.x, frames);
+                    if (!f) return;
+                    if (range.from == null) return setRange({ from: f.frame, hover: f.frame });
+                    const targets = copyTargets(
+                      member,
+                      structure?.members ?? [],
+                      range.from,
+                      f.frame,
+                    );
+                    setRange(null);
+                    if (targets.length > 0)
+                      void onOperation({
+                        kind: 'copy_member_edits',
+                        member_id: member.id,
+                        targets: targets as [string, ...string[]],
+                      });
                   }
-                : undefined
+                : place
+                  ? (p, ids) => {
+                      if (!place.picking)
+                        return setPlace({
+                          ...place,
+                          position: pickPosition(p, place.axis, frames),
+                        });
+                      const next = withRef(place, structure?.members ?? [], ids);
+                      setPlaceError(typeof next === 'string' ? next : null);
+                      if (typeof next !== 'string') setPlace(next);
+                    }
+                  : undefined
             }
           />
           {place && (

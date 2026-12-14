@@ -1118,3 +1118,8 @@ input.list {
   font-weight: 600;
   white-space: nowrap;
 }
+.selbar-range {
+  margin: 0;
+  font-weight: 600;
+  color: #d9661f;
+}
