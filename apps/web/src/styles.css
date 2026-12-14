@@ -1069,3 +1069,9 @@ input.list {
 .next-step-label {
   font-weight: 600;
 }
+.wizard-pending {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 20px;
+}
