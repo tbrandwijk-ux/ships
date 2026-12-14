@@ -9,6 +9,8 @@ import { addEdges } from './Studio';
 const HIGHLIGHT = new THREE.Color('#ff3d71');
 /** Hover (ADR 027): a light tint towards this colour shows what a click would select. */
 const HOVER = new THREE.Color('#2f80d1');
+/** Members a change to "all of this kind" reaches (ADR 030). */
+const MARKED = new THREE.Color('#f0883e');
 const UNCHECKED = '#b8c0c8';
 const CAP = '#2b3540';
 
@@ -117,6 +119,7 @@ export function StructureModel({
   onMenu,
   onError,
   bar = null,
+  marked = null,
 }: {
   shellId: string;
   members: Member[];
@@ -134,6 +137,8 @@ export function StructureModel({
   onError?: (message: string) => void;
   /** Context bar shown next to the selected member (ADR 027). */
   bar?: ReactNode;
+  /** Members to tint as "goes along" with the selection. */
+  marked?: ReadonlySet<string> | null;
 }) {
   const [hovered, setHovered] = useState<string | null>(null);
   const object = useMemo(() => new THREE.Group(), []);
@@ -195,9 +200,10 @@ export function StructureModel({
       if (id !== null && id === selected) m.color.copy(HIGHLIGHT);
       else if (colors) m.color.set((id !== null && colors.get(id)) || UNCHECKED);
       else m.color.copy(m.userData.baseColor as THREE.Color);
+      if (id !== null && id !== selected && marked?.has(id)) m.color.lerp(MARKED, 0.6);
       if (id !== null && id === hovered && id !== selected) m.color.lerp(HOVER, 0.45);
     });
-  }, [object, selected, hovered, colors, version]);
+  }, [object, selected, hovered, marked, colors, version]);
 
   useEffect(() => {
     document.body.style.cursor = hovered ? 'pointer' : '';

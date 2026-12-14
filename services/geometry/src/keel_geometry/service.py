@@ -30,6 +30,7 @@ from keel_schema import (
     History,
     Operation,
     OperationAuthor,
+    OverrideKind,
     OverrideMember,
     ResetGrid,
     RestoreMember,
@@ -172,6 +173,10 @@ def _apply(state: VesselState, op: VesselOperation, bbox: BoundingBox) -> None:
         if op.changes.profile is not None:
             profiles.get(op.changes.profile)  # raises KeyError for unknown profiles
         state.edits.override(op.member_id, op.changes)
+    elif isinstance(op, OverrideKind):
+        if op.changes.profile is not None:
+            profiles.get(op.changes.profile)
+        state.edits.override_kind(op.member_kind, op.body, op.changes)
     elif isinstance(op, CopyMemberEdits):
         state.edits.copy(op.member_id, op.targets)
     elif isinstance(op, SaveTemplate):

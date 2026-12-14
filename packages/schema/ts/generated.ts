@@ -90,6 +90,7 @@ export interface Keel {
   MemberTemplate?: MemberTemplate;
   Operation?: Operation;
   OperationAuthor?: OperationAuthor;
+  OverrideKind?: OverrideKind;
   OverrideMember?: OverrideMember;
   PlaneAxis?: PlaneAxis;
   PlatingSide?: PlatingSide1;
@@ -574,6 +575,21 @@ export interface MemberTemplate {
   changes: MemberOverride;
   member_kind: MemberKind;
   name: string;
+}
+/**
+ * Hand changes to every member of one kind at once, e.g. all web frames 1200 mm high
+ * (ADR 030). Kept per kind (and body), so members generated later get them too. A later
+ * change to one member wins over it; it wins over earlier changes to single members.
+ * Place fields (frame, offset_mm, position_mm) are not allowed.
+ */
+export interface OverrideKind {
+  /**
+   * 'hull', 'house1'...; None = all.
+   */
+  body: string | null;
+  changes: MemberOverride;
+  kind: 'override_kind';
+  member_kind: MemberKind;
 }
 export interface OverrideMember {
   changes: MemberOverride;

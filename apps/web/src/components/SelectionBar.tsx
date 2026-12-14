@@ -4,6 +4,7 @@ import { FIELD_LABEL, keyFields, type KeyField } from '../selection';
 import { Icon } from './Icons';
 import { NO_CHANGE } from './MemberCard';
 import { SpacingInput } from './SpacingInput';
+import { kindLabel } from './StructureCard';
 
 /**
  * Context bar next to the selected member (ADR 027). Only the few fields used most; a change
@@ -17,6 +18,9 @@ export function SelectionBar({
   onOperation,
   onMore,
   onClose,
+  similar = 1,
+  scope = 'one',
+  onScope,
 }: {
   member: Member;
   profiles: Profile[];
@@ -24,13 +28,26 @@ export function SelectionBar({
   onOperation: (op: GridOp) => void;
   onMore: () => void;
   onClose: () => void;
+  /** How many members "Alle" reaches: same kind on the same body (ADR 030). */
+  similar?: number;
+  scope?: 'one' | 'all';
+  onScope?: (s: 'one' | 'all') => void;
 }) {
   const override = (changes: Partial<MemberOverride>) =>
-    onOperation({
-      kind: 'override_member',
-      member_id: member.id,
-      changes: { ...NO_CHANGE, ...changes },
-    });
+    onOperation(
+      scope === 'all'
+        ? {
+            kind: 'override_kind',
+            member_kind: member.kind,
+            body: member.body ?? 'hull',
+            changes: { ...NO_CHANGE, ...changes },
+          }
+        : {
+            kind: 'override_member',
+            member_id: member.id,
+            changes: { ...NO_CHANGE, ...changes },
+          },
+    );
   const fields = keyFields(member);
   const sameType = profiles.filter((p) => !member.profile || p.type === member.profile.type);
 
@@ -89,6 +106,27 @@ export function SelectionBar({
           <Icon name="close" size={14} />
         </button>
       </header>
+      {fields.length > 0 && similar > 1 && onScope && (
+        <div className="selbar-scope" role="radiogroup" aria-label="Wijziging geldt voor">
+          <button
+            role="radio"
+            aria-checked={scope === 'one'}
+            className={scope === 'one' ? 'on' : ''}
+            onClick={() => onScope('one')}
+          >
+            Alleen deze
+          </button>
+          <button
+            role="radio"
+            aria-checked={scope === 'all'}
+            className={scope === 'all' ? 'on' : ''}
+            title="Geldt ook voor onderdelen van deze soort die later worden gegenereerd"
+            onClick={() => onScope('all')}
+          >
+            Alle {kindLabel(member.kind).toLowerCase()} ({similar})
+          </button>
+        </div>
+      )}
       {fields.length > 0 ? (
         <div className="selbar-fields">
           {fields.map((f) => (

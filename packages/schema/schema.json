@@ -1635,6 +1635,43 @@
       "title": "OperationAuthor",
       "type": "string"
     },
+    "OverrideKind": {
+      "additionalProperties": false,
+      "description": "Hand changes to every member of one kind at once, e.g. all web frames 1200 mm high\n(ADR 030). Kept per kind (and body), so members generated later get them too. A later\nchange to one member wins over it; it wins over earlier changes to single members.\nPlace fields (frame, offset_mm, position_mm) are not allowed.",
+      "properties": {
+        "body": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "'hull', 'house1'...; None = all."
+        },
+        "changes": {
+          "$ref": "#/$defs/MemberOverride"
+        },
+        "kind": {
+          "const": "override_kind",
+          "default": "override_kind",
+          "type": "string"
+        },
+        "member_kind": {
+          "$ref": "#/$defs/MemberKind"
+        }
+      },
+      "required": [
+        "kind",
+        "member_kind",
+        "body",
+        "changes"
+      ],
+      "title": "OverrideKind",
+      "type": "object"
+    },
     "OverrideMember": {
       "additionalProperties": false,
       "properties": {
@@ -2477,6 +2514,9 @@
     },
     "OperationAuthor": {
       "$ref": "#/$defs/OperationAuthor"
+    },
+    "OverrideKind": {
+      "$ref": "#/$defs/OverrideKind"
     },
     "OverrideMember": {
       "$ref": "#/$defs/OverrideMember"

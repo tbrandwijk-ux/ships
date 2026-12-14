@@ -1,7 +1,7 @@
 import type { Member } from '@keel/schema';
 import { describe, expect, it } from 'vitest';
 import type { Feature } from './features';
-import { keyFields, mergeEdits } from './selection';
+import { keyFields, mergeEdits, similarTo } from './selection';
 
 const m = (o: Partial<Member>) =>
   ({
@@ -80,5 +80,15 @@ describe('mergeEdits', () => {
       2,
     );
     expect(out).toHaveLength(2);
+  });
+});
+
+describe('similarTo', () => {
+  it('finds members of the same kind on the same body', () => {
+    const a = m({ id: 'w1', kind: 'web_frame', body: 'hull' });
+    const b = m({ id: 'w2', kind: 'web_frame', body: null });
+    const c = m({ id: 's1', kind: 'stiffener', body: 'house1' });
+    const d = m({ id: 'w3', kind: 'web_frame', body: 'house1' });
+    expect(similarTo(a, [a, b, c, d]).map((x) => x.id)).toEqual(['w1', 'w2']);
   });
 });

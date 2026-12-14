@@ -84,3 +84,9 @@ export function mergeEdits(features: Feature[], head: number): Feature[] {
   }
   return out;
 }
+
+/** Members that "Alle van dit soort" reaches (ADR 030): same kind on the same body. */
+export function similarTo(m: Member, members: Member[]): Member[] {
+  const body = m.body ?? 'hull';
+  return members.filter((o) => o.kind === m.kind && (o.body ?? 'hull') === body);
+}
