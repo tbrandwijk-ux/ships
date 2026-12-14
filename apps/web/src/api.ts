@@ -13,6 +13,7 @@ import type {
   Operation,
   SetGeneratorParams,
   Structure,
+  StructureProgress,
   ResetGrid,
   SetFrameSpacing,
   SetLongitudinalSpacing,
@@ -95,11 +96,41 @@ export async function fetchDemoShell(fetchImpl: typeof fetch = fetch): Promise<S
   return json<Shell>(res);
 }
 
+export interface StructurePolling {
+  /** Called on every 202 answer: the structure is still being generated. */
+  onProgress?: (p: StructureProgress) => void;
+  /** Pause between polls, ms. */
+  intervalMs?: number;
+  /** Network failures tolerated in a row (e.g. the demo machine is starting). */
+  retries?: number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+/** The current structure. The server answers 202 with progress while it generates (ADR 028);
+ * this keeps asking until the structure is there, so no single request runs long. */
 export async function fetchStructure(
   shellId: string,
   fetchImpl: typeof fetch = fetch,
+  polling: StructurePolling = {},
 ): Promise<Structure> {
-  return json<Structure>(await fetchImpl(`/api/shells/${shellId}/structure`));
+  const { onProgress, intervalMs = 1000, retries = 3, sleep = wait } = polling;
+  let failures = 0;
+  for (;;) {
+    let res: Response;
+    try {
+      res = await fetchImpl(`/api/shells/${shellId}/structure`);
+    } catch (e) {
+      if (++failures > retries) throw e;
+      await sleep(intervalMs * 2 ** failures);
+      continue;
+    }
+    failures = 0;
+    if (res.status !== 202) return json<Structure>(res);
+    onProgress?.((await res.json()) as StructureProgress);
+    await sleep(intervalMs);
+  }
 }
 
 export async function undo(shellId: string, fetchImpl: typeof fetch = fetch): Promise<GridView> {

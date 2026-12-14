@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import logging
+import threading
 import time
 import uuid
 from collections import OrderedDict
+from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -36,6 +39,7 @@ from keel_schema import (
     SetLongitudinalSpacing,
     Shell,
     Structure,
+    StructureProgress,
     VesselOperation,
 )
 from pydantic import TypeAdapter
@@ -372,26 +376,93 @@ def operations(shell_id: str, store: ShellStore) -> list[Operation]:
     ]
 
 
+# One generation at a time: a second request for the same state waits for the first and
+# then finds it cached, instead of building the same members twice on a small machine.
+_generate_lock = threading.Lock()
+_progress: dict[str, tuple[int, int]] = {}
+
+
 def structure(shell_id: str, store: ShellStore, force: bool = False) -> Structure:
     """Current structure; regenerated whenever the operation-log state changed."""
     state = vessel_state(shell_id, store)
     cached = store.get_structure(shell_id)
     if cached is not None and cached.state_key == state.key and not force:
         return cached
-    shell = store.get(shell_id)
-    shape = _shape(shell_id, store)
-    result, glb = generate(
-        shell,
-        shape,
-        state.grid,
-        state.params,
-        state.edits,
-        state.key,
-        widest_x=_widest_x(shell_id, store),
-        cache_dir=member_cache_dir(shell_id, store),
-    )
-    store.save_structure(result, glb)
-    return result
+    with _generate_lock:
+        state = vessel_state(shell_id, store)
+        cached = store.get_structure(shell_id)
+        if cached is not None and cached.state_key == state.key and not force:
+            return cached
+        shell = store.get(shell_id)
+        shape = _shape(shell_id, store)
+        _progress[shell_id] = (0, 0)
+        try:
+            result, glb = generate(
+                shell,
+                shape,
+                state.grid,
+                state.params,
+                state.edits,
+                state.key,
+                widest_x=_widest_x(shell_id, store),
+                cache_dir=member_cache_dir(shell_id, store),
+                progress=lambda done, total: _progress.__setitem__(shell_id, (done, total)),
+            )
+            store.save_structure(result, glb)
+        finally:
+            _progress.pop(shell_id, None)
+        return result
+
+
+_jobs: dict[str, Future[Structure]] = {}
+_jobs_lock = threading.RLock()  # the done-callback can run inside the lock
+_runner = ThreadPoolExecutor(max_workers=2, thread_name_prefix="keel-structure")
+
+
+def structure_or_progress(
+    shell_id: str, store: ShellStore, wait_s: float = 20.0
+) -> Structure | StructureProgress:
+    """The structure if it is ready within ``wait_s``, else how far its generation is (ADR 028).
+
+    Generation runs in the background, so a long build never holds one HTTP request open:
+    hosting proxies drop requests that send nothing for 60 s (Fly.io), which the browser shows
+    as "Failed to fetch". The client polls until the structure is there."""
+    state = vessel_state(shell_id, store)
+    cached = store.get_structure(shell_id)
+    if cached is not None and cached.state_key == state.key:
+        return cached
+    job_key = f"{shell_id}:{state.key}"
+    with _jobs_lock:
+        job = _jobs.get(job_key)
+        if job is None:
+            job = _runner.submit(structure, shell_id, store)
+            _jobs[job_key] = job
+            job.add_done_callback(lambda _f: _forget(job_key))
+    try:
+        return job.result(timeout=wait_s)
+    except FutureTimeout:
+        done, total = _progress.get(shell_id, (0, 0))
+        return StructureProgress(done=done, total=total)
+
+
+def warm_up(store: ShellStore, demo_hull: Path) -> None:
+    """Import the demo hull and generate its structure in the background (ADR 028)."""
+    from keel_geometry.demo import demo_shell
+
+    def run() -> None:
+        try:
+            shell_id = ensure_meshes(demo_shell(store, demo_hull).id, store).id
+            structure(shell_id, store)
+            log.info("warm-up done for demo shell %s", shell_id)
+        except Exception:
+            log.exception("warm-up failed")
+
+    _runner.submit(run)
+
+
+def _forget(job_key: str) -> None:
+    with _jobs_lock:
+        _jobs.pop(job_key, None)
 
 
 def member_cache_dir(shell_id: str, store: ShellStore) -> Path:

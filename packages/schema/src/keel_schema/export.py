@@ -31,6 +31,7 @@ from keel_schema.models import (
     SetLongitudinalSpacing,
     Shell,
     Structure,
+    StructureProgress,
     Vessel,
 )
 
@@ -45,6 +46,7 @@ ROOT_MODELS: list[type[BaseModel]] = [
     ResetGrid,
     SetGeneratorParams,
     Structure,
+    StructureProgress,
     OverrideMember,
     DeleteMember,
     RestoreMember,

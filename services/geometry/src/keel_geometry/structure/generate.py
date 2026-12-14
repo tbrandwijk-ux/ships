@@ -10,8 +10,8 @@ import os
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Sequence
-from concurrent.futures import ProcessPoolExecutor
+from collections.abc import Callable, Sequence
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
@@ -200,40 +200,77 @@ def _executor() -> ProcessPoolExecutor:
         return _pool
 
 
+Progress = Callable[[int, int], None]
+
+
 def build_all(
-    shell_id: str, solid: Shape, plans: Sequence[MemberPlan], cache_dir: Path | None = None
+    shell_id: str,
+    solid: Shape,
+    plans: Sequence[MemberPlan],
+    cache_dir: Path | None = None,
+    progress: Progress | None = None,
 ) -> list[geometry.MemberGeometry]:
     """Geometry per plan. Only members whose inputs changed are built: the rest come from
-    memory, or from disk after a restart."""
+    memory, or from disk after a restart. Each member is stored as soon as it is built, so a
+    run that stops halfway (machine stopped, ADR 028) resumes where it was. ``progress`` is
+    called with (built, to build)."""
     todo = [p for p in plans if _lookup(cache_dir, geom_key(shell_id, p)) is None]
+
+    def keep(p: MemberPlan, built: geometry.MemberGeometry) -> None:
+        _remember(geom_key(shell_id, p), built)
+        _save(cache_dir, geom_key(shell_id, p), built)
+
+    if progress is not None:
+        progress(0, len(todo))
     if todo:
         n = workers()
         if n == 1 or len(todo) < 8:
-            results = [geometry.build(solid, p) for p in todo]
+            for i, p in enumerate(todo, 1):
+                keep(p, geometry.build(solid, p))
+                if progress is not None:
+                    progress(i, len(todo))
         else:
             buf = io.BytesIO()
             export_brep(solid, buf, binary=True, triangulation=False)
             brep = buf.getvalue()
             # Contiguous runs by plane: the parts of one frame (ADR 022) share a section and
-            # its offsets, which each worker computes once (geometry._sections).
+            # its offsets, which each worker computes once (geometry._sections). A few batches
+            # per worker so progress moves and finished work is stored early.
             ordered = sorted(
                 todo,
                 key=lambda p: (p.plane.axis.value, p.plane.position_mm) if p.plane else ("", 0.0),
             )
-            size = -(-len(ordered) // n)
+            size = max(8, -(-len(ordered) // (n * 4)))
             batches = [ordered[i : i + size] for i in range(0, len(ordered), size)]
-            futures = [_executor().submit(_build_batch, shell_id, brep, b) for b in batches if b]
-            by_id = {g.id: g for f in futures for g in f.result()}
-            results = [by_id[p.id] for p in todo]
-        for p, built in zip(todo, results, strict=True):
-            _remember(geom_key(shell_id, p), built)
-            _save(cache_dir, geom_key(shell_id, p), built)
+            futures = {_executor().submit(_build_batch, shell_id, brep, b): b for b in batches if b}
+            done = 0
+            for f in as_completed(futures):
+                by_id = {g.id: g for g in f.result()}
+                for p in futures[f]:
+                    keep(p, by_id[p.id])
+                done += len(futures[f])
+                if progress is not None:
+                    progress(done, len(todo))
     out: list[geometry.MemberGeometry] = []
     for p in plans:
         found = _lookup(cache_dir, geom_key(shell_id, p))
         assert found is not None
         out.append(found)
     return out
+
+
+class _Continued:
+    """Progress of later build runs (the deckhouses), counted on after the hull's members."""
+
+    def __init__(self, progress: Progress | None, start: int) -> None:
+        self.progress, self.base = progress, start
+
+    def report(self, done: int, total: int) -> None:
+        if self.progress is None:
+            return
+        self.progress(self.base + done, self.base + total)
+        if done == total:
+            self.base += total
 
 
 def as_solid(shape: Shape) -> Solid | None:
@@ -278,6 +315,7 @@ def generate(
     state_key: str,
     widest_x: float | None = None,
     cache_dir: Path | None = None,
+    progress: Progress | None = None,
 ) -> tuple[Structure, bytes]:
     t0 = time.perf_counter()
     issues: list[ShellIssue] = []
@@ -295,6 +333,7 @@ def generate(
 
     solid = as_solid(shape)
     geoms: list[geometry.MemberGeometry] = []
+    hull = _Continued(progress, 0)
     if solid is None:
         issues.append(
             ShellIssue(
@@ -306,7 +345,7 @@ def generate(
         )
         plans = []
     else:
-        geoms = build_all(shell.id, solid, plans, cache_dir)
+        geoms = build_all(shell.id, solid, plans, cache_dir, hull.report)
 
     members: list[Member] = []
     nodes: list[Node] = []
@@ -396,13 +435,14 @@ def generate(
                 _save(cache_dir, key, g)
             return g, mesh_key(key)
 
+        more = _Continued(progress, hull.base)
         sup = superstructure.generate(
             shell.id,
             shape,
             grid_,
             resolved,
             edits,
-            build=lambda sid, s, ps: build_all(sid, s, ps, cache_dir),
+            build=lambda sid, s, ps: build_all(sid, s, ps, cache_dir, more.report),
             mesh_key=lambda sid, p: mesh_key(geom_key(sid, p)),
             plate=plate,
         )

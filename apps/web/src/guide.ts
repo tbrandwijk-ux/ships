@@ -135,6 +135,8 @@ export interface HintContext {
   place: { kind: 'plate' | 'stiffener'; picking: boolean } | null;
   busy: boolean;
   wizard?: boolean;
+  /** Generation progress while the structure is built in the background (ADR 028). */
+  progress?: { done: number; total: number } | null;
 }
 
 /** One line: what the user can do now. Most specific context first. */
@@ -142,6 +144,10 @@ export function hint(c: HintContext): string {
   if (!c.hasShell) return 'Laad een romp (STEP of IGES) om te beginnen.';
   if (c.wizard)
     return 'Beantwoord de vragen voor romp en opbouw en kies Constructie maken. De standaardantwoorden zijn al ingevuld.';
+  if (c.progress)
+    return c.progress.total > 0
+      ? `Constructie wordt gegenereerd: ${c.progress.done} van ${c.progress.total} onderdelen…`
+      : 'Constructie wordt voorbereid…';
   if (c.place?.picking) return 'Klik in het model het onderdeel aan dat de grens vormt.';
   if (c.place)
     return `Kies het vlak en klik in het model waar de ${
