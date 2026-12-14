@@ -56,6 +56,8 @@ import {
 } from './place';
 import { PlaceGhost } from './components/PlaceGhost';
 import { DimLabel } from './components/DimLabel';
+import { StatusPill } from './components/StatusPill';
+import { modelStatus } from './status';
 import { kindLabel, StructureCard } from './components/StructureCard';
 import { GridCard } from './components/GridCard';
 import { ShellCard } from './components/ShellCard';
@@ -777,6 +779,7 @@ export function App() {
   if (previewing && agentReply && structure)
     marked = touchedBy(agentReply.operations, structure.members);
   const tools = contextTools();
+  const status = structure ? modelStatus(structure.members, structure.issues) : null;
   const memberBox = member ? boxes.get(member.id) : undefined;
   const dim =
     member && memberBox && !place && !range && !previewing ? positionDim(member, memberBox) : null;
@@ -1223,6 +1226,7 @@ export function App() {
             <Steps steps={guide} onStep={onStep} />
           )}
           <div className="statusbar" role="status">
+            {status && <StatusPill status={status} />}
             <span className="status-hint">{help}</span>
             <span className="status-mouse">
               Draaien: linker muisknop · Schuiven: rechter · Zoomen: scrollen
