@@ -29,7 +29,10 @@ COPY services/geometry services/geometry
 RUN uv sync --frozen --no-dev --package keel-geometry
 # Demo hull that the web client shows on start (GET /api/demo).
 COPY testdata/hulls/superyacht.step /srv/demo/superyacht.step
+# Build the demo structure now, on the builder's CPU, and ship it in the image: the small demo
+# machine would need many minutes for it (ADR 029). Copied into /data on start.
+RUN /opt/venv/bin/python -m keel_geometry.demo /srv/demo/seed /srv/demo/superyacht.step
 COPY --from=web /src/apps/web/dist /srv/web
-ENV PATH=/opt/venv/bin:$PATH KEEL_WARMUP=1 KEEL_DATA_DIR=/data KEEL_DEMO_HULL=/srv/demo/superyacht.step KEEL_WEB_DIR=/srv/web
+ENV PATH=/opt/venv/bin:$PATH KEEL_WARMUP=1 KEEL_DEMO_SEED=/srv/demo/seed KEEL_DATA_DIR=/data KEEL_DEMO_HULL=/srv/demo/superyacht.step KEEL_WEB_DIR=/srv/web
 EXPOSE 8000
 CMD ["uvicorn", "keel_geometry.app:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
