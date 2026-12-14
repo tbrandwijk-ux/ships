@@ -28,6 +28,7 @@ export function Viewport({
   onMenu,
   onError,
   selectionBar = null,
+  marked = null,
 }: {
   meshUrl: string | null;
   gridLines: GridLine[] | null;
@@ -47,6 +48,7 @@ export function Viewport({
   onError?: (message: string) => void;
   /** Context bar for the selected member, drawn next to it in the model (ADR 027). */
   selectionBar?: ReactNode;
+  marked?: ReadonlySet<string> | null;
 }) {
   const clip = useMemo(
     () =>
@@ -93,6 +95,7 @@ export function Viewport({
             onPick={onPick}
             onMenu={onMenu}
             bar={selectionBar}
+            marked={marked}
           />
         </Suspense>
       )}

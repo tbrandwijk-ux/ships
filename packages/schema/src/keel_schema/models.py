@@ -496,6 +496,18 @@ class OverrideMember(_Model):
     changes: MemberOverride
 
 
+class OverrideKind(_Model):
+    """Hand changes to every member of one kind at once, e.g. all web frames 1200 mm high
+    (ADR 030). Kept per kind (and body), so members generated later get them too. A later
+    change to one member wins over it; it wins over earlier changes to single members.
+    Place fields (frame, offset_mm, position_mm) are not allowed."""
+
+    kind: Literal["override_kind"] = "override_kind"
+    member_kind: MemberKind
+    body: str | None = Field(default=None, description="'hull', 'house1'...; None = all.")
+    changes: MemberOverride
+
+
 class CopyMemberEdits(_Model):
     """Copy one member's hand changes (not its place) to other members (ADR 025)."""
 
@@ -587,6 +599,7 @@ VesselOperation = Annotated[
     | ResetGrid
     | SetGeneratorParams
     | OverrideMember
+    | OverrideKind
     | DeleteMember
     | RestoreMember
     | AddMember

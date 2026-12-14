@@ -48,7 +48,7 @@ import { ShellCard } from './components/ShellCard';
 import { mainDimensions, metres } from './format';
 import { Viewport } from './components/Viewport';
 import { SelectionBar } from './components/SelectionBar';
-import { mergeEdits } from './selection';
+import { mergeEdits, similarTo } from './selection';
 
 export function App() {
   const [shell, setShell] = useState<Shell | null>(null);
@@ -83,6 +83,8 @@ export function App() {
   // ADR 027: the full member card only on "Meer"; the side panel folds to a rail.
   const [more, setMore] = useState(false);
   const [panel, setPanel] = useState<'features' | 'parts' | null>(null);
+  // ADR 030: does a change in the context bar apply to this member or to all of its kind?
+  const [scope, setScope] = useState<'one' | 'all'>('one');
 
   useEffect(() => {
     fetchAgentStatus()
@@ -260,7 +262,10 @@ export function App() {
   /** Open a member's dialog (from the model, the parts list or a feature). */
   function selectMember(id: string | null) {
     if (id && id !== selected) setOpenedAt(head);
-    if (id !== selected) setMore(false);
+    if (id !== selected) {
+      setMore(false);
+      setScope('one');
+    }
     setSelected(id);
   }
 
@@ -358,6 +363,14 @@ export function App() {
       title: m.name,
       items: [
         { label: 'Bewerken', icon: 'edit', onClick: () => selectMember(m.id) },
+        {
+          label: `Selecteer gelijke (${similarTo(m, all).length})`,
+          icon: 'edit',
+          onClick: () => {
+            selectMember(m.id);
+            setScope('all');
+          },
+        },
         {
           label: 'Verbergen',
           icon: 'eyeOff',
@@ -519,6 +532,8 @@ export function App() {
     wizard,
     progress,
   });
+  const similar = member ? similarTo(member, structure?.members ?? []) : [];
+  const marked = member && scope === 'all' && !place ? new Set(similar.map((m) => m.id)) : null;
   const shown = structure ? visibleMembers(structure.members, hidden, hiddenKinds) : [];
 
   return (
@@ -715,6 +730,7 @@ export function App() {
             moveAxis={moveAxis}
             onMove={onMove}
             fitSignal={fit}
+            marked={marked}
             selectionBar={
               member && !place && !more ? (
                 <SelectionBar
@@ -724,6 +740,9 @@ export function App() {
                   onOperation={(op) => void onOperation(op)}
                   onMore={() => setMore(true)}
                   onClose={() => setSelected(null)}
+                  similar={similar.length}
+                  scope={scope}
+                  onScope={setScope}
                 />
               ) : null
             }

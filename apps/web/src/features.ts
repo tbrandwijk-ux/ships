@@ -133,6 +133,18 @@ export function toFeatures(ops: Operation[], members: Member[]): Feature[] {
             target: { kind: 'member', id },
           };
         }
+        case 'override_kind': {
+          const changes = Object.entries((p.changes as Record<string, unknown> | undefined) ?? {})
+            .filter(([, v]) => v != null)
+            .map(([k, v]) => changeText(k, v));
+          return {
+            ...base,
+            label: `Alle ${kindLabel(str(p.member_kind)).toLowerCase()}`,
+            detail: [...new Set(changes)].join(', '),
+            icon: 'edit',
+            target: { kind: 'none' },
+          };
+        }
         case 'copy_member_edits': {
           const n = Array.isArray(p.targets) ? p.targets.length : 0;
           return {

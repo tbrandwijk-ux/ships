@@ -47,16 +47,68 @@ class EditError(ValueError):
 
 
 @dataclass
+class KindOverride:
+    """Changes to every member of a kind (ADR 030), with the order they were made in."""
+
+    order: int
+    kind: MemberKind
+    body: str | None
+    changes: MemberOverride
+
+
+@dataclass
 class Edits:
     overrides: dict[str, MemberOverride] = field(default_factory=dict)
     deleted: set[str] = field(default_factory=set)
     added: dict[str, AddMember] = field(default_factory=dict)
     templates: dict[str, MemberTemplate] = field(default_factory=dict)
+    kind_overrides: list[KindOverride] = field(default_factory=list)
+    # When each field of a member override was last set, to order it against kind overrides.
+    field_order: dict[str, dict[str, int]] = field(default_factory=dict)
+    counter: int = 0
 
     def override(self, member_id: str, changes: MemberOverride) -> None:
         current = self.overrides.get(member_id, MemberOverride())
-        merged = current.model_copy(update=changes.model_dump(exclude_none=True))
+        values = changes.model_dump(exclude_none=True)
+        merged = current.model_copy(update=values)
         self.overrides[member_id] = merged
+        self.counter += 1
+        order = self.field_order.setdefault(member_id, {})
+        for f in values:
+            order[f] = self.counter
+
+    def override_kind(self, kind: MemberKind, body: str | None, changes: MemberOverride) -> None:
+        values = changes.model_dump(exclude_none=True)
+        if any(f in PLACE_FIELDS for f in values):
+            raise EditError("A change to a whole kind can't move members (frame or position).")
+        if not values:
+            raise EditError("No change given.")
+        self.counter += 1
+        self.kind_overrides.append(KindOverride(self.counter, kind, body, changes))
+
+    def effective(self, member_id: str, kind: MemberKind, body: str) -> MemberOverride | None:
+        """The member's own override merged with the kind overrides that reach it; per field
+        the most recent change wins."""
+        own = self.overrides.get(member_id)
+        kinds = [k for k in self.kind_overrides if k.kind is kind and k.body in (None, body)]
+        if not kinds:
+            return own
+        best: dict[str, tuple[int, object]] = {}
+        for k in kinds:
+            for f, v in k.changes.model_dump(exclude_none=True).items():
+                if f not in best or best[f][0] < k.order:
+                    best[f] = (k.order, v)
+        if own is not None:
+            order = self.field_order.get(member_id, {})
+            for f, v in own.model_dump(exclude_none=True).items():
+                o = order.get(f, 0)
+                if f not in best or best[f][0] < o:
+                    best[f] = (o, v)
+        return MemberOverride.model_validate({f: v for f, (_, v) in best.items()})
+
+    def own_fields(self, member_id: str) -> set[str]:
+        own = self.overrides.get(member_id)
+        return set(own.model_dump(exclude_none=True)) if own else set()
 
     def detail(self, member_id: str) -> MemberOverride:
         """A member's hand changes without its place (frame, offset, position): what a copy
@@ -333,6 +385,13 @@ def _overridden(
     return q, fields
 
 
+def _own(fields: list[str], edits: Edits, member_id: str) -> list[str]:
+    """Fields the member itself overrides: only those mark it as changed by hand (a kind
+    change is shown in the feature list, not on every member)."""
+    own = edits.own_fields(member_id)
+    return [f for f in fields if f in own]
+
+
 def apply(
     plans: list[MemberPlan],
     edits: Edits,
@@ -347,9 +406,10 @@ def apply(
     for p in plans:
         if p.id in edits.deleted:
             continue
-        o = edits.overrides.get(p.id)
+        o = edits.effective(p.id, p.kind, p.body)
         if o is not None:
             p, fields = _overridden(p, o, grid, frames, bbox)
+            fields = _own(fields, edits, p.id)
             if fields:
                 overridden[p.id] = fields
         out.append(p)
@@ -360,10 +420,10 @@ def apply(
             p = _added_plan(a, params, bbox, frames, planes)
         except (EditError, KeyError):
             continue  # e.g. its frame no longer exists after a big spacing change
-        o = edits.overrides.get(p.id)
+        o = edits.effective(p.id, p.kind, p.body)
         if o is not None:
             p, fields = _overridden(p, o, grid, frames, bbox)
-            overridden[p.id] = fields
+            overridden[p.id] = _own(fields, edits, p.id)
         out.append(p)
         manual.add(p.id)
         if p.plane is not None:
@@ -392,9 +452,10 @@ def apply_parts(
     out: list[MemberPlan] = []
     floor_top: dict[int, float] = {}
     for p in plans:
-        o = edits.overrides.get(p.id)
-        if p.id not in before and o is not None:
+        o = edits.effective(p.id, p.kind, p.body) if p.id not in before else None
+        if o is not None:
             p, fields = _overridden(p, o, grid, frames, bbox)
+            fields = _own(fields, edits, p.id)
             if fields:
                 overridden[p.id] = fields
             if p.kind is MemberKind.FLOOR and p.frame is not None and p.floor_top_z is not None:
