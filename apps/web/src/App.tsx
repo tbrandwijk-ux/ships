@@ -7,6 +7,7 @@ import type {
   Profile,
   Shell,
   Structure,
+  StructureProgress,
   MemberOverride,
 } from '@keel/schema';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
@@ -137,16 +138,24 @@ export function App() {
   // change. Only the latest request may set it (an older, slower answer is dropped).
   const structureSeq = useRef(0);
   const [generating, setGenerating] = useState(false);
+  const [progress, setProgress] = useState<StructureProgress | null>(null);
   async function refreshStructure(shellId: string) {
     const seq = ++structureSeq.current;
     setGenerating(true);
     try {
-      const s = await fetchStructure(shellId);
+      const s = await fetchStructure(shellId, fetch, {
+        onProgress: (p) => {
+          if (seq === structureSeq.current) setProgress(p);
+        },
+      });
       if (seq === structureSeq.current) setStructure(s);
     } catch (e) {
       if (seq === structureSeq.current) setError(e instanceof Error ? e.message : String(e));
     } finally {
-      if (seq === structureSeq.current) setGenerating(false);
+      if (seq === structureSeq.current) {
+        setGenerating(false);
+        setProgress(null);
+      }
     }
   }
 
@@ -508,6 +517,7 @@ export function App() {
     place: place ? { kind: place.kind, picking: place.picking != null } : null,
     busy: busy || generating,
     wizard,
+    progress,
   });
   const shown = structure ? visibleMembers(structure.members, hidden, hiddenKinds) : [];
 

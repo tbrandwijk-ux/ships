@@ -2241,6 +2241,32 @@
       "title": "Structure",
       "type": "object"
     },
+    "StructureProgress": {
+      "additionalProperties": false,
+      "description": "Answer while the structure is still being generated (HTTP 202, ADR 028): poll again.",
+      "properties": {
+        "done": {
+          "description": "Members built so far.",
+          "type": "integer"
+        },
+        "status": {
+          "const": "generating",
+          "default": "generating",
+          "type": "string"
+        },
+        "total": {
+          "description": "Members to build; 0 while planning.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "status",
+        "done",
+        "total"
+      ],
+      "title": "StructureProgress",
+      "type": "object"
+    },
     "Vec3": {
       "additionalProperties": false,
       "properties": {
@@ -2517,6 +2543,9 @@
     },
     "Structure": {
       "$ref": "#/$defs/Structure"
+    },
+    "StructureProgress": {
+      "$ref": "#/$defs/StructureProgress"
     },
     "Vec3": {
       "$ref": "#/$defs/Vec3"

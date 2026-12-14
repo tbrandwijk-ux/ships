@@ -13,7 +13,7 @@ from typing import Annotated
 
 from fastapi import Body, FastAPI, File, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from keel_schema import (
     SCHEMA_VERSION,
@@ -26,6 +26,7 @@ from keel_schema import (
     Rollback,
     Shell,
     Structure,
+    StructureProgress,
     VesselOperation,
 )
 from pydantic import BaseModel, Field
@@ -45,8 +46,9 @@ from keel_geometry.service import (
     operations,
     redo,
     rollback,
-    structure,
+    structure_or_progress,
     undo,
+    warm_up,
 )
 from keel_geometry.shell_io import ImportFailedError, UnsupportedFormatError
 from keel_geometry.store import ShellStore
@@ -103,6 +105,8 @@ def create_app(
     demo_hull: Path | None = None,
     llm: LlmConfig | None = None,
     llm_client_factory: _ClientFactory | None = None,
+    structure_wait_s: float = 20.0,
+    warm: bool | None = None,
 ) -> FastAPI:
     """Build the app.
 
@@ -112,7 +116,9 @@ def create_app(
     ``demo_hull`` (env ``KEEL_DEMO_HULL``, default the repo's superyacht test hull) is served by
     /api/demo so the client can show a model on start. ``llm`` (env ``KEEL_LLM_*``, see
     ``keel_geometry.agent.llm``) configures the design agent; without it the agent endpoint
-    answers 503.
+    answers 503. ``structure_wait_s`` is how long GET .../structure waits before answering
+    202 with progress (ADR 028). ``warm`` (env ``KEEL_WARMUP=1``) generates the demo structure
+    in the background on start, so the first visitor after a deploy does not wait for it.
     """
     app = FastAPI(title="Keel geometry service", version="0.2.0")
     # Grid views carry a few hundred kB of polylines; they compress ~5x.
@@ -125,6 +131,10 @@ def create_app(
     llm_config = llm if llm is not None else config_from_env()
     if demo_password is None:
         demo_password = os.environ.get("KEEL_DEMO_PASSWORD") or None
+    if warm is None:
+        warm = os.environ.get("KEEL_WARMUP") == "1"
+    if warm and demo_hull is not None and demo_hull.exists():
+        warm_up(shell_store, demo_hull)
 
     if demo_password:
         password = demo_password
@@ -228,12 +238,20 @@ def create_app(
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
 
-    @app.get("/api/shells/{shell_id}/structure")
-    def get_structure(shell_id: str) -> Structure:
+    @app.get(
+        "/api/shells/{shell_id}/structure",
+        response_model=Structure,
+        responses={202: {"model": StructureProgress, "description": "Still generating."}},
+    )
+    def get_structure(shell_id: str) -> Structure | JSONResponse:
+        """The structure, or 202 with progress while it is generated (ADR 028): poll again."""
         try:
-            return structure(shell_id, shell_store)
+            result = structure_or_progress(shell_id, shell_store, wait_s=structure_wait_s)
         except KeyError as exc:
             raise HTTPException(404, "Shell not found.") from exc
+        if isinstance(result, StructureProgress):
+            return JSONResponse(result.model_dump(mode="json"), status_code=202)
+        return result
 
     @app.get("/api/agent")
     def agent_status() -> AgentStatus:

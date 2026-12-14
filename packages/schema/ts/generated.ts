@@ -112,6 +112,7 @@ export interface Keel {
   ShellStats?: ShellStats;
   StructuralSystem?: StructuralSystem;
   Structure?: Structure;
+  StructureProgress?: StructureProgress;
   Vec3?: Vec3;
   Vessel?: Vessel;
   Zone?: Zone;
@@ -728,4 +729,18 @@ export interface Structure {
    */
   state_key: string;
   templates: MemberTemplate[];
+}
+/**
+ * Answer while the structure is still being generated (HTTP 202, ADR 028): poll again.
+ */
+export interface StructureProgress {
+  /**
+   * Members built so far.
+   */
+  done: number;
+  status: 'generating';
+  /**
+   * Members to build; 0 while planning.
+   */
+  total: number;
 }

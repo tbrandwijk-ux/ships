@@ -1,6 +1,8 @@
 """Live editing (iteration 7): an edit rebuilds and sends only the members it changes, and
 cached member geometry survives a restart."""
 
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from fastapi.testclient import TestClient
@@ -78,3 +80,46 @@ def test_member_edit_reuses_grid_lines(hulls_dir: Path, store: ShellStore) -> No
     )
     assert view.lines == first.lines
     assert view.compute_ms < first.compute_ms / 5
+
+
+def test_structure_answers_202_with_progress_until_ready(
+    hulls_dir: Path, store: ShellStore
+) -> None:
+    """ADR 028: a long generation never holds one request open; the client polls."""
+    client = TestClient(
+        create_app(store=store, demo_hull=Path("/nonexistent"), structure_wait_s=0.0)
+    )
+    sid = _yacht(hulls_dir, store)
+    first = client.get(f"/api/shells/{sid}/structure")
+    assert first.status_code == 202
+    body = first.json()
+    assert body["status"] == "generating"
+    assert 0 <= body["done"] <= body["total"] or body["total"] == 0
+    deadline = time.monotonic() + 300
+    while True:
+        res = client.get(f"/api/shells/{sid}/structure")
+        if res.status_code == 200:
+            break
+        assert res.status_code == 202
+        assert time.monotonic() < deadline
+        time.sleep(0.2)
+    assert res.json()["members"]
+
+
+def test_concurrent_requests_generate_once(hulls_dir: Path, store: ShellStore) -> None:
+    sid = _yacht(hulls_dir, store)
+    calls: list[int] = []
+    original = service.generate
+
+    def counting(*a, **k):  # type: ignore[no-untyped-def]
+        calls.append(1)
+        return original(*a, **k)
+
+    service.generate = counting  # type: ignore[assignment]
+    try:
+        with ThreadPoolExecutor(3) as pool:
+            results = list(pool.map(lambda _: structure(sid, store), range(3)))
+    finally:
+        service.generate = original  # type: ignore[assignment]
+    assert calls == [1]
+    assert len({r.state_key for r in results}) == 1

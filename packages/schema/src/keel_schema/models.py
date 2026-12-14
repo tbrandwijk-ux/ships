@@ -427,6 +427,14 @@ class Structure(_Model):
     templates: list[MemberTemplate] = Field(default_factory=list)
 
 
+class StructureProgress(_Model):
+    """Answer while the structure is still being generated (HTTP 202, ADR 028): poll again."""
+
+    status: Literal["generating"] = "generating"
+    done: int = Field(description="Members built so far.")
+    total: int = Field(description="Members to build; 0 while planning.")
+
+
 class SetGeneratorParams(_Model):
     """Replace the generator parameters (None fields fall back to defaults)."""
 

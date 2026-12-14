@@ -30,6 +30,10 @@ describe('hint', () => {
   it('says what to do in the most specific context', () => {
     expect(hint({ ...base, hasShell: false })).toMatch(/Laad een romp/);
     expect(hint({ ...base, step: 'grid' })).toMatch(/Opzet/);
+    expect(hint({ ...base, busy: true, progress: { done: 120, total: 441 } })).toBe(
+      'Constructie wordt gegenereerd: 120 van 441 onderdelen…',
+    );
+    expect(hint({ ...base, progress: { done: 0, total: 0 } })).toMatch(/voorbereid/);
     expect(hint({ ...base, member: { name: 'Spant 12', movable: true } })).toMatch(
       /Spant 12: .*sleep de pijl/,
     );
