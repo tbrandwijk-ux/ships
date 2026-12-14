@@ -154,3 +154,113 @@ export function pickPosition(
   }
   return String(Math.round(point[axis] / 10) * 10);
 }
+
+/** Axis-aligned box of a member in ship axes, mm (from its mesh). */
+export interface MemberBox {
+  min: [number, number, number];
+  max: [number, number, number];
+}
+
+const AXIS_INDEX: Record<PlaceAxis, number> = { x: 0, y: 1, z: 2 };
+/** Lower and upper bound on each axis. */
+const BOUNDS_ON: Record<PlaceAxis, [Bound, Bound]> = {
+  x: ['from_frame', 'to_frame'],
+  y: ['y_min', 'y_max'],
+  z: ['z_min', 'z_max'],
+};
+/** Plates that bound a member placed by a click (ADR 034). */
+const BOUNDING_KINDS = new Set(['bulkhead', 'deck_plate', 'wall_plate']);
+/** A bounding plate must reach the click point within this distance (mm). */
+const REACH_MM = 100;
+
+/** What a click would place, shown as a see-through plate under the cursor (ADR 034). */
+export interface PlacePreview {
+  axis: PlaceAxis;
+  /** Position on the plane's own axis, mm (snapped like pickPosition). */
+  at: number;
+  /** Text for the position field: a frame number on x, mm on y and z. */
+  position: string;
+  /** Extent of the ghost plate, ship axes mm. */
+  min: [number, number, number];
+  max: [number, number, number];
+  /** Bounds taken from neighbouring plates. */
+  refs: PlaceForm['refs'];
+  label: string;
+}
+
+function fmt(mm: number): string {
+  return Math.round(mm).toLocaleString('nl-NL');
+}
+
+/**
+ * Click-to-add (ADR 034): the member a click at ``point`` would place. The position snaps
+ * like ``pickPosition``; on every other axis the member runs to the nearest planar plate
+ * (bulkhead, deck, deckhouse wall) on either side that reaches the click point, or to the
+ * hull. Bounds the user set in the form are kept.
+ */
+export function previewAt(
+  point: { x: number; y: number; z: number },
+  form: PlaceForm,
+  frames: Frame[],
+  members: Member[],
+  boxes: ReadonlyMap<string, MemberBox>,
+  hull: { min: [number, number, number]; max: [number, number, number] },
+): PlacePreview | null {
+  const axis = form.axis;
+  const position = pickPosition(point, axis, frames);
+  if (position === '') return null;
+  const at =
+    axis === 'x'
+      ? (frames.find((f) => String(f.number) === position)?.x ?? point.x)
+      : Number(position);
+  const p = [point.x, point.y, point.z];
+  p[AXIS_INDEX[axis]] = at;
+  const min = [...hull.min] as [number, number, number];
+  const max = [...hull.max] as [number, number, number];
+  min[AXIS_INDEX[axis]] = max[AXIS_INDEX[axis]] = at;
+  const refs: PlaceForm['refs'] = {};
+  const names: string[] = [];
+  for (const b of ['x', 'y', 'z'] as PlaceAxis[]) {
+    if (b === axis) continue;
+    const i = AXIS_INDEX[b];
+    const [lowKey, highKey] = BOUNDS_ON[b];
+    let low: Member | null = null;
+    let high: Member | null = null;
+    for (const m of members) {
+      if (m.plane?.axis !== b || !BOUNDING_KINDS.has(m.kind)) continue;
+      const box = boxes.get(m.id);
+      if (!box) continue;
+      const reaches = [0, 1, 2].every(
+        (j) => j === i || (box.min[j]! - REACH_MM <= p[j]! && p[j]! <= box.max[j]! + REACH_MM),
+      );
+      if (!reaches) continue;
+      const v = m.plane.position_mm;
+      if (v < p[i]! && (!low || v > low.plane!.position_mm)) low = m;
+      if (v > p[i]! && (!high || v < high.plane!.position_mm)) high = m;
+    }
+    const userLow = form.refs[lowKey];
+    const userHigh = form.refs[highKey];
+    if (userLow) refs[lowKey] = userLow;
+    else if (low) {
+      refs[lowKey] = { id: low.id, name: low.name };
+      min[i] = low.plane!.position_mm;
+      names.push(low.name);
+    }
+    if (userHigh) refs[highKey] = userHigh;
+    else if (high) {
+      refs[highKey] = { id: high.id, name: high.name };
+      max[i] = high.plane!.position_mm;
+      names.push(high.name);
+    }
+  }
+  const where = axis === 'x' ? `Fr ${position}` : `${axis} = ${fmt(at)} mm`;
+  const label =
+    `${placeLabel(form.kind, axis)} ${where}` +
+    (names.length > 0 ? ` · tot ${names.join(', ')}` : ' · tot de romp');
+  return { axis, at, position, min, max, refs, label };
+}
+
+/** The form a click with ``preview`` places. */
+export function withPreview(form: PlaceForm, preview: PlacePreview): PlaceForm {
+  return { ...form, position: preview.position, refs: preview.refs, picking: null };
+}

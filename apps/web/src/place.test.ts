@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { EMPTY_FORM, pickPosition, placeLabel, toAddMember, withRef } from './place';
+import type { Member } from '@keel/schema';
+import {
+  EMPTY_FORM,
+  pickPosition,
+  placeLabel,
+  previewAt,
+  toAddMember,
+  withPreview,
+  withRef,
+  type MemberBox,
+} from './place';
 
 const frames = [
   { number: 10, x: 4500, zone_id: 'mid' },
@@ -103,5 +113,82 @@ describe('bounds from other members', () => {
     const form = { ...EMPTY_FORM, axis: 'y' as const, picking: 'from_frame' as const };
     expect(withRef(form, [platform], ['manual:3'])).toMatch(/niet op een dwars/);
     expect(withRef(form, [platform], [])).toBe('Klik op een onderdeel.');
+  });
+});
+
+describe('previewAt (click-to-add)', () => {
+  const hull = { min: [0, -4000, 0], max: [50000, 4000, 6000] } as {
+    min: [number, number, number];
+    max: [number, number, number];
+  };
+  const member = (id: string, axis: 'x' | 'y' | 'z', pos: number, kind = 'bulkhead') =>
+    ({ id, name: id, kind, plane: { axis, position_mm: pos } }) as unknown as Member;
+  const members = [
+    member('aft', 'x', 4000),
+    member('fwd', 'x', 9000),
+    member('far', 'x', 20000),
+    member('deck', 'z', 3000),
+    member('frame', 'x', 5000, 'frame'),
+  ];
+  const boxes = new Map<string, MemberBox>([
+    ['aft', { min: [4000, -4000, 0], max: [4010, 4000, 6000] }],
+    ['fwd', { min: [9000, -4000, 0], max: [9010, 4000, 6000] }],
+    ['far', { min: [20000, -4000, 0], max: [20010, 4000, 6000] }],
+    // A platform only between x 4000 and 9000.
+    ['deck', { min: [4000, -4000, 3000], max: [9000, 4000, 3010] }],
+    ['frame', { min: [5000, -4000, 0], max: [5010, 4000, 6000] }],
+  ]);
+
+  it('runs a platform to the nearest bulkheads on either side, snapped to 10 mm', () => {
+    const pv = previewAt(
+      { x: 6000, y: 0, z: 1504 },
+      { ...EMPTY_FORM, axis: 'z' },
+      frames,
+      members,
+      boxes,
+      hull,
+    )!;
+    expect(pv.position).toBe('1500');
+    expect(pv.refs).toEqual({
+      from_frame: { id: 'aft', name: 'aft' },
+      to_frame: { id: 'fwd', name: 'fwd' },
+    });
+    expect(pv.min).toEqual([4000, -4000, 1500]);
+    expect(pv.max).toEqual([9000, 4000, 1500]);
+    expect(pv.label).toMatch(/Platform z = 1\.500 mm · tot aft, fwd/);
+  });
+
+  it('bounds a bulkhead by a platform only where the platform reaches', () => {
+    const at = (x: number) =>
+      previewAt(
+        { x, y: 0, z: 1000 },
+        EMPTY_FORM,
+        [
+          { number: 12, x: 6000, zone_id: 'mid' },
+          { number: 30, x: 15000, zone_id: 'mid' },
+        ],
+        members,
+        boxes,
+        hull,
+      )!;
+    expect(at(6000).refs).toEqual({ z_max: { id: 'deck', name: 'deck' } });
+    expect(at(15000).refs).toEqual({});
+    expect(at(15000).label).toMatch(/Schot Fr 30 · tot de romp/);
+  });
+
+  it('keeps bounds the user set and gives the form to place', () => {
+    const form = {
+      ...EMPTY_FORM,
+      axis: 'z' as const,
+      refs: { to_frame: { id: 'far', name: 'far' } },
+    };
+    const pv = previewAt({ x: 6000, y: 0, z: 1500 }, form, frames, members, boxes, hull)!;
+    expect(pv.refs.to_frame?.id).toBe('far');
+    const op = toAddMember(withPreview(form, pv));
+    expect(op).toMatchObject({
+      axis: 'z',
+      position_mm: 1500,
+      bound_refs: { from_frame: 'aft', to_frame: 'far' },
+    });
   });
 });

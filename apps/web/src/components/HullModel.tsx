@@ -27,6 +27,7 @@ export function HullModel({
   fitSignal = 0,
   sectionMm = null,
   onPick,
+  onHoverPoint,
 }: {
   url: string;
   visible?: boolean;
@@ -36,6 +37,8 @@ export function HullModel({
   /** With a section: look at the cut from fore, slightly from above and to port. */
   sectionMm?: number | null;
   onPick?: (point: { x: number; y: number; z: number }, memberIds: string[]) => void;
+  /** Click-to-add (ADR 034): the hull point under the cursor, ship axes in mm. */
+  onHoverPoint?: (point: { x: number; y: number; z: number } | null) => void;
 }) {
   const { scene } = useGLTF(url);
   const object = useMemo(() => {
@@ -84,6 +87,15 @@ export function HullModel({
               }
             : undefined
         }
+        onPointerMove={
+          onHoverPoint
+            ? (e: ThreeEvent<PointerEvent>) => {
+                if (e.buttons !== 0) return;
+                onHoverPoint({ x: e.point.x * 1000, y: e.point.y * 1000, z: e.point.z * 1000 });
+              }
+            : undefined
+        }
+        onPointerOut={onHoverPoint ? () => onHoverPoint(null) : undefined}
       />
     </group>
   );

@@ -4,6 +4,7 @@ import { Html, TransformControls } from '@react-three/drei';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { MemberBox } from '../place';
 import { addEdges } from './Studio';
 
 const HIGHLIGHT = new THREE.Color('#ff3d71');
@@ -122,6 +123,7 @@ export function StructureModel({
   marked = null,
   dragLabel,
   onHoverPoint,
+  onBoxes,
 }: {
   shellId: string;
   members: Member[];
@@ -146,6 +148,8 @@ export function StructureModel({
   dragLabel?: (deltaMm: number) => string;
   /** Range tools (ADR 032): the model point under the cursor, ship axes in mm. */
   onHoverPoint?: (point: { x: number; y: number; z: number } | null) => void;
+  /** Click-to-add (ADR 034): every member's box in ship axes (mm), after each load. */
+  onBoxes?: (boxes: Map<string, MemberBox>) => void;
 }) {
   const [dragMm, setDragMm] = useState<number | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -220,6 +224,24 @@ export function StructureModel({
     };
   }, [hovered]);
 
+  useEffect(() => {
+    if (!onBoxes || !group.current) return;
+    group.current.updateMatrixWorld(true);
+    const boxes = new Map<string, MemberBox>();
+    const box = new THREE.Box3();
+    for (const mesh of object.children) {
+      const id = memberId(mesh);
+      if (!id) continue;
+      box.setFromObject(mesh);
+      if (box.isEmpty()) continue;
+      boxes.set(id, {
+        min: [box.min.x * 1000, box.min.y * 1000, box.min.z * 1000],
+        max: [box.max.x * 1000, box.max.y * 1000, box.max.z * 1000],
+      });
+    }
+    onBoxes(boxes);
+  }, [object, version, onBoxes]);
+
   // Gizmo anchor: centre of the selected member, in world (ship axes, metres).
   const selectedMesh = useMemo(() => {
     let found: THREE.Object3D | null = null;
@@ -291,7 +313,9 @@ export function StructureModel({
   // Hover: the member a click would select, never while a button is held (orbit, drag).
   function onPointerMove(e: ThreeEvent<PointerEvent>) {
     if (e.buttons !== 0) return;
-    onHoverPoint?.({ x: e.point.x * 1000, y: e.point.y * 1000, z: e.point.z * 1000 });
+    // The handler runs once per member under the cursor: report the nearest hit, as a click.
+    const near = e.intersections[0]?.point ?? e.point;
+    onHoverPoint?.({ x: near.x * 1000, y: near.y * 1000, z: near.z * 1000 });
     const hit =
       e.intersections.find(
         (i) => !((i.object as THREE.Mesh).material as THREE.Material).transparent,

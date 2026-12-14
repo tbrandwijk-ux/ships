@@ -4,6 +4,7 @@ import { Suspense, useMemo, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { GridLines } from './GridLines';
 import { HullModel } from './HullModel';
+import type { MemberBox } from '../place';
 import { StructureModel, type Axis } from './StructureModel';
 import { Studio } from './Studio';
 import type { GridLine, Member } from '@keel/schema';
@@ -31,6 +32,8 @@ export function Viewport({
   marked = null,
   dragLabel,
   onHoverPoint,
+  onBoxes,
+  overlay = null,
 }: {
   meshUrl: string | null;
   gridLines: GridLine[] | null;
@@ -53,6 +56,9 @@ export function Viewport({
   marked?: ReadonlySet<string> | null;
   dragLabel?: (deltaMm: number) => string;
   onHoverPoint?: (point: { x: number; y: number; z: number } | null) => void;
+  onBoxes?: (boxes: Map<string, MemberBox>) => void;
+  /** Extra 3D content in ship axes (metres), e.g. the click-to-add ghost (ADR 034). */
+  overlay?: ReactNode;
 }) {
   const clip = useMemo(
     () =>
@@ -80,6 +86,7 @@ export function Viewport({
               fitSignal={fitSignal}
               sectionMm={sectionMm}
               onPick={structure ? undefined : onPick}
+              onHoverPoint={structure ? undefined : onHoverPoint}
             />
           </Bounds>
         </Suspense>
@@ -102,10 +109,12 @@ export function Viewport({
             marked={marked}
             dragLabel={dragLabel}
             onHoverPoint={onHoverPoint}
+            onBoxes={onBoxes}
           />
         </Suspense>
       )}
       {gridLines && <GridLines lines={gridLines} />}
+      {overlay}
       <OrbitControls makeDefault />
       {/* View cube (ADR 018): click a face, edge or corner for that view. Faces in ship
           terms: +x fore, -x aft, +y port (BB), -y starboard (SB), +z top, -z bottom. */}

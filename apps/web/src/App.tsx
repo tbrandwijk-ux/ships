@@ -41,7 +41,18 @@ import { currentAnswers, wizardOps, type WizardAnswers } from './wizard';
 import type { Axis } from './components/StructureModel';
 import { MemberCard, NO_CHANGE } from './components/MemberCard';
 import { PlaceTool } from './components/PlaceTool';
-import { EMPTY_FORM, pickPosition, withRef, type PlaceForm, type PlaceKind } from './place';
+import {
+  EMPTY_FORM,
+  previewAt,
+  toAddMember,
+  withPreview,
+  withRef,
+  type MemberBox,
+  type PlaceAxis,
+  type PlaceForm,
+  type PlaceKind,
+} from './place';
+import { PlaceGhost } from './components/PlaceGhost';
 import { kindLabel, StructureCard } from './components/StructureCard';
 import { GridCard } from './components/GridCard';
 import { ShellCard } from './components/ShellCard';
@@ -51,6 +62,16 @@ import { SelectionBar } from './components/SelectionBar';
 import { RangeBar } from './components/RangeBar';
 import { copyTargets } from './copy';
 import { mergeEdits, moveLabel, ringOf, similarTo, snapToFrame } from './selection';
+
+/** Plaatsen menu (ADR 034): what to place, each on its own plane. */
+const PLACE_PRESETS: [PlaceKind, PlaceAxis, string][] = [
+  ['plate', 'x', 'Dwarsschot'],
+  ['plate', 'y', 'Langsschot'],
+  ['plate', 'z', 'Platform / dek'],
+  ['stiffener', 'x', 'Spant'],
+  ['stiffener', 'y', 'Langsspant (y-vlak)'],
+  ['stiffener', 'z', 'Langsspant (z-vlak)'],
+];
 
 export function App() {
   const [shell, setShell] = useState<Shell | null>(null);
@@ -67,6 +88,9 @@ export function App() {
   const [fit, setFit] = useState(0);
   const [place, setPlace] = useState<PlaceForm | null>(null);
   const [placeError, setPlaceError] = useState<string | null>(null);
+  // Click-to-add (ADR 034): member boxes from the viewer and the point under the cursor.
+  const [boxes, setBoxes] = useState<Map<string, MemberBox>>(() => new Map());
+  const [placeHover, setPlaceHover] = useState<{ x: number; y: number; z: number } | null>(null);
   const [ops, setOps] = useState<Operation[]>([]);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [hiddenKinds, setHiddenKinds] = useState<ReadonlySet<string>>(new Set());
@@ -219,8 +243,8 @@ export function App() {
   }
 
   // Place a member by hand (ADR 015), show the structure and select the new member.
-  async function onPlace(op: GridOp) {
-    if (!shell) return;
+  async function onPlace(op: GridOp): Promise<boolean> {
+    if (!shell) return false;
     setPlaceError(null);
     let failed: string | null = null;
     const g = await run(() =>
@@ -232,11 +256,12 @@ export function App() {
     if (!g) {
       setError(null);
       setPlaceError(failed);
-      return;
+      return false;
     }
     setGrid(g);
     await refreshStructure(shell.id);
     if (g.history) setSelected(`manual:${g.history.total}`);
+    return true;
   }
 
   async function ask(prompt: string) {
@@ -372,10 +397,11 @@ export function App() {
     else if (t.kind === 'grid' || t.kind === 'structure') openNode(t.kind);
   }
 
-  function startPlace(kind: PlaceKind) {
+  function startPlace(kind: PlaceKind, axis: PlaceAxis) {
     setPlaceError(null);
     closeDialog();
-    setPlace(place?.kind === kind ? null : { ...EMPTY_FORM, kind });
+    setPlaceHover(null);
+    setPlace({ ...EMPTY_FORM, kind, axis });
   }
 
   const toggleIn = (set: ReadonlySet<string>, key: string) => {
@@ -492,6 +518,10 @@ export function App() {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement).tagName;
+      if (e.key === 'Escape' && place && !menu && tag !== 'INPUT' && tag !== 'SELECT') {
+        setPlace(null);
+        return;
+      }
       if (
         e.key === 'Escape' &&
         tag !== 'INPUT' &&
@@ -522,6 +552,19 @@ export function App() {
   const member = structure?.members.find((m) => m.id === selected) ?? null;
   const h = grid?.history;
   const frames = grid?.frames ?? [];
+  /** What a click at ``p`` would place (ADR 034), bounded by the body the point lies in. */
+  function placePreview(p: { x: number; y: number; z: number }) {
+    if (!place || !shell) return null;
+    const inside = (b: { min: { x: number; y: number; z: number }; max: typeof b.min }) =>
+      (['x', 'y', 'z'] as const).every((k) => b.min[k] - 50 <= p[k] && p[k] <= b.max[k] + 50);
+    const body = structure?.bodies.find((b) => inside(b.bbox));
+    const bb = body?.bbox ?? shell.bbox;
+    return previewAt(p, place, frames, structure?.members ?? [], boxes, {
+      min: [bb.min.x, bb.min.y, bb.min.z],
+      max: [bb.max.x, bb.max.y, bb.max.z],
+    });
+  }
+  const preview = place && !place.picking && placeHover ? placePreview(placeHover) : null;
   const moveAxis: Axis | null =
     member &&
     member.plane &&
@@ -679,18 +722,11 @@ export function App() {
                   : setMenu({
                       ...below(e),
                       title: 'Plaatsen',
-                      items: [
-                        {
-                          label: 'Plaat (schot, dek, platform)',
-                          icon: 'plate',
-                          onClick: () => startPlace('plate'),
-                        },
-                        {
-                          label: 'Verstijver (spant, langsspant)',
-                          icon: 'stiffener',
-                          onClick: () => startPlace('stiffener'),
-                        },
-                      ],
+                      items: PLACE_PRESETS.map(([kind, axis, label]) => ({
+                        label,
+                        icon: kind === 'plate' ? 'plate' : 'stiffener',
+                        onClick: () => startPlace(kind, axis),
+                      })),
                     })
               }
             />
@@ -792,8 +828,12 @@ export function App() {
                     const f = pt ? snapToFrame(pt.x, frames) : null;
                     setRange((r) => (r ? { ...r, hover: f ? f.frame : null } : r));
                   }
-                : undefined
+                : place && !place.picking
+                  ? setPlaceHover
+                  : undefined
             }
+            onBoxes={setBoxes}
+            overlay={preview && !busy ? <PlaceGhost preview={preview} /> : null}
             selectionBar={
               member && range ? (
                 <RangeBar
@@ -849,11 +889,15 @@ export function App() {
                   }
                 : place
                   ? (p, ids) => {
-                      if (!place.picking)
-                        return setPlace({
-                          ...place,
-                          position: pickPosition(p, place.axis, frames),
-                        });
+                      if (!place.picking) {
+                        // Click-to-add (ADR 034): place right away, bounded by neighbours.
+                        const pv = placePreview(p);
+                        if (!pv) return;
+                        const op = toAddMember(withPreview(place, pv));
+                        if (typeof op === 'string') return setPlaceError(op);
+                        void onPlace(op).then((ok) => ok && setPlace(null));
+                        return;
+                      }
                       const next = withRef(place, structure?.members ?? [], ids);
                       setPlaceError(typeof next === 'string' ? next : null);
                       if (typeof next !== 'string') setPlace(next);
