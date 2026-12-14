@@ -57,6 +57,8 @@ export type ReferenceKind = 'baseline' | 'tank_top' | 'main_deck' | 'house_floor
 
 export interface Keel {
   AddMember?: AddMember;
+  AgentCheck?: AgentCheck;
+  AgentQuestion?: AgentQuestion;
   AgentReply?: AgentReply;
   AgentRequest?: AgentRequest;
   AgentStatus?: AgentStatus;
@@ -161,15 +163,39 @@ export interface AddMember {
   z_min_mm: number | null;
 }
 /**
+ * A claim of the agent ("all 18 web frames 1400 mm") that Keel re-measured (ADR 036).
+ */
+export interface AgentCheck {
+  claim: string;
+  /**
+   * What Keel measured, in Dutch.
+   */
+  detail: string;
+  ok: boolean;
+}
+/**
+ * A question the agent asks back instead of guessing, with answers to click (ADR 036).
+ */
+export interface AgentQuestion {
+  /**
+   * @maxItems 4
+   */
+  options:
+    [] | [string] | [string, string] | [string, string, string] | [string, string, string, string];
+  question: string;
+}
+/**
  * What the agent did for one prompt. Its edits are ordinary operations in the log
  * (author ai, with the prompt), so they can be undone like any other edit.
  */
 export interface AgentReply {
+  checks: AgentCheck[];
   compute_ms: number;
   model: string;
   operations: Operation[];
   prompt: string;
   provider: string;
+  questions: AgentQuestion[];
   /**
    * Plain-language explanation, in the user's language.
    */
@@ -220,6 +246,12 @@ export interface AgentStep {
  */
 export interface AgentRequest {
   prompt: string;
+  /**
+   * Member ids selected in the model; 'this' / 'these' in the prompt (ADR 035).
+   *
+   * @maxItems 1000
+   */
+  selection: string[];
 }
 /**
  * Whether a language model is configured, and where it runs.

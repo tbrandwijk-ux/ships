@@ -27,6 +27,7 @@ import {
   type GridOp,
 } from './api';
 import { AgentBar } from './components/AgentBar';
+import { askPlaceholder, touchedBy } from './assistant';
 import { ContextMenu, type MenuItem } from './components/ContextMenu';
 import { FeatureDialog } from './components/FeatureDialog';
 import { FeaturePanel, type Node } from './components/FeaturePanel';
@@ -83,6 +84,9 @@ export function App() {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [agent, setAgent] = useState<AgentStatus | null>(null);
   const [agentReply, setAgentReply] = useState<AgentReply | null>(null);
+  // Assistant answer shown in the model until kept or undone (ADR 035): log head before
+  // and after the answer.
+  const [agentPreview, setAgentPreview] = useState<{ base: number; after: number } | null>(null);
   const [node, setNode] = useState<Node | null>(null);
   const [section, setSection] = useState<number | null>(null);
   const [fit, setFit] = useState(0);
@@ -266,12 +270,17 @@ export function App() {
 
   async function ask(prompt: string) {
     if (!shell) return;
-    const r = await run(() => askAgent(shell.id, prompt));
+    const base = head;
+    const r = await run(() => askAgent(shell.id, prompt, fetch, selectionIds));
     if (!r) return;
     setAgentReply(r);
+    setAgentPreview(null);
     if (r.operations.length > 0) {
       const g = await run(() => fetchGrid(shell.id));
-      if (g) setGrid(g);
+      if (g) {
+        setGrid(g);
+        setAgentPreview({ base, after: g.history?.head ?? base });
+      }
     }
     await refreshStructure(shell.id);
   }
@@ -627,6 +636,17 @@ export function App() {
   if (member && range) marked = new Set(rangeTargets);
   else if (member && !place && scope === 'all') marked = new Set(similar.map((m) => m.id));
   else if (member && !place && extra.size > 0) marked = extra;
+  /** What the assistant is asked about (ADR 035): the selection as the user sees it. */
+  const selectionIds = !member
+    ? []
+    : scope === 'all'
+      ? similar.map((m) => m.id)
+      : [member.id, ...[...extra].filter((id) => id !== member.id)];
+  // The assistant's answer stays tinted while it is the last thing in the log.
+  const previewing =
+    agentPreview && agentReply && agentPreview.after === head ? agentPreview : null;
+  if (previewing && agentReply && structure)
+    marked = touchedBy(agentReply.operations, structure.members);
   const shown = structure ? visibleMembers(structure.members, hidden, hiddenKinds) : [];
 
   return (
@@ -843,7 +863,7 @@ export function App() {
                   count={rangeTargets.length}
                   onCancel={() => setRange(null)}
                 />
-              ) : member && !place && !more ? (
+              ) : member && !place && !more && !previewing ? (
                 <SelectionBar
                   member={member}
                   profiles={profiles}
@@ -1045,7 +1065,20 @@ export function App() {
                 busy={busy}
                 reply={agentReply}
                 onAsk={(p) => void ask(p)}
-                onDismiss={() => setAgentReply(null)}
+                onDismiss={() => {
+                  setAgentReply(null);
+                  setAgentPreview(null);
+                }}
+                placeholder={askPlaceholder(
+                  member ? { name: member.name, count: selectionIds.length } : null,
+                )}
+                previewing={previewing != null}
+                onKeep={() => setAgentPreview(null)}
+                onUndo={() => {
+                  if (!previewing) return;
+                  setAgentPreview(null);
+                  void rollTo(previewing.base);
+                }}
               />
             )}
           </div>

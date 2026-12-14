@@ -673,6 +673,11 @@ class AgentRequest(_Model):
     """A plain-language instruction for the design agent (ADR 013)."""
 
     prompt: str = Field(min_length=1, max_length=4000)
+    selection: list[str] = Field(
+        default_factory=list,
+        max_length=1000,
+        description="Member ids selected in the model; 'this' / 'these' in the prompt (ADR 035).",
+    )
 
 
 class AgentStep(_Model):
@@ -681,6 +686,21 @@ class AgentStep(_Model):
     tool: str
     summary: str
     error: bool = False
+
+
+class AgentQuestion(_Model):
+    """A question the agent asks back instead of guessing, with answers to click (ADR 036)."""
+
+    question: str
+    options: list[str] = Field(default_factory=list, max_length=4)
+
+
+class AgentCheck(_Model):
+    """A claim of the agent ("all 18 web frames 1400 mm") that Keel re-measured (ADR 036)."""
+
+    claim: str
+    ok: bool
+    detail: str = Field(description="What Keel measured, in Dutch.")
 
 
 class AgentReply(_Model):
@@ -692,6 +712,8 @@ class AgentReply(_Model):
     reply: str = Field(description="Plain-language explanation, in the user's language.")
     operations: list[Operation] = Field(default_factory=list)
     steps: list[AgentStep] = Field(default_factory=list)
+    questions: list[AgentQuestion] = Field(default_factory=list)
+    checks: list[AgentCheck] = Field(default_factory=list)
     stop_reason: str
     provider: str
     model: str

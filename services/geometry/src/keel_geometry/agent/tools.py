@@ -7,10 +7,13 @@ import json
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from keel_schema import (
+    AgentCheck,
+    AgentQuestion,
     AgentStep,
+    Member,
     MemberKind,
     Operation,
     OperationAuthor,
@@ -48,6 +51,38 @@ class ListMembersInput(_Input):
 class ApplyInput(_Input):
     operations: list[dict[str, Any]] = Field(min_length=1, max_length=MAX_OPERATIONS_PER_CALL)
     reason: str = Field(description="One sentence: why, for the operation log.")
+
+
+class ClarifyInput(_Input):
+    questions: list[AgentQuestion] = Field(min_length=1, max_length=3)
+
+
+CheckField = Literal[
+    "count",
+    "thickness_mm",
+    "web_height_mm",
+    "profile",
+    "material",
+    "corner_radius_mm",
+    "hole_diameter_mm",
+    "arm_mm",
+]
+
+
+class Expectation(_Input):
+    claim: str = Field(
+        description="The claim in the user's language, e.g. '18 webspanten 1400 mm'."
+    )
+    member_ids: list[str] = Field(default_factory=list)
+    member_kind: MemberKind | None = Field(
+        default=None, description="All members of this kind (on top of member_ids)."
+    )
+    field: CheckField
+    value: float | str = Field(description="Expected value; for 'count' the number of members.")
+
+
+class ExpectInput(_Input):
+    expectations: list[Expectation] = Field(min_length=1, max_length=10)
 
 
 def _schema(model: type[BaseModel]) -> dict[str, Any]:
@@ -111,6 +146,25 @@ TOOLS: list[dict[str, Any]] = [
         "input_schema": _schema(ListMembersInput),
     },
     {
+        "name": "clarify",
+        "description": (
+            "Ask the user 1-3 short questions instead of guessing, each with up to 4 answers "
+            "to click. Use when the request is ambiguous; then end your turn with a short "
+            "text. The user's answer comes back as a new message."
+        ),
+        "input_schema": _schema(ClarifyInput),
+    },
+    {
+        "name": "expect",
+        "description": (
+            "State what the model should look like after your edits, e.g. 18 web frames with "
+            "web_height_mm 1400. Keel re-measures every expectation after your last edit and "
+            "shows the user a check or a cross next to each claim. Call it once, after "
+            "apply_operations, for every concrete claim you make in your answer."
+        ),
+        "input_schema": _schema(ExpectInput),
+    },
+    {
         "name": "apply_operations",
         "description": (
             "Apply edits to the vessel, in order, through the same operation log as manual "
@@ -132,6 +186,8 @@ class ToolContext:
     prompt: str
     applied: list[Operation] = field(default_factory=list)
     steps: list[AgentStep] = field(default_factory=list)
+    questions: list[AgentQuestion] = field(default_factory=list)
+    expectations: list[Expectation] = field(default_factory=list)
 
 
 def _counts(structure: Structure) -> dict[str, Any]:
@@ -184,28 +240,33 @@ def list_members(ctx: ToolContext, raw: dict[str, Any]) -> dict[str, Any]:
             continue
         if args.frame_to is not None and (m.frame is None or m.frame > args.frame_to):
             continue
-        row: dict[str, Any] = {"id": m.id, "kind": m.kind.value, "name": m.name}
-        if m.frame is not None:
-            row["frame"] = m.frame
-        if m.plane is not None:
-            row["plane"] = f"{m.plane.axis.value} = {m.plane.position_mm:.0f}"
-        if m.thickness_mm is not None:
-            row["thickness_mm"] = m.thickness_mm
-        if m.web_height_mm is not None:
-            row["web_height_mm"] = m.web_height_mm
-        if m.profile is not None:
-            row["profile"] = m.profile.designation
-        row["material"] = m.material.value
-        if m.overridden:
-            row["overridden"] = m.overridden
-        if m.source.value != "generated":
-            row["source"] = m.source.value
-        rows.append(row)
+        rows.append(member_row(m))
     return {
         "count": len(rows),
         "members": rows[:MAX_MEMBER_ROWS],
         "truncated": len(rows) > MAX_MEMBER_ROWS,
     }
+
+
+def member_row(m: Member) -> dict[str, Any]:
+    """One member as the agent sees it: id, kind, name and the editable key fields."""
+    row: dict[str, Any] = {"id": m.id, "kind": m.kind.value, "name": m.name}
+    if m.frame is not None:
+        row["frame"] = m.frame
+    if m.plane is not None:
+        row["plane"] = f"{m.plane.axis.value} = {m.plane.position_mm:.0f}"
+    if m.thickness_mm is not None:
+        row["thickness_mm"] = m.thickness_mm
+    if m.web_height_mm is not None:
+        row["web_height_mm"] = m.web_height_mm
+    if m.profile is not None:
+        row["profile"] = m.profile.designation
+    row["material"] = m.material.value
+    if m.overridden:
+        row["overridden"] = m.overridden
+    if m.source.value != "generated":
+        row["source"] = m.source.value
+    return row
 
 
 def apply_operations(ctx: ToolContext, raw: dict[str, Any]) -> dict[str, Any]:
@@ -247,10 +308,73 @@ def apply_operations(ctx: ToolContext, raw: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
+def clarify(ctx: ToolContext, raw: dict[str, Any]) -> dict[str, Any]:
+    ctx.questions = ClarifyInput.model_validate(raw).questions
+    return {"shown": len(ctx.questions), "note": "End your turn now with a short text."}
+
+
+def expect(ctx: ToolContext, raw: dict[str, Any]) -> dict[str, Any]:
+    ctx.expectations = ExpectInput.model_validate(raw).expectations
+    return {"noted": len(ctx.expectations), "note": "Keel verifies these after your answer."}
+
+
+def _value(m: Member, name: str) -> float | str | None:
+    if name == "profile":
+        return m.profile.designation if m.profile else None
+    if name == "material":
+        return m.material.value
+    v = getattr(m, name)
+    return float(v) if v is not None else None
+
+
+def _fmt(v: float | str | None) -> str:
+    return f"{v:g}" if isinstance(v, float) else str(v)
+
+
+def _same(a: float | str | None, b: float | str) -> bool:
+    if isinstance(b, str) or isinstance(a, str) or a is None:
+        return str(a).replace(" ", "").lower() == str(b).replace(" ", "").lower()
+    return abs(a - b) <= 0.01 * max(1.0, abs(b))
+
+
+def verify(ctx: ToolContext) -> list[AgentCheck]:
+    """Re-measure the agent's expectations on the current structure (ADR 036)."""
+    if not ctx.expectations:
+        return []
+    members = service.structure(ctx.shell_id, ctx.store).members
+    by_id = {m.id: m for m in members}
+    checks = []
+    for e in ctx.expectations:
+        chosen = {i: by_id[i] for i in e.member_ids if i in by_id}
+        missing = [i for i in e.member_ids if i not in by_id]
+        if e.member_kind is not None:
+            chosen.update({m.id: m for m in members if m.kind == e.member_kind})
+        found = list(chosen.values())
+        if e.field == "count":
+            ok = _same(float(len(found)), e.value)
+            detail = f"{len(found)} onderdelen gevonden"
+        elif not found:
+            ok, detail = False, "geen onderdelen gevonden"
+        else:
+            wrong = [m for m in found if not _same(_value(m, e.field), e.value)]
+            ok = not wrong and not missing
+            if wrong:
+                seen = sorted({_fmt(_value(m, e.field)) for m in wrong})
+                detail = f"{len(wrong)} van {len(found)} wijken af ({', '.join(seen[:3])})"
+            else:
+                detail = f"alle {len(found)} gemeten: {_fmt(_value(found[0], e.field))}"
+        if missing:
+            detail += f"; niet gevonden: {', '.join(missing[:3])}"
+        checks.append(AgentCheck(claim=e.claim, ok=ok, detail=detail))
+    return checks
+
+
 HANDLERS: dict[str, Callable[[ToolContext, dict[str, Any]], dict[str, Any]]] = {
     "get_vessel_state": get_vessel_state,
     "list_members": list_members,
     "apply_operations": apply_operations,
+    "clarify": clarify,
+    "expect": expect,
 }
 
 
@@ -279,4 +403,8 @@ def _summary(name: str, raw: dict[str, Any], result: dict[str, Any]) -> str:
         return f"{text}; {result['error']}" if "error" in result else text
     if name == "list_members":
         return f"{result['count']} leden"
+    if name == "clarify":
+        return f"{result['shown']} vraag/vragen gesteld"
+    if name == "expect":
+        return f"{result['noted']} controle(s) opgegeven"
     return "toestand gelezen"

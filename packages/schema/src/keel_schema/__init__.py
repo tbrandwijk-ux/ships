@@ -7,6 +7,8 @@ Schema, from which ``packages/schema/ts/generated.ts`` is generated (see ADR 003
 from keel_schema.models import (
     SCHEMA_VERSION,
     AddMember,
+    AgentCheck,
+    AgentQuestion,
     AgentReply,
     AgentRequest,
     AgentStatus,
@@ -75,6 +77,8 @@ from keel_schema.models import (
 __all__ = [
     "SCHEMA_VERSION",
     "AddMember",
+    "AgentCheck",
+    "AgentQuestion",
     "AgentReply",
     "AgentRequest",
     "AgentStatus",

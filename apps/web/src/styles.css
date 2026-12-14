@@ -1132,3 +1132,36 @@ input.list {
   font-weight: 600;
   color: #d9661f;
 }
+
+/* Assistant answer preview: keep or undo (ADR 035). */
+.agent-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.agent-checks {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.agent-checks .ok {
+  color: #1f7a3a;
+}
+.agent-checks .error {
+  color: #b3261e;
+}
+.agent-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.agent-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}

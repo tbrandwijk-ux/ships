@@ -12,6 +12,8 @@ from pydantic.json_schema import models_json_schema
 from keel_schema.models import (
     SCHEMA_VERSION,
     AddMember,
+    AgentCheck,
+    AgentQuestion,
     AgentReply,
     AgentRequest,
     AgentStatus,
@@ -61,6 +63,8 @@ ROOT_MODELS: list[type[BaseModel]] = [
     AgentRequest,
     Rollback,
     AgentReply,
+    AgentQuestion,
+    AgentCheck,
     AgentStatus,
 ]
 

@@ -181,12 +181,14 @@ export async function askAgent(
   shellId: string,
   prompt: string,
   fetchImpl: typeof fetch = fetch,
+  /** Selected member ids: what "deze" in the prompt means (ADR 035). */
+  selection: string[] = [],
 ): Promise<AgentReply> {
   return json<AgentReply>(
     await fetchImpl(`/api/shells/${shellId}/agent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt }),
+      body: JSON.stringify({ prompt, selection }),
     }),
   );
 }

@@ -195,10 +195,61 @@
       "title": "AddMember",
       "type": "object"
     },
+    "AgentCheck": {
+      "additionalProperties": false,
+      "description": "A claim of the agent (\"all 18 web frames 1400 mm\") that Keel re-measured (ADR 036).",
+      "properties": {
+        "claim": {
+          "type": "string"
+        },
+        "detail": {
+          "description": "What Keel measured, in Dutch.",
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "claim",
+        "ok",
+        "detail"
+      ],
+      "title": "AgentCheck",
+      "type": "object"
+    },
+    "AgentQuestion": {
+      "additionalProperties": false,
+      "description": "A question the agent asks back instead of guessing, with answers to click (ADR 036).",
+      "properties": {
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "type": "array"
+        },
+        "question": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "options"
+      ],
+      "title": "AgentQuestion",
+      "type": "object"
+    },
     "AgentReply": {
       "additionalProperties": false,
       "description": "What the agent did for one prompt. Its edits are ordinary operations in the log\n(author ai, with the prompt), so they can be undone like any other edit.",
       "properties": {
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/AgentCheck"
+          },
+          "type": "array"
+        },
         "compute_ms": {
           "type": "number"
         },
@@ -216,6 +267,12 @@
         },
         "provider": {
           "type": "string"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/AgentQuestion"
+          },
+          "type": "array"
         },
         "reply": {
           "description": "Plain-language explanation, in the user's language.",
@@ -240,6 +297,8 @@
         "reply",
         "operations",
         "steps",
+        "questions",
+        "checks",
         "stop_reason",
         "provider",
         "model",
@@ -256,10 +315,19 @@
           "maxLength": 4000,
           "minLength": 1,
           "type": "string"
+        },
+        "selection": {
+          "description": "Member ids selected in the model; 'this' / 'these' in the prompt (ADR 035).",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "type": "array"
         }
       },
       "required": [
-        "prompt"
+        "prompt",
+        "selection"
       ],
       "title": "AgentRequest",
       "type": "object"
@@ -2443,6 +2511,12 @@
   "properties": {
     "AddMember": {
       "$ref": "#/$defs/AddMember"
+    },
+    "AgentCheck": {
+      "$ref": "#/$defs/AgentCheck"
+    },
+    "AgentQuestion": {
+      "$ref": "#/$defs/AgentQuestion"
     },
     "AgentReply": {
       "$ref": "#/$defs/AgentReply"

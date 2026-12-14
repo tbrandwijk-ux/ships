@@ -267,7 +267,14 @@ def create_app(
         _require_shell(shell_id)
         kwargs = {"client_factory": llm_client_factory} if llm_client_factory else {}
         try:
-            return run_agent(shell_id, request.prompt, shell_store, llm_config, **kwargs)
+            return run_agent(
+                shell_id,
+                request.prompt,
+                shell_store,
+                llm_config,
+                selection=request.selection,
+                **kwargs,
+            )
         except LlmUnavailableError as exc:
             raise HTTPException(503, str(exc)) from exc
         except Exception as exc:
