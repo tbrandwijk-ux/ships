@@ -606,6 +606,133 @@ export function App() {
     setSection(f ? f.x + 1 : (shell.bbox.min.x + shell.bbox.max.x) / 2);
   }
 
+  /**
+   * Tools that change with the selection (ADR 037): what makes sense for the selected member,
+   * or the most used things to add when nothing is selected.
+   */
+  type ToolId =
+    'wall' | 'platform' | 'long' | 'section' | 'similar' | 'ring' | 'copy' | 'isolate' | 'delete';
+  function contextTools(): {
+    id: ToolId;
+    label: string;
+    tip: string;
+    icon: IconName;
+    on?: boolean;
+  }[] {
+    if (place || range) return [];
+    const all = structure?.members ?? [];
+    if (!member) {
+      if (!structure) return [];
+      return [
+        {
+          id: 'wall',
+          label: 'Schot',
+          tip: 'Dwarsschot plaatsen: klik in het model',
+          icon: 'plate',
+        },
+        {
+          id: 'platform',
+          label: 'Platform',
+          tip: 'Platform of dek plaatsen: klik in het model',
+          icon: 'plate',
+        },
+        {
+          id: 'long',
+          label: 'Langs',
+          tip: 'Langsspant plaatsen: klik in het model',
+          icon: 'stiffener',
+        },
+        {
+          id: 'section',
+          label: 'Snede',
+          tip: 'Doorsnede aan/uit',
+          icon: 'section',
+          on: section != null,
+        },
+      ];
+    }
+    const ring = ringOf(member, all).length;
+    const tools: { id: ToolId; label: string; tip: string; icon: IconName; on?: boolean }[] = [
+      {
+        id: 'similar',
+        label: 'Gelijke',
+        tip: `Alle ${kindLabel(member.kind).toLowerCase()} (${similar.length}) tegelijk aanpassen`,
+        icon: 'similar',
+        on: scope === 'all',
+      },
+    ];
+    if (ring > 1)
+      tools.push({
+        id: 'ring',
+        label: 'Ring',
+        tip: `Selecteer spantring Fr ${member.frame} (${ring})`,
+        icon: 'ring',
+        on: extra.size > 0,
+      });
+    if (member.frame != null && detailed)
+      tools.push({
+        id: 'copy',
+        label: 'Kopieer',
+        tip: 'Aanpassingen kopiëren naar een spantbereik',
+        icon: 'copy',
+      });
+    if (sectionAt(member) != null)
+      tools.push({
+        id: 'section',
+        label: 'Snede',
+        tip: 'Doorsnede op dit onderdeel',
+        icon: 'section',
+        on: section != null,
+      });
+    tools.push(
+      {
+        id: 'isolate',
+        label: 'Isoleer',
+        tip: 'Alleen dit soort onderdelen tonen',
+        icon: 'isolate',
+        on: hiddenKinds.size > 0,
+      },
+      {
+        id: 'delete',
+        label: 'Wis',
+        tip: 'Verwijderen (terug te halen in de geschiedenis)',
+        icon: 'delete',
+      },
+    );
+    return tools;
+  }
+
+  /** Section position (mm) through a member on a frame plane. */
+  function sectionAt(m: Member): number | null {
+    const x =
+      m.plane?.axis === 'x' ? m.plane.position_mm : frames.find((f) => f.number === m.frame)?.x;
+    return x == null ? null : x + 1;
+  }
+
+  function runTool(id: ToolId) {
+    const all = structure?.members ?? [];
+    if (id === 'wall') return startPlace('plate', 'x');
+    if (id === 'platform') return startPlace('plate', 'z');
+    if (id === 'long') return startPlace('stiffener', 'y');
+    if (id === 'section')
+      return member && section == null ? setSection(sectionAt(member)) : toggleSection();
+    if (!member) return;
+    if (id === 'similar') return setScope(scope === 'all' ? 'one' : 'all');
+    if (id === 'ring') return selectFromModel(member.id, 'ring');
+    if (id === 'copy') return setRange({ from: null, hover: null });
+    if (id === 'isolate') {
+      setHidden(new Set());
+      setHiddenKinds(
+        hiddenKinds.size > 0
+          ? new Set()
+          : new Set(all.filter((o) => o.kind !== member.kind).map((o) => o.kind)),
+      );
+      return;
+    }
+    setSelected(null);
+    void onOperation({ kind: 'delete_member', member_id: member.id });
+  }
+
   const d = shell ? mainDimensions(shell.bbox) : null;
   const dialogNode = member || place ? null : node;
   const features = mergeEdits(toFeatures(ops, structure?.members ?? []), head);
@@ -647,6 +774,7 @@ export function App() {
     agentPreview && agentReply && agentPreview.after === head ? agentPreview : null;
   if (previewing && agentReply && structure)
     marked = touchedBy(agentReply.operations, structure.members);
+  const tools = contextTools();
   const shown = structure ? visibleMembers(structure.members, hidden, hiddenKinds) : [];
 
   return (
@@ -795,6 +923,21 @@ export function App() {
             >
               <Icon name="parts" />
             </button>
+            {tools.length > 0 && <span className="rail-sep" />}
+            {tools.map((t) => (
+              <button
+                key={t.label}
+                className={`rail-btn rail-tool${t.on ? ' on' : ''}`}
+                title={t.tip}
+                aria-label={t.tip}
+                aria-pressed={t.on ?? undefined}
+                disabled={busy}
+                onClick={() => runTool(t.id)}
+              >
+                <Icon name={t.icon} />
+                <span className="rail-label">{t.label}</span>
+              </button>
+            ))}
           </nav>
         )}
         {shell && panel && (

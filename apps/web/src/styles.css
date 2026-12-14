@@ -1165,3 +1165,28 @@ input.list {
   flex-wrap: wrap;
   gap: 4px;
 }
+
+/* Tools that change with the selection (ADR 037). */
+.rail-sep {
+  width: 28px;
+  margin: 4px 0;
+  border-top: 1px solid #e1e6eb;
+}
+.rail-btn.rail-tool {
+  height: 46px;
+  grid-template-rows: 22px 14px;
+  gap: 0;
+  align-content: center;
+}
+.rail-label {
+  font-size: 10px;
+  line-height: 14px;
+}
+.rail-btn.on {
+  background: #e3eef8;
+  color: #2f6da3;
+}
+.rail-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
