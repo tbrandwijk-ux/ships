@@ -36,7 +36,7 @@ import { hint, loadChecked, ROUTE, saveChecked, steps, type StepId } from './gui
 import { RouteCard } from './components/RouteCard';
 import { SuperstructureCard } from './components/SuperstructureCard';
 import { Steps } from './components/Steps';
-import { Wizard } from './components/Wizard';
+import { Wizard, WizardPending } from './components/Wizard';
 import { currentAnswers, wizardOps, type WizardAnswers } from './wizard';
 import type { Axis } from './components/StructureModel';
 import { MemberCard, NO_CHANGE } from './components/MemberCard';
@@ -844,6 +844,9 @@ export function App() {
             >
               <RouteCard step={ROUTE.find((r) => r.id === dialogNode)!} />
             </FeatureDialog>
+          )}
+          {wizard && shell && !(grid && structure) && (
+            <WizardPending progress={progress} onClose={() => setWizard(false)} />
           )}
           {wizard && shell && grid && structure && (
             <Wizard
