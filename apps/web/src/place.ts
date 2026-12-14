@@ -264,3 +264,55 @@ export function previewAt(
 export function withPreview(form: PlaceForm, preview: PlacePreview): PlaceForm {
   return { ...form, position: preview.position, refs: preview.refs, picking: null };
 }
+
+/** A position dimension of a member in 3D (ADR 038): a line from the reference to it. */
+export interface PositionDim {
+  /** Line ends, ship axes mm. */
+  from: [number, number, number];
+  to: [number, number, number];
+  text: string;
+  /** What typing a new value changes. */
+  field: 'frame' | 'position_mm';
+  value: number;
+  unit: string;
+}
+
+/**
+ * Where a planar member sits, measured from its reference: frames from frame 0 (x = 0)
+ * along the bottom of the member, longitudinal planes from the centreline, horizontal
+ * planes from the baseline (z = 0).
+ */
+export function positionDim(m: Member, box: MemberBox): PositionDim | null {
+  if (!m.plane) return null;
+  const at = m.plane.position_mm;
+  const c = [0, 1, 2].map((i) => (box.min[i]! + box.max[i]!) / 2) as [number, number, number];
+  const mm = `${fmt(at)} mm`;
+  if (m.plane.axis === 'x') {
+    if (m.frame == null) return null;
+    return {
+      from: [0, c[1], box.min[2]],
+      to: [at, c[1], box.min[2]],
+      text: `Fr ${m.frame} · ${mm}`,
+      field: 'frame',
+      value: m.frame,
+      unit: 'Fr',
+    };
+  }
+  if (m.plane.axis === 'y')
+    return {
+      from: [c[0], 0, c[2]],
+      to: [c[0], at, c[2]],
+      text: `${mm} uit hart`,
+      field: 'position_mm',
+      value: Math.round(at),
+      unit: 'mm',
+    };
+  return {
+    from: [c[0], c[1], 0],
+    to: [c[0], c[1], at],
+    text: `${mm} boven basis`,
+    field: 'position_mm',
+    value: Math.round(at),
+    unit: 'mm',
+  };
+}

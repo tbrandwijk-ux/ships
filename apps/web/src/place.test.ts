@@ -3,6 +3,7 @@ import type { Member } from '@keel/schema';
 import {
   EMPTY_FORM,
   pickPosition,
+  positionDim,
   placeLabel,
   previewAt,
   toAddMember,
@@ -190,5 +191,25 @@ describe('previewAt (click-to-add)', () => {
       position_mm: 1500,
       bound_refs: { from_frame: 'aft', to_frame: 'far' },
     });
+  });
+});
+
+describe('positionDim', () => {
+  const box: MemberBox = { min: [14000, -3000, 200], max: [14010, 3000, 4000] };
+  it('measures a frame member from frame 0 along its foot', () => {
+    const d = positionDim(
+      { id: 'web:26', frame: 26, plane: { axis: 'x', position_mm: 14300 } } as unknown as Member,
+      box,
+    )!;
+    expect(d).toMatchObject({ field: 'frame', value: 26, from: [0, 0, 200], to: [14300, 0, 200] });
+    expect(d.text).toBe('Fr 26 · 14.300 mm');
+  });
+  it('measures a platform from the baseline', () => {
+    const d = positionDim(
+      { id: 'manual:1', plane: { axis: 'z', position_mm: 1970 } } as unknown as Member,
+      { min: [4000, -3000, 1970], max: [9000, 3000, 1980] },
+    )!;
+    expect(d).toMatchObject({ field: 'position_mm', value: 1970, to: [6500, 0, 1970] });
+    expect(d.text).toBe('1.970 mm boven basis');
   });
 });

@@ -44,6 +44,7 @@ import { MemberCard, NO_CHANGE } from './components/MemberCard';
 import { PlaceTool } from './components/PlaceTool';
 import {
   EMPTY_FORM,
+  positionDim,
   previewAt,
   toAddMember,
   withPreview,
@@ -54,6 +55,7 @@ import {
   type PlaceKind,
 } from './place';
 import { PlaceGhost } from './components/PlaceGhost';
+import { DimLabel } from './components/DimLabel';
 import { kindLabel, StructureCard } from './components/StructureCard';
 import { GridCard } from './components/GridCard';
 import { ShellCard } from './components/ShellCard';
@@ -775,6 +777,9 @@ export function App() {
   if (previewing && agentReply && structure)
     marked = touchedBy(agentReply.operations, structure.members);
   const tools = contextTools();
+  const memberBox = member ? boxes.get(member.id) : undefined;
+  const dim =
+    member && memberBox && !place && !range && !previewing ? positionDim(member, memberBox) : null;
   const shown = structure ? visibleMembers(structure.members, hidden, hiddenKinds) : [];
 
   return (
@@ -996,7 +1001,30 @@ export function App() {
                   : undefined
             }
             onBoxes={setBoxes}
-            overlay={preview && !busy ? <PlaceGhost preview={preview} /> : null}
+            overlay={
+              <>
+                {preview && !busy && <PlaceGhost preview={preview} />}
+                {dim && member && (
+                  <DimLabel
+                    key={`${member.id}:${dim.value}`}
+                    dim={dim}
+                    busy={busy}
+                    onSet={(v) =>
+                      void onOperation({
+                        kind: 'override_member',
+                        member_id: member.id,
+                        changes: {
+                          ...NO_CHANGE,
+                          ...(dim.field === 'frame'
+                            ? { frame: Math.round(v) }
+                            : { position_mm: v }),
+                        },
+                      })
+                    }
+                  />
+                )}
+              </>
+            }
             selectionBar={
               member && range ? (
                 <RangeBar

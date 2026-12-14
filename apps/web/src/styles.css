@@ -1190,3 +1190,27 @@ input.list {
   opacity: 0.5;
   cursor: default;
 }
+
+/* Dimensions in the model, click to type (ADR 038). */
+.dim-label {
+  padding: 2px 8px;
+  border: 1px solid #2f6da3;
+  border-radius: 10px;
+  background: #fff;
+  color: #2f6da3;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: text;
+}
+.dim-label.editing {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dim-label input {
+  width: 64px;
+  border: 0;
+  outline: none;
+  font-size: 12px;
+  text-align: right;
+}
