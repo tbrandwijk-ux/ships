@@ -90,3 +90,65 @@ export function similarTo(m: Member, members: Member[]): Member[] {
   const body = m.body ?? 'hull';
   return members.filter((o) => o.kind === m.kind && (o.body ?? 'hull') === body);
 }
+
+/** Parts of a frame ring (ADR 031): what a double click selects together. */
+const RING = new Set(['frame', 'web_frame', 'floor', 'deck_beam', 'bracket']);
+
+/** All hull members on the same frame that make up its ring, the clicked one first. */
+export function ringOf(m: Member, members: Member[]): Member[] {
+  if (m.frame == null || !RING.has(m.kind)) return [m];
+  const body = m.body ?? 'hull';
+  const ring = members.filter(
+    (o) => o.id !== m.id && o.frame === m.frame && RING.has(o.kind) && (o.body ?? 'hull') === body,
+  );
+  return [m, ...ring];
+}
+
+/**
+ * Where a dragged transverse member lands: on a frame when within 30 mm of it, else off the
+ * nearest frame in 5 mm steps. Shared by the drop and the live label so they always agree.
+ */
+export function snapToFrame(
+  targetX: number,
+  frames: { number: number; x: number }[],
+): { frame: number; offset: number } | null {
+  if (frames.length === 0) return null;
+  const nearest = frames.reduce((a, b) =>
+    Math.abs(b.x - targetX) < Math.abs(a.x - targetX) ? b : a,
+  );
+  const off = Math.round((targetX - nearest.x) / 5) * 5;
+  return { frame: nearest.number, offset: Math.abs(off) <= 30 ? 0 : off };
+}
+
+/** Live label while dragging (ADR 031): "Fr 27", "Fr 27 +120 mm" or "z 1350 mm". */
+export function moveLabel(
+  axis: 'x' | 'y' | 'z',
+  target: number,
+  frames: { number: number; x: number }[],
+): string {
+  if (axis === 'x') {
+    const s = snapToFrame(target, frames);
+    if (!s) return `x ${Math.round(target)} mm`;
+    return s.offset === 0
+      ? `Fr ${s.frame}`
+      : `Fr ${s.frame} ${s.offset > 0 ? '+' : ''}${s.offset} mm`;
+  }
+  return `${axis} ${Math.round(target / 10) * 10} mm`;
+}
+
+/** Value while dragging a field label (ADR 031): a step per pixel that suits the field. */
+export function scrubValue(field: KeyField, start: number, dx: number): number {
+  switch (field) {
+    case 'thickness_mm':
+      return Math.max(1, Math.round((start + dx * 0.1) * 2) / 2);
+    case 'frame':
+      return Math.round(start + dx / 20);
+    case 'position_mm':
+      return Math.round((start + dx * 10) / 10) * 10;
+    case 'corner_radius_mm':
+    case 'hole_diameter_mm':
+      return Math.max(0, Math.round((start + dx * 5) / 5) * 5);
+    default:
+      return Math.max(10, Math.round((start + dx * 5) / 5) * 5);
+  }
+}

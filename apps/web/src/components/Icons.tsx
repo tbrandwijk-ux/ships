@@ -50,6 +50,10 @@ const PATHS: Record<string, ReactElement> = {
   structure: <path d="M3 20h18M5 20V9l7-5 7 5v11M9 20v-7h6v7M5 13h14" />,
   check: <path d="m5 12 5 5 9-10" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  similar: <path d="M3 6h5v5H3zM10 6h5v5h-5zM17 6h4v5h-4zM3 15h18" />,
+  ring: <path d="M6 20V9a6 6 0 0 1 12 0v11M4 20h16" />,
+  copy: <path d="M8 8h12v12H8zM4 16V4h12" />,
+  isolate: <path d="M12 4v4M12 16v4M4 12h4M16 12h4M9 9h6v6H9z" />,
   ai: <path d="m12 3 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z" />,
 };
 

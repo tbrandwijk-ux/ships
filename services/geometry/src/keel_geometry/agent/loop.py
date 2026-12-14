@@ -7,16 +7,18 @@ Claude API.
 
 from __future__ import annotations
 
+import json
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from keel_schema import AgentReply
 
+from keel_geometry import service
 from keel_geometry.agent.llm import LlmClient, LlmConfig, LlmUnavailableError, Provider, make_client
 from keel_geometry.agent.prompt import SYSTEM_PROMPT
-from keel_geometry.agent.tools import TOOLS, ToolContext, run_tool
+from keel_geometry.agent.tools import TOOLS, ToolContext, member_row, run_tool, verify
 from keel_geometry.store import ShellStore
 
 log = logging.getLogger(__name__)
@@ -25,6 +27,27 @@ MAX_TURNS = 12
 MAX_TOKENS = 8000
 
 ClientFactory = Callable[[Provider], LlmClient]
+
+# At most this many selected members are described in full; the rest by id only.
+MAX_SELECTION_ROWS = 60
+
+
+def selection_note(shell_id: str, store: ShellStore, selection: Sequence[str]) -> str | None:
+    """What the user has selected in the model (ADR 035), as a note before the prompt."""
+    if not selection:
+        return None
+    by_id = {m.id: m for m in service.structure(shell_id, store).members}
+    found = [by_id[i] for i in selection if i in by_id]
+    if not found:
+        return None
+    rows = [member_row(m) for m in found[:MAX_SELECTION_ROWS]]
+    rest = [m.id for m in found[MAX_SELECTION_ROWS:]]
+    note = {"selected_count": len(found), "selected": rows}
+    if rest:
+        note["also_selected_ids"] = rest
+    return "Selected in the model (the user's 'this' / 'these' / 'deze'):\n" + json.dumps(
+        note, ensure_ascii=False
+    )
 
 
 def _retryable(exc: Exception) -> bool:
@@ -46,13 +69,20 @@ def run_agent(
     store: ShellStore,
     config: LlmConfig,
     client_factory: ClientFactory = make_client,
+    selection: Sequence[str] = (),
 ) -> AgentReply:
     if not config.available:
         raise LlmUnavailableError("No language model configured (set KEEL_LLM_PROVIDER).")
     store.get(shell_id)  # KeyError for an unknown shell, before any model call
     t0 = time.perf_counter()
     ctx = ToolContext(shell_id=shell_id, store=store, prompt=prompt)
-    messages: list[dict[str, Any]] = [{"role": "user", "content": prompt}]
+    note = selection_note(shell_id, store, selection)
+    content: Any = (
+        prompt
+        if note is None
+        else [{"type": "text", "text": note}, {"type": "text", "text": prompt}]
+    )
+    messages: list[dict[str, Any]] = [{"role": "user", "content": content}]
     providers = list(config.providers)
     provider = providers[0]
     client = client_factory(provider)
@@ -124,6 +154,8 @@ def run_agent(
         reply=reply or "(geen antwoord)",
         operations=ctx.applied,
         steps=ctx.steps,
+        questions=ctx.questions,
+        checks=verify(ctx),
         stop_reason=stop_reason,
         provider=provider.name,
         model=provider.model,

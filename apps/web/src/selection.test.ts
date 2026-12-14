@@ -1,7 +1,15 @@
 import type { Member } from '@keel/schema';
 import { describe, expect, it } from 'vitest';
 import type { Feature } from './features';
-import { keyFields, mergeEdits, similarTo } from './selection';
+import {
+  keyFields,
+  mergeEdits,
+  moveLabel,
+  ringOf,
+  scrubValue,
+  similarTo,
+  snapToFrame,
+} from './selection';
 
 const m = (o: Partial<Member>) =>
   ({
@@ -90,5 +98,36 @@ describe('similarTo', () => {
     const c = m({ id: 's1', kind: 'stiffener', body: 'house1' });
     const d = m({ id: 'w3', kind: 'web_frame', body: 'house1' });
     expect(similarTo(a, [a, b, c, d]).map((x) => x.id)).toEqual(['w1', 'w2']);
+  });
+});
+
+describe('ringOf', () => {
+  it('takes every part on the same frame of the same body', () => {
+    const fr = m({ id: 'f', kind: 'frame', frame: 12, body: 'hull' });
+    const fl = m({ id: 'fl', kind: 'floor', frame: 12 });
+    const br = m({ id: 'br', kind: 'bracket', frame: 12 });
+    const other = m({ id: 'x', kind: 'floor', frame: 13 });
+    const lg = m({ id: 'l', kind: 'longitudinal', frame: 12 });
+    expect(ringOf(fl, [fr, fl, br, other, lg]).map((x) => x.id)).toEqual(['fl', 'f', 'br']);
+  });
+});
+
+describe('dragging', () => {
+  const frames = [
+    { number: 10, x: 5000 },
+    { number: 11, x: 5500 },
+  ];
+  it('snaps to a frame within 30 mm and labels the place', () => {
+    expect(snapToFrame(5520, frames)).toEqual({ frame: 11, offset: 0 });
+    expect(snapToFrame(5122, frames)).toEqual({ frame: 10, offset: 120 });
+    expect(moveLabel('x', 5122, frames)).toBe('Fr 10 +120 mm');
+    expect(moveLabel('x', 4990, frames)).toBe('Fr 10');
+    expect(moveLabel('z', 1347, frames)).toBe('z 1350 mm');
+  });
+  it('turns pixels into sensible steps per field', () => {
+    expect(scrubValue('thickness_mm', 8, 12)).toBe(9);
+    expect(scrubValue('web_height_mm', 1000, 40)).toBe(1200);
+    expect(scrubValue('corner_radius_mm', 0, -50)).toBe(0);
+    expect(scrubValue('frame', 30, 45)).toBe(32);
   });
 });

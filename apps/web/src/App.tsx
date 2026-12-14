@@ -9,6 +9,7 @@ import type {
   Structure,
   StructureProgress,
   MemberOverride,
+  Production,
 } from '@keel/schema';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import {
@@ -17,6 +18,7 @@ import {
   fetchAgentStatus,
   fetchDemoShell,
   fetchGrid,
+  fetchProduction,
   fetchOperations,
   fetchProfiles,
   fetchStructure,
@@ -27,6 +29,7 @@ import {
   type GridOp,
 } from './api';
 import { AgentBar } from './components/AgentBar';
+import { askPlaceholder, touchedBy } from './assistant';
 import { ContextMenu, type MenuItem } from './components/ContextMenu';
 import { FeatureDialog } from './components/FeatureDialog';
 import { FeaturePanel, type Node } from './components/FeaturePanel';
@@ -41,14 +44,44 @@ import { currentAnswers, wizardOps, type WizardAnswers } from './wizard';
 import type { Axis } from './components/StructureModel';
 import { MemberCard, NO_CHANGE } from './components/MemberCard';
 import { PlaceTool } from './components/PlaceTool';
-import { EMPTY_FORM, pickPosition, withRef, type PlaceForm, type PlaceKind } from './place';
+import {
+  EMPTY_FORM,
+  positionDim,
+  previewAt,
+  toAddMember,
+  withPreview,
+  withRef,
+  type MemberBox,
+  type PlaceAxis,
+  type PlaceForm,
+  type PlaceKind,
+} from './place';
+import { PlaceGhost } from './components/PlaceGhost';
+import { ProductionCard } from './components/ProductionCard';
+import { ProductionLines } from './components/ProductionLines';
+import { blockColors, blockWeights } from './production';
+import { DimLabel } from './components/DimLabel';
+import { StatusPill } from './components/StatusPill';
+import { modelStatus } from './status';
 import { kindLabel, StructureCard } from './components/StructureCard';
 import { GridCard } from './components/GridCard';
 import { ShellCard } from './components/ShellCard';
 import { mainDimensions, metres } from './format';
 import { Viewport } from './components/Viewport';
 import { SelectionBar } from './components/SelectionBar';
-import { mergeEdits, similarTo } from './selection';
+import { RangeBar } from './components/RangeBar';
+import { copyTargets } from './copy';
+import { mergeEdits, moveLabel, ringOf, similarTo, snapToFrame } from './selection';
+
+/** Plaatsen menu (ADR 034): what to place, each on its own plane. */
+const PLACE_PRESETS: [PlaceKind, PlaceAxis, string][] = [
+  ['plate', 'x', 'Dwarsschot'],
+  ['plate', 'y', 'Langsschot'],
+  ['plate', 'z', 'Platform / dek'],
+  ['stiffener', 'x', 'Spant'],
+  ['stiffener', 'y', 'Langsspant (y-vlak)'],
+  ['stiffener', 'z', 'Langsspant (z-vlak)'],
+];
 
 export function App() {
   const [shell, setShell] = useState<Shell | null>(null);
@@ -60,11 +93,20 @@ export function App() {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [agent, setAgent] = useState<AgentStatus | null>(null);
   const [agentReply, setAgentReply] = useState<AgentReply | null>(null);
+  // Assistant answer shown in the model until kept or undone (ADR 035): log head before
+  // and after the answer.
+  const [agentPreview, setAgentPreview] = useState<{ base: number; after: number } | null>(null);
   const [node, setNode] = useState<Node | null>(null);
   const [section, setSection] = useState<number | null>(null);
   const [fit, setFit] = useState(0);
   const [place, setPlace] = useState<PlaceForm | null>(null);
   const [placeError, setPlaceError] = useState<string | null>(null);
+  // Click-to-add (ADR 034): member boxes from the viewer and the point under the cursor.
+  const [boxes, setBoxes] = useState<Map<string, MemberBox>>(() => new Map());
+  // Production view (ADR 041): plate seams, blocks, block colours.
+  const [prodOn, setProdOn] = useState(false);
+  const [production, setProduction] = useState<Production | null>(null);
+  const [placeHover, setPlaceHover] = useState<{ x: number; y: number; z: number } | null>(null);
   const [ops, setOps] = useState<Operation[]>([]);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [hiddenKinds, setHiddenKinds] = useState<ReadonlySet<string>>(new Set());
@@ -85,6 +127,10 @@ export function App() {
   const [panel, setPanel] = useState<'features' | 'parts' | null>(null);
   // ADR 030: does a change in the context bar apply to this member or to all of its kind?
   const [scope, setScope] = useState<'one' | 'all'>('one');
+  // ADR 031: more members selected with Shift or a double click (the primary is `selected`).
+  const [extra, setExtra] = useState<ReadonlySet<string>>(new Set());
+  // ADR 032: copy the selected member's changes to a range of frames picked in the model.
+  const [range, setRange] = useState<{ from: number | null; hover: number | null } | null>(null);
 
   useEffect(() => {
     fetchAgentStatus()
@@ -213,8 +259,8 @@ export function App() {
   }
 
   // Place a member by hand (ADR 015), show the structure and select the new member.
-  async function onPlace(op: GridOp) {
-    if (!shell) return;
+  async function onPlace(op: GridOp): Promise<boolean> {
+    if (!shell) return false;
     setPlaceError(null);
     let failed: string | null = null;
     const g = await run(() =>
@@ -226,21 +272,27 @@ export function App() {
     if (!g) {
       setError(null);
       setPlaceError(failed);
-      return;
+      return false;
     }
     setGrid(g);
     await refreshStructure(shell.id);
     if (g.history) setSelected(`manual:${g.history.total}`);
+    return true;
   }
 
   async function ask(prompt: string) {
     if (!shell) return;
-    const r = await run(() => askAgent(shell.id, prompt));
+    const base = head;
+    const r = await run(() => askAgent(shell.id, prompt, fetch, selectionIds));
     if (!r) return;
     setAgentReply(r);
+    setAgentPreview(null);
     if (r.operations.length > 0) {
       const g = await run(() => fetchGrid(shell.id));
-      if (g) setGrid(g);
+      if (g) {
+        setGrid(g);
+        setAgentPreview({ base, after: g.history?.head ?? base });
+      }
     }
     await refreshStructure(shell.id);
   }
@@ -266,7 +318,32 @@ export function App() {
       setMore(false);
       setScope('one');
     }
+    setExtra(new Set());
+    setRange(null);
     setSelected(id);
+  }
+
+  /** A click in the model: plain, Shift adds or removes, double click takes the frame ring. */
+  function selectFromModel(id: string | null, mode?: 'add' | 'ring') {
+    const all = structure?.members ?? [];
+    if (mode === 'add' && id && selected && id !== selected) {
+      setScope('one');
+      setExtra(toggleIn(extra, id));
+      return;
+    }
+    const m = all.find((o) => o.id === id);
+    if (mode === 'ring' && m) {
+      selectMember(m.id);
+      setExtra(
+        new Set(
+          ringOf(m, all)
+            .slice(1)
+            .map((o) => o.id),
+        ),
+      );
+      return;
+    }
+    selectMember(id);
   }
 
   function openNode(n: Node | null) {
@@ -325,6 +402,7 @@ export function App() {
     setSelected(null);
     setNode(null);
     setMore(false);
+    setExtra(new Set());
   }
 
   // Annuleren: undo whatever this dialog changed.
@@ -340,10 +418,11 @@ export function App() {
     else if (t.kind === 'grid' || t.kind === 'structure') openNode(t.kind);
   }
 
-  function startPlace(kind: PlaceKind) {
+  function startPlace(kind: PlaceKind, axis: PlaceAxis) {
     setPlaceError(null);
     closeDialog();
-    setPlace(place?.kind === kind ? null : { ...EMPTY_FORM, kind });
+    setPlaceHover(null);
+    setPlace({ ...EMPTY_FORM, kind, axis });
   }
 
   const toggleIn = (set: ReadonlySet<string>, key: string) => {
@@ -363,6 +442,15 @@ export function App() {
       title: m.name,
       items: [
         { label: 'Bewerken', icon: 'edit', onClick: () => selectMember(m.id) },
+        ...(ringOf(m, all).length > 1
+          ? [
+              {
+                label: `Selecteer spantring Fr ${m.frame} (${ringOf(m, all).length})`,
+                icon: 'edit' as const,
+                onClick: () => selectFromModel(m.id, 'ring'),
+              },
+            ]
+          : []),
         {
           label: `Selecteer gelijke (${similarTo(m, all).length})`,
           icon: 'edit',
@@ -451,6 +539,10 @@ export function App() {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement).tagName;
+      if (e.key === 'Escape' && place && !menu && tag !== 'INPUT' && tag !== 'SELECT') {
+        setPlace(null);
+        return;
+      }
       if (
         e.key === 'Escape' &&
         tag !== 'INPUT' &&
@@ -481,6 +573,19 @@ export function App() {
   const member = structure?.members.find((m) => m.id === selected) ?? null;
   const h = grid?.history;
   const frames = grid?.frames ?? [];
+  /** What a click at ``p`` would place (ADR 034), bounded by the body the point lies in. */
+  function placePreview(p: { x: number; y: number; z: number }) {
+    if (!place || !shell) return null;
+    const inside = (b: { min: { x: number; y: number; z: number }; max: typeof b.min }) =>
+      (['x', 'y', 'z'] as const).every((k) => b.min[k] - 50 <= p[k] && p[k] <= b.max[k] + 50);
+    const body = structure?.bodies.find((b) => inside(b.bbox));
+    const bb = body?.bbox ?? shell.bbox;
+    return previewAt(p, place, frames, structure?.members ?? [], boxes, {
+      min: [bb.min.x, bb.min.y, bb.min.z],
+      max: [bb.max.x, bb.max.y, bb.max.z],
+    });
+  }
+  const preview = place && !place.picking && placeHover ? placePreview(placeHover) : null;
   const moveAxis: Axis | null =
     member &&
     member.plane &&
@@ -495,19 +600,27 @@ export function App() {
     const target = member.plane.position_mm + deltaMm;
     const changes: MemberOverride = { ...NO_CHANGE };
     if (member.plane.axis === 'x') {
-      if (frames.length === 0) return;
-      // Snap to a frame within 30 mm, otherwise stay off the nearest frame by 5 mm steps.
-      const nearest = frames.reduce((a, b) =>
-        Math.abs(b.x - target) < Math.abs(a.x - target) ? b : a,
-      );
-      const off = Math.round((target - nearest.x) / 5) * 5;
-      changes.frame = nearest.number;
-      changes.offset_mm = Math.abs(off) <= 30 ? 0 : off;
+      const snap = snapToFrame(target, frames);
+      if (!snap) return;
+      changes.frame = snap.frame;
+      changes.offset_mm = snap.offset;
     } else {
       changes.position_mm = Math.round(target / 10) * 10;
     }
     void onOperation({ kind: 'override_member', member_id: member.id, changes });
   }
+
+  useEffect(() => {
+    if (!prodOn || !shell || !structure) return;
+    if (production?.state_key === structure.state_key) return;
+    let cancelled = false;
+    fetchProduction(shell.id)
+      .then((p) => !cancelled && setProduction(p))
+      .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [prodOn, shell, structure, production?.state_key]);
 
   function toggleSection() {
     if (section != null) return setSection(null);
@@ -515,6 +628,133 @@ export function App() {
     const turning = structure?.resolved.turning_frame;
     const f = frames.find((fr) => fr.number === turning);
     setSection(f ? f.x + 1 : (shell.bbox.min.x + shell.bbox.max.x) / 2);
+  }
+
+  /**
+   * Tools that change with the selection (ADR 037): what makes sense for the selected member,
+   * or the most used things to add when nothing is selected.
+   */
+  type ToolId =
+    'wall' | 'platform' | 'long' | 'section' | 'similar' | 'ring' | 'copy' | 'isolate' | 'delete';
+  function contextTools(): {
+    id: ToolId;
+    label: string;
+    tip: string;
+    icon: IconName;
+    on?: boolean;
+  }[] {
+    if (place || range) return [];
+    const all = structure?.members ?? [];
+    if (!member) {
+      if (!structure) return [];
+      return [
+        {
+          id: 'wall',
+          label: 'Schot',
+          tip: 'Dwarsschot plaatsen: klik in het model',
+          icon: 'plate',
+        },
+        {
+          id: 'platform',
+          label: 'Platform',
+          tip: 'Platform of dek plaatsen: klik in het model',
+          icon: 'plate',
+        },
+        {
+          id: 'long',
+          label: 'Langs',
+          tip: 'Langsspant plaatsen: klik in het model',
+          icon: 'stiffener',
+        },
+        {
+          id: 'section',
+          label: 'Snede',
+          tip: 'Doorsnede aan/uit',
+          icon: 'section',
+          on: section != null,
+        },
+      ];
+    }
+    const ring = ringOf(member, all).length;
+    const tools: { id: ToolId; label: string; tip: string; icon: IconName; on?: boolean }[] = [
+      {
+        id: 'similar',
+        label: 'Gelijke',
+        tip: `Alle ${kindLabel(member.kind).toLowerCase()} (${similar.length}) tegelijk aanpassen`,
+        icon: 'similar',
+        on: scope === 'all',
+      },
+    ];
+    if (ring > 1)
+      tools.push({
+        id: 'ring',
+        label: 'Ring',
+        tip: `Selecteer spantring Fr ${member.frame} (${ring})`,
+        icon: 'ring',
+        on: extra.size > 0,
+      });
+    if (member.frame != null && detailed)
+      tools.push({
+        id: 'copy',
+        label: 'Kopieer',
+        tip: 'Aanpassingen kopiëren naar een spantbereik',
+        icon: 'copy',
+      });
+    if (sectionAt(member) != null)
+      tools.push({
+        id: 'section',
+        label: 'Snede',
+        tip: 'Doorsnede op dit onderdeel',
+        icon: 'section',
+        on: section != null,
+      });
+    tools.push(
+      {
+        id: 'isolate',
+        label: 'Isoleer',
+        tip: 'Alleen dit soort onderdelen tonen',
+        icon: 'isolate',
+        on: hiddenKinds.size > 0,
+      },
+      {
+        id: 'delete',
+        label: 'Wis',
+        tip: 'Verwijderen (terug te halen in de geschiedenis)',
+        icon: 'delete',
+      },
+    );
+    return tools;
+  }
+
+  /** Section position (mm) through a member on a frame plane. */
+  function sectionAt(m: Member): number | null {
+    const x =
+      m.plane?.axis === 'x' ? m.plane.position_mm : frames.find((f) => f.number === m.frame)?.x;
+    return x == null ? null : x + 1;
+  }
+
+  function runTool(id: ToolId) {
+    const all = structure?.members ?? [];
+    if (id === 'wall') return startPlace('plate', 'x');
+    if (id === 'platform') return startPlace('plate', 'z');
+    if (id === 'long') return startPlace('stiffener', 'y');
+    if (id === 'section')
+      return member && section == null ? setSection(sectionAt(member)) : toggleSection();
+    if (!member) return;
+    if (id === 'similar') return setScope(scope === 'all' ? 'one' : 'all');
+    if (id === 'ring') return selectFromModel(member.id, 'ring');
+    if (id === 'copy') return setRange({ from: null, hover: null });
+    if (id === 'isolate') {
+      setHidden(new Set());
+      setHiddenKinds(
+        hiddenKinds.size > 0
+          ? new Set()
+          : new Set(all.filter((o) => o.kind !== member.kind).map((o) => o.kind)),
+      );
+      return;
+    }
+    setSelected(null);
+    void onOperation({ kind: 'delete_member', member_id: member.id });
   }
 
   const d = shell ? mainDimensions(shell.bbox) : null;
@@ -531,9 +771,38 @@ export function App() {
     busy: busy || generating,
     wizard,
     progress,
+    range: range != null,
   });
   const similar = member ? similarTo(member, structure?.members ?? []) : [];
-  const marked = member && scope === 'all' && !place ? new Set(similar.map((m) => m.id)) : null;
+  const rangeEnd = range ? (range.hover ?? range.from) : null;
+  const rangeTargets =
+    member && range && rangeEnd != null
+      ? copyTargets(member, structure?.members ?? [], range.from ?? rangeEnd, rangeEnd)
+      : [];
+  const detailed = !!member?.overridden.some(
+    (f) => !['frame', 'offset_mm', 'position_mm'].includes(f),
+  );
+  /** Members tinted as going along: the copy range, all of the kind, or the extra selection. */
+  let marked: ReadonlySet<string> | null = null;
+  if (member && range) marked = new Set(rangeTargets);
+  else if (member && !place && scope === 'all') marked = new Set(similar.map((m) => m.id));
+  else if (member && !place && extra.size > 0) marked = extra;
+  /** What the assistant is asked about (ADR 035): the selection as the user sees it. */
+  const selectionIds = !member
+    ? []
+    : scope === 'all'
+      ? similar.map((m) => m.id)
+      : [member.id, ...[...extra].filter((id) => id !== member.id)];
+  // The assistant's answer stays tinted while it is the last thing in the log.
+  const previewing =
+    agentPreview && agentReply && agentPreview.after === head ? agentPreview : null;
+  if (previewing && agentReply && structure)
+    marked = touchedBy(agentReply.operations, structure.members);
+  const tools = contextTools();
+  const status = structure ? modelStatus(structure.members, structure.issues) : null;
+  const memberBox = member ? boxes.get(member.id) : undefined;
+  const dim =
+    member && memberBox && !place && !range && !previewing ? positionDim(member, memberBox) : null;
   const shown = structure ? visibleMembers(structure.members, hidden, hiddenKinds) : [];
 
   return (
@@ -629,20 +898,21 @@ export function App() {
                   : setMenu({
                       ...below(e),
                       title: 'Plaatsen',
-                      items: [
-                        {
-                          label: 'Plaat (schot, dek, platform)',
-                          icon: 'plate',
-                          onClick: () => startPlace('plate'),
-                        },
-                        {
-                          label: 'Verstijver (spant, langsspant)',
-                          icon: 'stiffener',
-                          onClick: () => startPlace('stiffener'),
-                        },
-                      ],
+                      items: PLACE_PRESETS.map(([kind, axis, label]) => ({
+                        label,
+                        icon: kind === 'plate' ? 'plate' : 'stiffener',
+                        onClick: () => startPlace(kind, axis),
+                      })),
                     })
               }
+            />
+            <Tool
+              label="Productie"
+              tip="Productie: plaatnaden, plaatverdeling en blokken in 3D"
+              icon="grid"
+              on={prodOn}
+              disabled={!structure}
+              onClick={() => setProdOn(!prodOn)}
             />
             <Tool
               label="Doorsnede"
@@ -689,6 +959,21 @@ export function App() {
             >
               <Icon name="parts" />
             </button>
+            {tools.length > 0 && <span className="rail-sep" />}
+            {tools.map((t) => (
+              <button
+                key={t.label}
+                className={`rail-btn rail-tool${t.on ? ' on' : ''}`}
+                title={t.tip}
+                aria-label={t.tip}
+                aria-pressed={t.on ?? undefined}
+                disabled={busy}
+                onClick={() => runTool(t.id)}
+              >
+                <Icon name={t.icon} />
+                <span className="rail-label">{t.label}</span>
+              </button>
+            ))}
           </nav>
         )}
         {shell && panel && (
@@ -725,14 +1010,70 @@ export function App() {
             }
             onError={setError}
             selected={selected}
-            onSelect={selectMember}
+            onSelect={selectFromModel}
+            dragLabel={
+              member?.plane && moveAxis
+                ? (d) => moveLabel(moveAxis, member.plane!.position_mm + d, frames)
+                : undefined
+            }
             sectionMm={section}
             moveAxis={moveAxis}
             onMove={onMove}
             fitSignal={fit}
             marked={marked}
+            onHoverPoint={
+              range
+                ? (pt) => {
+                    const f = pt ? snapToFrame(pt.x, frames) : null;
+                    setRange((r) => (r ? { ...r, hover: f ? f.frame : null } : r));
+                  }
+                : place && !place.picking
+                  ? setPlaceHover
+                  : undefined
+            }
+            onBoxes={setBoxes}
+            memberColors={
+              prodOn && production && structure
+                ? blockColors(structure.members, boxes, production.blocks)
+                : null
+            }
+            overlay={
+              <>
+                {preview && !busy && <PlaceGhost preview={preview} />}
+                {prodOn && production && (
+                  <ProductionLines seams={production.seams} blocks={production.block_lines} />
+                )}
+                {dim && member && (
+                  <DimLabel
+                    key={`${member.id}:${dim.value}`}
+                    dim={dim}
+                    busy={busy}
+                    onSet={(v) =>
+                      void onOperation({
+                        kind: 'override_member',
+                        member_id: member.id,
+                        changes: {
+                          ...NO_CHANGE,
+                          ...(dim.field === 'frame'
+                            ? { frame: Math.round(v) }
+                            : { position_mm: v }),
+                        },
+                      })
+                    }
+                  />
+                )}
+              </>
+            }
             selectionBar={
-              member && !place && !more ? (
+              member && range ? (
+                <RangeBar
+                  member={member}
+                  from={range.from}
+                  to={rangeEnd}
+                  count={rangeTargets.length}
+                  onCancel={() => setRange(null)}
+                />
+              ) : member && !place && !more && !previewing ? (
                 <SelectionBar
                   member={member}
                   profiles={profiles}
@@ -743,6 +1084,12 @@ export function App() {
                   similar={similar.length}
                   scope={scope}
                   onScope={setScope}
+                  others={[...extra]}
+                  onRange={
+                    member.frame != null && detailed
+                      ? () => setRange({ from: null, hover: null })
+                      : undefined
+                  }
                 />
               ) : null
             }
@@ -751,17 +1098,58 @@ export function App() {
               if (m) memberMenu(m, x, y);
             }}
             onPick={
-              place
-                ? (p, ids) => {
-                    if (!place.picking)
-                      return setPlace({ ...place, position: pickPosition(p, place.axis, frames) });
-                    const next = withRef(place, structure?.members ?? [], ids);
-                    setPlaceError(typeof next === 'string' ? next : null);
-                    if (typeof next !== 'string') setPlace(next);
+              range && member
+                ? (pt) => {
+                    const f = snapToFrame(pt.x, frames);
+                    if (!f) return;
+                    if (range.from == null) return setRange({ from: f.frame, hover: f.frame });
+                    const targets = copyTargets(
+                      member,
+                      structure?.members ?? [],
+                      range.from,
+                      f.frame,
+                    );
+                    setRange(null);
+                    if (targets.length > 0)
+                      void onOperation({
+                        kind: 'copy_member_edits',
+                        member_id: member.id,
+                        targets: targets as [string, ...string[]],
+                      });
                   }
-                : undefined
+                : place
+                  ? (p, ids) => {
+                      if (!place.picking) {
+                        // Click-to-add (ADR 034): place right away, bounded by neighbours.
+                        const pv = placePreview(p);
+                        if (!pv) return;
+                        const op = toAddMember(withPreview(place, pv));
+                        if (typeof op === 'string') return setPlaceError(op);
+                        void onPlace(op).then((ok) => ok && setPlace(null));
+                        return;
+                      }
+                      const next = withRef(place, structure?.members ?? [], ids);
+                      setPlaceError(typeof next === 'string' ? next : null);
+                      if (typeof next !== 'string') setPlace(next);
+                    }
+                  : undefined
             }
           />
+          {prodOn && structure && (
+            <ProductionCard
+              production={production?.state_key === structure.state_key ? production : null}
+              weights={production ? blockWeights(structure.members, boxes, production.blocks) : []}
+              params={structure.resolved}
+              busy={busy}
+              onParams={(patch) =>
+                void onOperation({
+                  kind: 'set_generator_params',
+                  params: { ...structure.params, ...patch },
+                })
+              }
+              onClose={() => setProdOn(false)}
+            />
+          )}
           {place && (
             <PlaceTool
               form={place}
@@ -889,6 +1277,7 @@ export function App() {
             <Steps steps={guide} onStep={onStep} />
           )}
           <div className="statusbar" role="status">
+            {status && <StatusPill status={status} />}
             <span className="status-hint">{help}</span>
             <span className="status-mouse">
               Draaien: linker muisknop · Schuiven: rechter · Zoomen: scrollen
@@ -902,7 +1291,20 @@ export function App() {
                 busy={busy}
                 reply={agentReply}
                 onAsk={(p) => void ask(p)}
-                onDismiss={() => setAgentReply(null)}
+                onDismiss={() => {
+                  setAgentReply(null);
+                  setAgentPreview(null);
+                }}
+                placeholder={askPlaceholder(
+                  member ? { name: member.name, count: selectionIds.length } : null,
+                )}
+                previewing={previewing != null}
+                onKeep={() => setAgentPreview(null)}
+                onUndo={() => {
+                  if (!previewing) return;
+                  setAgentPreview(null);
+                  void rollTo(previewing.base);
+                }}
               />
             )}
           </div>

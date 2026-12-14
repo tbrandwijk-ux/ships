@@ -118,7 +118,11 @@ def test_yacht_full_structure(hulls_dir: Path, store: ShellStore) -> None:
 
 def test_midship_geometry_matches_hand_values(hulls_dir: Path, store: ShellStore) -> None:
     sid = _import("midship.step", hulls_dir, store)
-    s = apply_and_get(sid, store, GeneratorParams(systems=ALL_LONGITUDINAL))
+    # Hand values are for the plain section; detailing cut-outs are tested in test_detailing.
+    plain = GeneratorParams(
+        systems=ALL_LONGITUDINAL, slots=False, drain_hole_radius_mm=0, scallop_radius_mm=0
+    )
+    s = apply_and_get(sid, store, plain)
     log.info("midship structure: %d members in %.0f ms", len(s.members), s.compute_ms)
     by_kind: dict[MemberKind, list[float]] = {}
     for m in s.members:

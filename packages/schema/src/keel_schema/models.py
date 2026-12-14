@@ -372,6 +372,21 @@ class GeneratorParams(_Model):
         default=None, gt=0, description="Height of the plate floors. None = girder height."
     )
     floor_thickness_mm: float | None = Field(default=None, gt=0)
+    # Detailing (ADR 040). ASSUMPTION: defaults after common yard practice, editable.
+    slots: bool = Field(
+        default=True,
+        description="Slots in frames, web frames and floors where longitudinals pass through.",
+    )
+    drain_hole_radius_mm: float = Field(
+        default=50.0, ge=0, description="Semicircular drain holes in floors at the shell; 0 = none."
+    )
+    scallop_radius_mm: float = Field(
+        default=35.0, ge=0, description="Weld scallops in floors where a girder meets the shell."
+    )
+    # Production (ADR 041). ASSUMPTION: common mill plate and block sizes, editable.
+    plate_length_mm: float = Field(default=6000.0, ge=1000, description="Longest plate.")
+    plate_width_mm: float = Field(default=2000.0, ge=500, description="Widest plate (strake).")
+    block_length_mm: float = Field(default=12000.0, ge=2000, description="Longest block.")
 
 
 class BodyKind(StrEnum):
@@ -425,6 +440,51 @@ class Structure(_Model):
     bodies: list[Body] = Field(default_factory=list)
     references: list[ReferencePlane] = Field(default_factory=list)
     templates: list[MemberTemplate] = Field(default_factory=list)
+
+
+class PlatePiece(_Model):
+    """One plate of the shell or deck after plate splitting (ADR 041)."""
+
+    id: str = Field(description="e.g. 'K-3' (strake K, plate 3 from aft).")
+    part: Literal["shell", "deck"]
+    strake: str
+    x0_mm: float
+    x1_mm: float
+    area_m2: float
+    length_mm: float
+    width_mm: float = Field(description="Mean width: area / length.")
+    block: str
+
+
+class BlockDivision(_Model):
+    """A block: a length of the ship between two block butts (ADR 041)."""
+
+    id: str
+    name: str
+    from_frame: int | None = None
+    to_frame: int | None = None
+    x0_mm: float
+    x1_mm: float
+
+
+class Production(_Model):
+    """Plate splitting and block division of the current structure, in 3D (ADR 041)."""
+
+    shell_id: str
+    state_key: str
+    butts_x_mm: list[float] = Field(description="Plate butts (transverse joints).")
+    blocks: list[BlockDivision]
+    plates: list[PlatePiece]
+    seams: list[list[float]] = Field(
+        description="Seam and butt lines as flat polylines x0,y0,z0,x1,y1,z1,... (mm)."
+    )
+    block_lines: list[list[float]] = Field(
+        default_factory=list, description="Block butts drawn on the hull, as seams."
+    )
+    oversize: list[str] = Field(
+        default_factory=list, description="Plates larger than the plate size, by id."
+    )
+    compute_ms: float
 
 
 class StructureProgress(_Model):
@@ -493,6 +553,14 @@ class MemberOverride(_Model):
 class OverrideMember(_Model):
     kind: Literal["override_member"] = "override_member"
     member_id: str
+    changes: MemberOverride
+
+
+class OverrideMembers(_Model):
+    """The same hand changes to several selected members in one step (ADR 031)."""
+
+    kind: Literal["override_members"] = "override_members"
+    member_ids: list[str] = Field(min_length=1)
     changes: MemberOverride
 
 
@@ -600,6 +668,7 @@ VesselOperation = Annotated[
     | SetGeneratorParams
     | OverrideMember
     | OverrideKind
+    | OverrideMembers
     | DeleteMember
     | RestoreMember
     | AddMember
@@ -664,6 +733,11 @@ class AgentRequest(_Model):
     """A plain-language instruction for the design agent (ADR 013)."""
 
     prompt: str = Field(min_length=1, max_length=4000)
+    selection: list[str] = Field(
+        default_factory=list,
+        max_length=1000,
+        description="Member ids selected in the model; 'this' / 'these' in the prompt (ADR 035).",
+    )
 
 
 class AgentStep(_Model):
@@ -672,6 +746,21 @@ class AgentStep(_Model):
     tool: str
     summary: str
     error: bool = False
+
+
+class AgentQuestion(_Model):
+    """A question the agent asks back instead of guessing, with answers to click (ADR 036)."""
+
+    question: str
+    options: list[str] = Field(default_factory=list, max_length=4)
+
+
+class AgentCheck(_Model):
+    """A claim of the agent ("all 18 web frames 1400 mm") that Keel re-measured (ADR 036)."""
+
+    claim: str
+    ok: bool
+    detail: str = Field(description="What Keel measured, in Dutch.")
 
 
 class AgentReply(_Model):
@@ -683,6 +772,8 @@ class AgentReply(_Model):
     reply: str = Field(description="Plain-language explanation, in the user's language.")
     operations: list[Operation] = Field(default_factory=list)
     steps: list[AgentStep] = Field(default_factory=list)
+    questions: list[AgentQuestion] = Field(default_factory=list)
+    checks: list[AgentCheck] = Field(default_factory=list)
     stop_reason: str
     provider: str
     model: str

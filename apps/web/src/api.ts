@@ -1,12 +1,14 @@
 import type {
   AddMember,
   AgentReply,
+  Production,
   AgentStatus,
   ApplyTemplate,
   CopyMemberEdits,
   DeleteMember,
   SaveTemplate,
   OverrideKind,
+  OverrideMembers,
   OverrideMember,
   Profile,
   RestoreMember,
@@ -48,6 +50,7 @@ export type GridOp =
   | SetGeneratorParams
   | OverrideMember
   | OverrideKind
+  | OverrideMembers
   | DeleteMember
   | RestoreMember
   | AddMember
@@ -68,6 +71,14 @@ async function json<T>(res: Response): Promise<T> {
     throw new ApiError(detail);
   }
   return (await res.json()) as T;
+}
+
+/** Plate splitting and block division of the current state (ADR 041). */
+export async function fetchProduction(
+  shellId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Production> {
+  return json<Production>(await fetchImpl(`/api/shells/${shellId}/production`));
 }
 
 export async function fetchGrid(
@@ -179,12 +190,14 @@ export async function askAgent(
   shellId: string,
   prompt: string,
   fetchImpl: typeof fetch = fetch,
+  /** Selected member ids: what "deze" in the prompt means (ADR 035). */
+  selection: string[] = [],
 ): Promise<AgentReply> {
   return json<AgentReply>(
     await fetchImpl(`/api/shells/${shellId}/agent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt }),
+      body: JSON.stringify({ prompt, selection }),
     }),
   );
 }

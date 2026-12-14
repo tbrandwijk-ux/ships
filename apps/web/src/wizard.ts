@@ -103,3 +103,35 @@ export function wizardOps(
   if (changed) ops.push({ kind: 'set_generator_params', params: next });
   return ops;
 }
+
+/** First question of the three (ADR 033): what kind of vessel. */
+export type VesselType = 'yacht' | 'workboat' | 'inland';
+
+export const VESSEL_TYPES: [VesselType, string][] = [
+  ['yacht', 'Jacht'],
+  ['workboat', 'Werkschip'],
+  ['inland', 'Binnenvaart'],
+];
+
+/**
+ * Defaults per vessel type. ASSUMPTION (ADR 033): yachts steel hull with aluminium
+ * superstructure; workboats and inland vessels all steel; inland vessels have a web frame
+ * every 3 frames (heavier cargo decks), the others every 4. Everything stays editable under
+ * "Meer instellingen".
+ */
+export function withVesselType(a: WizardAnswers, type: VesselType): WizardAnswers {
+  switch (type) {
+    case 'yacht':
+      return { ...a, material: 'steel', superstructureMaterial: 'aluminium', webFrameEvery: 4 };
+    case 'workboat':
+      return { ...a, material: 'steel', superstructureMaterial: null, webFrameEvery: 4 };
+    case 'inland':
+      return { ...a, material: 'steel', superstructureMaterial: null, webFrameEvery: 3 };
+  }
+}
+
+/** Best guess of the vessel type behind the current answers. */
+export function vesselTypeOf(a: WizardAnswers): VesselType {
+  if (a.superstructureMaterial === 'aluminium' || a.material === 'aluminium') return 'yacht';
+  return a.webFrameEvery === 3 ? 'inland' : 'workboat';
+}

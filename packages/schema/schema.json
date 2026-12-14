@@ -195,10 +195,61 @@
       "title": "AddMember",
       "type": "object"
     },
+    "AgentCheck": {
+      "additionalProperties": false,
+      "description": "A claim of the agent (\"all 18 web frames 1400 mm\") that Keel re-measured (ADR 036).",
+      "properties": {
+        "claim": {
+          "type": "string"
+        },
+        "detail": {
+          "description": "What Keel measured, in Dutch.",
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "claim",
+        "ok",
+        "detail"
+      ],
+      "title": "AgentCheck",
+      "type": "object"
+    },
+    "AgentQuestion": {
+      "additionalProperties": false,
+      "description": "A question the agent asks back instead of guessing, with answers to click (ADR 036).",
+      "properties": {
+        "options": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 4,
+          "type": "array"
+        },
+        "question": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "question",
+        "options"
+      ],
+      "title": "AgentQuestion",
+      "type": "object"
+    },
     "AgentReply": {
       "additionalProperties": false,
       "description": "What the agent did for one prompt. Its edits are ordinary operations in the log\n(author ai, with the prompt), so they can be undone like any other edit.",
       "properties": {
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/AgentCheck"
+          },
+          "type": "array"
+        },
         "compute_ms": {
           "type": "number"
         },
@@ -216,6 +267,12 @@
         },
         "provider": {
           "type": "string"
+        },
+        "questions": {
+          "items": {
+            "$ref": "#/$defs/AgentQuestion"
+          },
+          "type": "array"
         },
         "reply": {
           "description": "Plain-language explanation, in the user's language.",
@@ -240,6 +297,8 @@
         "reply",
         "operations",
         "steps",
+        "questions",
+        "checks",
         "stop_reason",
         "provider",
         "model",
@@ -256,10 +315,19 @@
           "maxLength": 4000,
           "minLength": 1,
           "type": "string"
+        },
+        "selection": {
+          "description": "Member ids selected in the model; 'this' / 'these' in the prompt (ADR 035).",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 1000,
+          "type": "array"
         }
       },
       "required": [
-        "prompt"
+        "prompt",
+        "selection"
       ],
       "title": "AgentRequest",
       "type": "object"
@@ -374,6 +442,56 @@
         "targets"
       ],
       "title": "ApplyTemplate",
+      "type": "object"
+    },
+    "BlockDivision": {
+      "additionalProperties": false,
+      "description": "A block: a length of the ship between two block butts (ADR 041).",
+      "properties": {
+        "from_frame": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "to_frame": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "x0_mm": {
+          "type": "number"
+        },
+        "x1_mm": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "from_frame",
+        "to_frame",
+        "x0_mm",
+        "x1_mm"
+      ],
+      "title": "BlockDivision",
       "type": "object"
     },
     "Body": {
@@ -584,6 +702,12 @@
       "additionalProperties": false,
       "description": "The ~10 parameters the deterministic generator needs. None = derive a default.\n\nASSUMPTIONS for all defaults are listed in ADR 007.",
       "properties": {
+        "block_length_mm": {
+          "default": 12000.0,
+          "description": "Longest block.",
+          "minimum": 2000,
+          "type": "number"
+        },
         "bottom_connection": {
           "$ref": "#/$defs/ConnectionType",
           "default": "bracket"
@@ -642,6 +766,12 @@
             }
           ],
           "default": null
+        },
+        "drain_hole_radius_mm": {
+          "default": 50.0,
+          "description": "Semicircular drain holes in floors at the shell; 0 = none.",
+          "minimum": 0,
+          "type": "number"
         },
         "floor_height_mm": {
           "anyOf": [
@@ -722,9 +852,27 @@
           "$ref": "#/$defs/Material",
           "default": "steel"
         },
+        "plate_length_mm": {
+          "default": 6000.0,
+          "description": "Longest plate.",
+          "minimum": 1000,
+          "type": "number"
+        },
+        "plate_width_mm": {
+          "default": 2000.0,
+          "description": "Widest plate (strake).",
+          "minimum": 500,
+          "type": "number"
+        },
         "plating_side": {
           "$ref": "#/$defs/PlatingSide",
           "default": "inside"
+        },
+        "scallop_radius_mm": {
+          "default": 35.0,
+          "description": "Weld scallops in floors where a girder meets the shell.",
+          "minimum": 0,
+          "type": "number"
         },
         "shell_thickness_mm": {
           "anyOf": [
@@ -737,6 +885,11 @@
             }
           ],
           "default": null
+        },
+        "slots": {
+          "default": true,
+          "description": "Slots in frames, web frames and floors where longitudinals pass through.",
+          "type": "boolean"
         },
         "superstructure_material": {
           "anyOf": [
@@ -809,7 +962,13 @@
         "connection_ranges",
         "bracket_arm_factor",
         "floor_height_mm",
-        "floor_thickness_mm"
+        "floor_thickness_mm",
+        "slots",
+        "drain_hole_radius_mm",
+        "scallop_radius_mm",
+        "plate_length_mm",
+        "plate_width_mm",
+        "block_length_mm"
       ],
       "title": "GeneratorParams",
       "type": "object"
@@ -1695,6 +1854,34 @@
       "title": "OverrideMember",
       "type": "object"
     },
+    "OverrideMembers": {
+      "additionalProperties": false,
+      "description": "The same hand changes to several selected members in one step (ADR 031).",
+      "properties": {
+        "changes": {
+          "$ref": "#/$defs/MemberOverride"
+        },
+        "kind": {
+          "const": "override_members",
+          "default": "override_members",
+          "type": "string"
+        },
+        "member_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "member_ids",
+        "changes"
+      ],
+      "title": "OverrideMembers",
+      "type": "object"
+    },
     "PlaneAxis": {
       "enum": [
         "x",
@@ -1704,6 +1891,58 @@
       "title": "PlaneAxis",
       "type": "string"
     },
+    "PlatePiece": {
+      "additionalProperties": false,
+      "description": "One plate of the shell or deck after plate splitting (ADR 041).",
+      "properties": {
+        "area_m2": {
+          "type": "number"
+        },
+        "block": {
+          "type": "string"
+        },
+        "id": {
+          "description": "e.g. 'K-3' (strake K, plate 3 from aft).",
+          "type": "string"
+        },
+        "length_mm": {
+          "type": "number"
+        },
+        "part": {
+          "enum": [
+            "shell",
+            "deck"
+          ],
+          "type": "string"
+        },
+        "strake": {
+          "type": "string"
+        },
+        "width_mm": {
+          "description": "Mean width: area / length.",
+          "type": "number"
+        },
+        "x0_mm": {
+          "type": "number"
+        },
+        "x1_mm": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "part",
+        "strake",
+        "x0_mm",
+        "x1_mm",
+        "area_m2",
+        "length_mm",
+        "width_mm",
+        "block"
+      ],
+      "title": "PlatePiece",
+      "type": "object"
+    },
     "PlatingSide": {
       "description": "Which side of the model surface the shell and deck plating lies on (ADR 010).",
       "enum": [
@@ -1712,6 +1951,80 @@
       ],
       "title": "PlatingSide",
       "type": "string"
+    },
+    "Production": {
+      "additionalProperties": false,
+      "description": "Plate splitting and block division of the current structure, in 3D (ADR 041).",
+      "properties": {
+        "block_lines": {
+          "description": "Block butts drawn on the hull, as seams.",
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "blocks": {
+          "items": {
+            "$ref": "#/$defs/BlockDivision"
+          },
+          "type": "array"
+        },
+        "butts_x_mm": {
+          "description": "Plate butts (transverse joints).",
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "compute_ms": {
+          "type": "number"
+        },
+        "oversize": {
+          "description": "Plates larger than the plate size, by id.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "plates": {
+          "items": {
+            "$ref": "#/$defs/PlatePiece"
+          },
+          "type": "array"
+        },
+        "seams": {
+          "description": "Seam and butt lines as flat polylines x0,y0,z0,x1,y1,z1,... (mm).",
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "shell_id": {
+          "type": "string"
+        },
+        "state_key": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "shell_id",
+        "state_key",
+        "butts_x_mm",
+        "blocks",
+        "plates",
+        "seams",
+        "block_lines",
+        "oversize",
+        "compute_ms"
+      ],
+      "title": "Production",
+      "type": "object"
     },
     "Profile": {
       "additionalProperties": false,
@@ -2416,6 +2729,12 @@
     "AddMember": {
       "$ref": "#/$defs/AddMember"
     },
+    "AgentCheck": {
+      "$ref": "#/$defs/AgentCheck"
+    },
+    "AgentQuestion": {
+      "$ref": "#/$defs/AgentQuestion"
+    },
     "AgentReply": {
       "$ref": "#/$defs/AgentReply"
     },
@@ -2430,6 +2749,9 @@
     },
     "ApplyTemplate": {
       "$ref": "#/$defs/ApplyTemplate"
+    },
+    "BlockDivision": {
+      "$ref": "#/$defs/BlockDivision"
     },
     "Body": {
       "$ref": "#/$defs/Body"
@@ -2521,11 +2843,20 @@
     "OverrideMember": {
       "$ref": "#/$defs/OverrideMember"
     },
+    "OverrideMembers": {
+      "$ref": "#/$defs/OverrideMembers"
+    },
     "PlaneAxis": {
       "$ref": "#/$defs/PlaneAxis"
     },
+    "PlatePiece": {
+      "$ref": "#/$defs/PlatePiece"
+    },
     "PlatingSide": {
       "$ref": "#/$defs/PlatingSide"
+    },
+    "Production": {
+      "$ref": "#/$defs/Production"
     },
     "Profile": {
       "$ref": "#/$defs/Profile"

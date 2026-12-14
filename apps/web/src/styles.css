@@ -865,6 +865,15 @@ input.list {
   background: #3e7cb1;
   color: #fff;
 }
+.wizard-more {
+  margin: 10px 0 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #3e7cb1;
+  font-size: 12px;
+  cursor: pointer;
+}
 .wizard-later {
   margin: 10px 0 4px;
   color: #a86b12;
@@ -968,7 +977,7 @@ input.list {
 }
 .selbar {
   pointer-events: auto;
-  width: 240px;
+  width: 272px;
   padding: 10px 12px;
   background: #fff;
   border: 1px solid #d5dce3;
@@ -1098,4 +1107,226 @@ input.list {
   align-items: center;
   gap: 12px;
   padding: 28px 20px;
+}
+.selbar-field .scrub {
+  cursor: ew-resize;
+  border-bottom: 1px dashed #c3ccd5;
+  touch-action: none;
+}
+.selbar-more {
+  font-weight: 400;
+  color: #7b8794;
+}
+.drag-label {
+  transform: translate(24px, -150%);
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #d9661f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.selbar-range {
+  margin: 0;
+  font-weight: 600;
+  color: #d9661f;
+}
+
+/* Assistant answer preview: keep or undo (ADR 035). */
+.agent-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.agent-checks {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.agent-checks .ok {
+  color: #1f7a3a;
+}
+.agent-checks .error {
+  color: #b3261e;
+}
+.agent-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.agent-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* Tools that change with the selection (ADR 037). */
+.rail-sep {
+  width: 28px;
+  margin: 4px 0;
+  border-top: 1px solid #e1e6eb;
+}
+.rail-btn.rail-tool {
+  height: 46px;
+  grid-template-rows: 22px 14px;
+  gap: 0;
+  align-content: center;
+}
+.rail-label {
+  font-size: 10px;
+  line-height: 14px;
+}
+.rail-btn.on {
+  background: #e3eef8;
+  color: #2f6da3;
+}
+.rail-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Dimensions in the model, click to type (ADR 038). */
+.dim-label {
+  padding: 2px 8px;
+  border: 1px solid #2f6da3;
+  border-radius: 10px;
+  background: #fff;
+  color: #2f6da3;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: text;
+}
+.dim-label.editing {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dim-label input {
+  width: 64px;
+  border: 0;
+  outline: none;
+  font-size: 12px;
+  text-align: right;
+}
+
+/* Model verdict at the left of the status line (ADR 039). */
+.status-pill-wrap {
+  position: relative;
+  flex: none;
+}
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border: 1px solid #d5dce3;
+  border-radius: 12px;
+  background: #fff;
+  color: #1f2933;
+  font-size: 12px;
+  cursor: pointer;
+}
+.status-pill .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2f9e44;
+}
+.status-pill.warn .dot {
+  background: #f08c00;
+}
+.status-pill.bad .dot {
+  background: #e03131;
+}
+.status-pop {
+  position: absolute;
+  bottom: 28px;
+  left: 0;
+  z-index: 40;
+  width: 320px;
+  max-height: 360px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid #e1e6eb;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  font-size: 12px;
+}
+.status-problems {
+  margin: 0 0 8px;
+  padding-left: 16px;
+}
+.status-problems .error {
+  color: #b3261e;
+}
+.status-problems .warning {
+  color: #a86b12;
+}
+.status-weights {
+  width: 100%;
+  border-collapse: collapse;
+}
+.status-weights td {
+  padding: 2px 0;
+  border-bottom: 1px solid #f1f4f7;
+}
+.status-weights td + td {
+  text-align: right;
+}
+
+/* Production view (ADR 041). */
+.prod-card {
+  position: absolute;
+  top: 10px;
+  right: 130px;
+  z-index: 3;
+  width: 300px;
+  padding: 10px 12px;
+  background: #fff;
+  border: 1px solid #e1e6eb;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(31, 41, 51, 0.12);
+  font-size: 13px;
+}
+.prod-blocks {
+  width: 100%;
+  margin: 6px 0;
+  border-collapse: collapse;
+}
+.prod-blocks td {
+  padding: 2px 0;
+}
+.prod-blocks td:last-child {
+  text-align: right;
+}
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+.prod-over {
+  color: #a86b12;
+}
+.prod-sizes {
+  display: flex;
+  gap: 8px;
+  margin: 6px 0;
+}
+.prod-sizes label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.prod-sizes input {
+  width: 72px;
 }

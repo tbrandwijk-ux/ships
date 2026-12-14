@@ -57,11 +57,14 @@ export type ReferenceKind = 'baseline' | 'tank_top' | 'main_deck' | 'house_floor
 
 export interface Keel {
   AddMember?: AddMember;
+  AgentCheck?: AgentCheck;
+  AgentQuestion?: AgentQuestion;
   AgentReply?: AgentReply;
   AgentRequest?: AgentRequest;
   AgentStatus?: AgentStatus;
   AgentStep?: AgentStep;
   ApplyTemplate?: ApplyTemplate;
+  BlockDivision?: BlockDivision;
   Body?: Body;
   BodyKind?: BodyKind;
   Bound?: Bound;
@@ -92,8 +95,11 @@ export interface Keel {
   OperationAuthor?: OperationAuthor;
   OverrideKind?: OverrideKind;
   OverrideMember?: OverrideMember;
+  OverrideMembers?: OverrideMembers;
   PlaneAxis?: PlaneAxis;
+  PlatePiece?: PlatePiece;
   PlatingSide?: PlatingSide1;
+  Production?: Production;
   Profile?: Profile;
   ProfileType?: ProfileType;
   Project?: Project;
@@ -160,15 +166,39 @@ export interface AddMember {
   z_min_mm: number | null;
 }
 /**
+ * A claim of the agent ("all 18 web frames 1400 mm") that Keel re-measured (ADR 036).
+ */
+export interface AgentCheck {
+  claim: string;
+  /**
+   * What Keel measured, in Dutch.
+   */
+  detail: string;
+  ok: boolean;
+}
+/**
+ * A question the agent asks back instead of guessing, with answers to click (ADR 036).
+ */
+export interface AgentQuestion {
+  /**
+   * @maxItems 4
+   */
+  options:
+    [] | [string] | [string, string] | [string, string, string] | [string, string, string, string];
+  question: string;
+}
+/**
  * What the agent did for one prompt. Its edits are ordinary operations in the log
  * (author ai, with the prompt), so they can be undone like any other edit.
  */
 export interface AgentReply {
+  checks: AgentCheck[];
   compute_ms: number;
   model: string;
   operations: Operation[];
   prompt: string;
   provider: string;
+  questions: AgentQuestion[];
   /**
    * Plain-language explanation, in the user's language.
    */
@@ -219,6 +249,12 @@ export interface AgentStep {
  */
 export interface AgentRequest {
   prompt: string;
+  /**
+   * Member ids selected in the model; 'this' / 'these' in the prompt (ADR 035).
+   *
+   * @maxItems 1000
+   */
+  selection: string[];
 }
 /**
  * Whether a language model is configured, and where it runs.
@@ -237,6 +273,17 @@ export interface ApplyTemplate {
    * @minItems 1
    */
   targets: [string, ...string[]];
+}
+/**
+ * A block: a length of the ship between two block butts (ADR 041).
+ */
+export interface BlockDivision {
+  from_frame: number | null;
+  id: string;
+  name: string;
+  to_frame: number | null;
+  x0_mm: number;
+  x1_mm: number;
 }
 /**
  * A solid of the skin model, recognised as hull or deckhouse (ADR 017).
@@ -324,6 +371,10 @@ export interface Zone {
  * ASSUMPTIONS for all defaults are listed in ADR 007.
  */
 export interface GeneratorParams {
+  /**
+   * Longest block.
+   */
+  block_length_mm: number;
   bottom_connection: ConnectionType1;
   /**
    * Bracket arm length as a multiple of the frame profile height. Rule minimum is 2x (ICS large yachts 612.3); 2.5x is our ASSUMPTION.
@@ -334,6 +385,10 @@ export interface GeneratorParams {
   connection_ranges: ConnectionRange[];
   deck_connection: ConnectionType2;
   deck_thickness_mm: number | null;
+  /**
+   * Semicircular drain holes in floors at the shell; 0 = none.
+   */
+  drain_hole_radius_mm: number;
   /**
    * Height of the plate floors. None = girder height.
    */
@@ -350,8 +405,24 @@ export interface GeneratorParams {
   girder_y_mm: number[] | null;
   longitudinal_profile: string | null;
   material: Material1;
+  /**
+   * Longest plate.
+   */
+  plate_length_mm: number;
+  /**
+   * Widest plate (strake).
+   */
+  plate_width_mm: number;
   plating_side: PlatingSide;
+  /**
+   * Weld scallops in floors where a girder meets the shell.
+   */
+  scallop_radius_mm: number;
   shell_thickness_mm: number | null;
+  /**
+   * Slots in frames, web frames and floors where longitudinals pass through.
+   */
+  slots: boolean;
   /**
    * Material of the deckhouses. None = same as the hull.
    */
@@ -595,6 +666,63 @@ export interface OverrideMember {
   changes: MemberOverride;
   kind: 'override_member';
   member_id: string;
+}
+/**
+ * The same hand changes to several selected members in one step (ADR 031).
+ */
+export interface OverrideMembers {
+  changes: MemberOverride;
+  kind: 'override_members';
+  /**
+   * @minItems 1
+   */
+  member_ids: [string, ...string[]];
+}
+/**
+ * One plate of the shell or deck after plate splitting (ADR 041).
+ */
+export interface PlatePiece {
+  area_m2: number;
+  block: string;
+  /**
+   * e.g. 'K-3' (strake K, plate 3 from aft).
+   */
+  id: string;
+  length_mm: number;
+  part: 'shell' | 'deck';
+  strake: string;
+  /**
+   * Mean width: area / length.
+   */
+  width_mm: number;
+  x0_mm: number;
+  x1_mm: number;
+}
+/**
+ * Plate splitting and block division of the current structure, in 3D (ADR 041).
+ */
+export interface Production {
+  /**
+   * Block butts drawn on the hull, as seams.
+   */
+  block_lines: number[][];
+  blocks: BlockDivision[];
+  /**
+   * Plate butts (transverse joints).
+   */
+  butts_x_mm: number[];
+  compute_ms: number;
+  /**
+   * Plates larger than the plate size, by id.
+   */
+  oversize: string[];
+  plates: PlatePiece[];
+  /**
+   * Seam and butt lines as flat polylines x0,y0,z0,x1,y1,z1,... (mm).
+   */
+  seams: number[][];
+  shell_id: string;
+  state_key: string;
 }
 export interface Project {
   id: string;

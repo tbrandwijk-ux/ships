@@ -1,12 +1,20 @@
 import type { ConnectionType, Material, Profile, StructuralSystem } from '@keel/schema';
 import { CONNECTIONS } from './StructureCard';
 import { useState, type ReactNode } from 'react';
-import { reasons, type WizardAnswers } from '../wizard';
+import {
+  reasons,
+  VESSEL_TYPES,
+  vesselTypeOf,
+  withVesselType,
+  type VesselType,
+  type WizardAnswers,
+} from '../wizard';
 import { Icon } from './Icons';
 
 /**
- * Set-up wizard (ADR 021): two short pages, hull and superstructure. Each question shows the
- * default and why. "Constructie maken" applies the answers as operations.
+ * Set-up (ADR 021, ADR 033): three questions on one page (vessel type, framing system, frame
+ * spacing); every other choice is folded under "Meer instellingen" with its default and why.
+ * "Constructie maken" applies the answers as operations.
  */
 export function Wizard({
   initial,
@@ -26,7 +34,8 @@ export function Wizard({
   onClose: () => void;
 }) {
   const [a, setA] = useState(initial);
-  const [page, setPage] = useState<'hull' | 'house'>('hull');
+  const [type, setType] = useState<VesselType>(vesselTypeOf(initial));
+  const [more, setMore] = useState(false);
   const why = reasons(lengthM);
   const set = (patch: Partial<WizardAnswers>) => setA({ ...a, ...patch });
   const profileOptions = (current: string) => (
@@ -51,24 +60,53 @@ export function Wizard({
           </span>
           <div>
             <div className="dialog-title">Opzet van de constructie</div>
-            <div className="muted small">
-              Een paar vragen bepalen de standaardopbouw. Alles blijft daarna aan te passen.
-            </div>
+            <div className="muted small">Drie vragen, de rest kun je later aanpassen.</div>
           </div>
           <button className="dialog-btn cancel" aria-label="Sluiten" onClick={onClose}>
             <Icon name="close" />
           </button>
         </header>
-        <nav className="wizard-tabs">
-          <button className={page === 'hull' ? 'on' : ''} onClick={() => setPage('hull')}>
-            1. Romp
-          </button>
-          <button className={page === 'house' ? 'on' : ''} onClick={() => setPage('house')}>
-            2. Opbouw
-          </button>
-        </nav>
         <div className="wizard-body">
-          {page === 'hull' ? (
+          <Question
+            label="Soort schip"
+            why="Bepaalt materiaal van romp en opbouw en hoe vaak er een webspant komt."
+          >
+            <Choice
+              value={type}
+              options={VESSEL_TYPES}
+              onChange={(v) => {
+                setType(v as VesselType);
+                setA(withVesselType(a, v as VesselType));
+              }}
+            />
+          </Question>
+          <Question label="Spantsysteem" why={why.system}>
+            <Choice
+              value={a.system}
+              options={[
+                ['transverse', 'Dwarsgespant'],
+                ['longitudinal', 'Langsgespant'],
+              ]}
+              onChange={(v) => set({ system: v as StructuralSystem })}
+            />
+          </Question>
+          <Question label="Spantafstand" why={why.frameSpacingMm}>
+            <input
+              className="num"
+              type="number"
+              aria-label="Spantafstand"
+              min={200}
+              max={1500}
+              step={10}
+              value={a.frameSpacingMm}
+              onChange={(e) => set({ frameSpacingMm: Number(e.target.value) })}
+            />{' '}
+            mm
+          </Question>
+          <button className="wizard-more" aria-expanded={more} onClick={() => setMore(!more)}>
+            {more ? '▾' : '▸'} Meer instellingen
+          </button>
+          {more && (
             <>
               <Question label="Materiaal romp" why={why.material}>
                 <Choice
@@ -79,29 +117,6 @@ export function Wizard({
                   ]}
                   onChange={(v) => set({ material: v as Material })}
                 />
-              </Question>
-              <Question label="Spantsysteem" why={why.system}>
-                <Choice
-                  value={a.system}
-                  options={[
-                    ['transverse', 'Dwarsgespant'],
-                    ['longitudinal', 'Langsgespant'],
-                  ]}
-                  onChange={(v) => set({ system: v as StructuralSystem })}
-                />
-              </Question>
-              <Question label="Spantafstand" why={why.frameSpacingMm}>
-                <input
-                  className="num"
-                  type="number"
-                  aria-label="Spantafstand"
-                  min={200}
-                  max={1500}
-                  step={10}
-                  value={a.frameSpacingMm}
-                  onChange={(e) => set({ frameSpacingMm: Number(e.target.value) })}
-                />{' '}
-                mm
               </Question>
               <Question label="Webspant om de" why={why.webFrameEvery}>
                 <select
@@ -155,9 +170,6 @@ export function Wizard({
                   </Question>
                 </>
               )}
-            </>
-          ) : (
-            <>
               {hasSuperstructure ? (
                 <Question label="Materiaal opbouw" why={why.superstructureMaterial}>
                   <Choice
@@ -189,20 +201,9 @@ export function Wizard({
             Overslaan
           </button>
           <span className="sep-flex" />
-          {page === 'hull' ? (
-            <button className="primary" onClick={() => setPage('house')}>
-              Volgende: opbouw
-            </button>
-          ) : (
-            <>
-              <button className="secondary" onClick={() => setPage('hull')}>
-                Terug
-              </button>
-              <button className="primary" disabled={busy} onClick={() => onApply(a)}>
-                Constructie maken
-              </button>
-            </>
-          )}
+          <button className="primary" disabled={busy} onClick={() => onApply(a)}>
+            Constructie maken
+          </button>
         </footer>
       </section>
     </div>

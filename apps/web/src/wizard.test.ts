@@ -1,6 +1,6 @@
 import type { GeneratorParams, Grid } from '@keel/schema';
 import { describe, expect, it } from 'vitest';
-import { currentAnswers, wizardOps } from './wizard';
+import { currentAnswers, vesselTypeOf, withVesselType, wizardOps } from './wizard';
 
 const grid = {
   frames: {
@@ -42,5 +42,20 @@ describe('wizard', () => {
       'set_frame_spacing',
       'set_generator_params',
     ]);
+  });
+
+  it('vessel type presets set material and web frame interval, and read back', () => {
+    const a = currentAnswers(resolved, grid);
+    const yacht = withVesselType(a, 'yacht');
+    expect(yacht.superstructureMaterial).toBe('aluminium');
+    expect(vesselTypeOf(yacht)).toBe('yacht');
+    const inland = withVesselType(yacht, 'inland');
+    expect(inland).toMatchObject({
+      material: 'steel',
+      superstructureMaterial: null,
+      webFrameEvery: 3,
+    });
+    expect(vesselTypeOf(inland)).toBe('inland');
+    expect(vesselTypeOf(withVesselType(a, 'workboat'))).toBe('workboat');
   });
 });

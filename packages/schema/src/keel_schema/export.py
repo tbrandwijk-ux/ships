@@ -12,6 +12,8 @@ from pydantic.json_schema import models_json_schema
 from keel_schema.models import (
     SCHEMA_VERSION,
     AddMember,
+    AgentCheck,
+    AgentQuestion,
     AgentReply,
     AgentRequest,
     AgentStatus,
@@ -22,6 +24,8 @@ from keel_schema.models import (
     Operation,
     OverrideKind,
     OverrideMember,
+    OverrideMembers,
+    Production,
     Project,
     ResetGrid,
     RestoreMember,
@@ -49,6 +53,7 @@ ROOT_MODELS: list[type[BaseModel]] = [
     Structure,
     StructureProgress,
     OverrideKind,
+    OverrideMembers,
     OverrideMember,
     DeleteMember,
     RestoreMember,
@@ -59,7 +64,10 @@ ROOT_MODELS: list[type[BaseModel]] = [
     AgentRequest,
     Rollback,
     AgentReply,
+    AgentQuestion,
+    AgentCheck,
     AgentStatus,
+    Production,
 ]
 
 

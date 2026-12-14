@@ -33,6 +33,7 @@ from keel_geometry.analysis import is_closed
 from keel_geometry.slicing import TriMesh
 from keel_geometry.structure import geometry, superstructure
 from keel_geometry.structure.connections import expand
+from keel_geometry.structure.detail import detail
 from keel_geometry.structure.edits import Edits, apply_parts
 from keel_geometry.structure.edits import apply as apply_edits
 from keel_geometry.structure.glb import Node, write_glb
@@ -113,12 +114,17 @@ def geom_key(shell_id: str, p: MemberPlan) -> GeomKey:
         p.corner_radius_mm,
         p.snipe_angle_deg,
         p.snipe_toe_mm,
+        p.slots,
+        p.drains,
+        p.drain_radius_mm,
+        p.scallops,
+        p.scallop_radius_mm,
     )
 
 
 _CACHE_SIZE = 5000
 # Bump when member geometry code changes, so cached meshes on disk are rebuilt.
-MEMBER_CACHE_VERSION = "5"
+MEMBER_CACHE_VERSION = "6"
 
 
 def mesh_key(key: GeomKey) -> str:
@@ -329,7 +335,7 @@ def generate(
         p for p in expand(plans, resolved, shell.bbox, edits.overrides) if p.id not in edits.deleted
     ]
     plans = apply_parts(plans, before, edits, overridden, grid_, shell.bbox)
-    plans = trim(orient(plans, resolved, shell.bbox, grid_), manual)
+    plans = detail(trim(orient(plans, resolved, shell.bbox, grid_), manual), resolved)
 
     solid = as_solid(shape)
     geoms: list[geometry.MemberGeometry] = []

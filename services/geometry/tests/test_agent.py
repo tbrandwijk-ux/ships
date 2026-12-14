@@ -16,7 +16,7 @@ from keel_geometry.agent import LlmConfig, LlmUnavailableError, run_agent
 from keel_geometry.agent.llm import Provider, config_from_env
 from keel_geometry.agent.tools import TOOLS
 from keel_geometry.app import create_app
-from keel_geometry.service import import_shell, operations
+from keel_geometry.service import import_shell, operations, structure
 from keel_geometry.store import ShellStore
 from keel_schema import AgentReply, AgentStatus
 
@@ -60,7 +60,7 @@ def yacht(hulls_dir: Path, store: ShellStore) -> str:
 
 def test_tool_schemas_are_json() -> None:
     names = {t["name"] for t in TOOLS}
-    assert names == {"get_vessel_state", "list_members", "apply_operations"}
+    assert names == {"get_vessel_state", "list_members", "apply_operations", "clarify", "expect"}
     apply = next(t for t in TOOLS if t["name"] == "apply_operations")
     schema = apply["input_schema"]
     json.dumps(schema)
@@ -130,6 +130,56 @@ def test_invalid_operation_is_reported_back(yacht: str, store: ShellStore) -> No
     assert reply.operations == []
     assert [s.error for s in reply.steps] == [True, True]
     assert operations(yacht, store) == []
+
+
+def test_selection_reaches_the_model(yacht: str, store: ShellStore) -> None:
+    """ADR 035: the selected members go along as a note before the prompt."""
+    frames = [m.id for m in structure(yacht, store).members if m.kind == "frame"][:2]
+
+    def edit(messages: list[dict[str, Any]]) -> SimpleNamespace:
+        note, prompt = messages[0]["content"]
+        assert "Selected in the model" in note["text"] and prompt["text"] == "maak deze 10 mm"
+        selected = json.loads(note["text"].split("\n", 1)[1])
+        assert [r["id"] for r in selected["selected"]] == frames
+        op = {"kind": "override_members", "member_ids": frames, "changes": {"thickness_mm": 10}}
+        return tool("apply_operations", {"operations": [op], "reason": "asked"})
+
+    claims = {
+        "expectations": [
+            {
+                "claim": "2 spanten 10 mm",
+                "member_ids": frames,
+                "field": "thickness_mm",
+                "value": 10,
+            },
+            {"claim": "3 spanten", "member_ids": frames, "field": "count", "value": 3},
+        ]
+    }
+    fake = FakeClient(
+        [
+            edit,
+            lambda m: tool("expect", claims, "t2"),
+            lambda m: text("Beide spanten zijn nu 10 mm."),
+        ]
+    )
+    reply = run_agent(yacht, "maak deze 10 mm", store, CONFIG, lambda p: fake, selection=frames)
+    assert [o.kind for o in reply.operations] == ["override_members"]
+    # ADR 036: Keel re-measures the claims; the wrong count is caught.
+    assert [(c.claim, c.ok) for c in reply.checks] == [
+        ("2 spanten 10 mm", True),
+        ("3 spanten", False),
+    ]
+    assert reply.checks[1].detail == "2 onderdelen gevonden"
+
+
+def test_clarify_returns_questions(yacht: str, store: ShellStore) -> None:
+    ask = {
+        "questions": [{"question": "Welke kant op?", "options": ["Naar voren", "Naar achteren"]}]
+    }
+    fake = FakeClient([lambda m: tool("clarify", ask), lambda m: text("Welke kant op?")])
+    reply = run_agent(yacht, "verschuif het schot", store, CONFIG, lambda p: fake)
+    assert reply.questions[0].options == ["Naar voren", "Naar achteren"]
+    assert reply.operations == []
 
 
 def test_refusal_changes_nothing(yacht: str, store: ShellStore) -> None:

@@ -122,7 +122,9 @@ export function PlaceTool({
         <span className="muted small">{form.axis === 'x' ? 'Op spant' : `${form.axis} (mm)`}</span>
         {field('position', 'Positie', form.axis === 'x' ? 'Fr' : 'mm')}
         <span className="muted small">
-          {form.picking ? 'klik een onderdeel aan als grens' : 'of klik in het model'}
+          {form.picking
+            ? 'klik een onderdeel aan als grens'
+            : 'of klik in het model: plaatst direct'}
         </span>
       </div>
       <div className="place-row">

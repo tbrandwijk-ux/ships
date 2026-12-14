@@ -135,6 +135,8 @@ export interface HintContext {
   place: { kind: 'plate' | 'stiffener'; picking: boolean } | null;
   busy: boolean;
   wizard?: boolean;
+  /** Copy to a range is picking frames (ADR 032). */
+  range?: boolean;
   /** Generation progress while the structure is built in the background (ADR 028). */
   progress?: { done: number; total: number } | null;
 }
@@ -143,16 +145,18 @@ export interface HintContext {
 export function hint(c: HintContext): string {
   if (!c.hasShell) return 'Laad een romp (STEP of IGES) om te beginnen.';
   if (c.wizard)
-    return 'Beantwoord de vragen voor romp en opbouw en kies Constructie maken. De standaardantwoorden zijn al ingevuld.';
+    return 'Beantwoord de drie vragen en kies Constructie maken. De standaardantwoorden zijn al ingevuld.';
   if (c.progress)
     return c.progress.total > 0
       ? `Constructie wordt gegenereerd: ${c.progress.done} van ${c.progress.total} onderdelen…`
       : 'Constructie wordt voorbereid…';
+  if (c.range)
+    return 'Kopiëren naar een bereik: klik in het model het eerste en dan het laatste spant. Esc annuleert.';
   if (c.place?.picking) return 'Klik in het model het onderdeel aan dat de grens vormt.';
   if (c.place)
-    return `Kies het vlak en klik in het model waar de ${
+    return `Klik in het model waar de ${
       c.place.kind === 'plate' ? 'plaat' : 'verstijver'
-    } moet komen. Of typ de positie en druk op Plaatsen.`;
+    } moet komen: de blauwe plaat toont hem, begrensd door de schotten en dekken eromheen. Of typ de positie. Esc sluit.`;
   if (c.member)
     return c.member.movable
       ? `${c.member.name}: wijzig de maten in het balkje of sleep de pijl om te verplaatsen. Wijzigingen gelden direct, Ctrl+Z draait terug. Meer toont alle details.`

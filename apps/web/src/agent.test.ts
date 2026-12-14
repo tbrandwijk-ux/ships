@@ -8,10 +8,10 @@ describe('askAgent', () => {
       sent = { url, body: JSON.parse(String(init?.body)) };
       return new Response(JSON.stringify({ reply: 'Klaar.', operations: [], steps: [] }));
     }) as typeof fetch;
-    const reply = await askAgent('abc', 'maak de spanten HP 140x7', fake);
+    const reply = await askAgent('abc', 'maak deze HP 140x7', fake, ['frame:10']);
     expect(sent).toEqual({
       url: '/api/shells/abc/agent',
-      body: { prompt: 'maak de spanten HP 140x7' },
+      body: { prompt: 'maak deze HP 140x7', selection: ['frame:10'] },
     });
     expect(reply.reply).toBe('Klaar.');
   });
