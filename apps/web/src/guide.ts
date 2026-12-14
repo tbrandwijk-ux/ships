@@ -145,7 +145,7 @@ export interface HintContext {
 export function hint(c: HintContext): string {
   if (!c.hasShell) return 'Laad een romp (STEP of IGES) om te beginnen.';
   if (c.wizard)
-    return 'Beantwoord de vragen voor romp en opbouw en kies Constructie maken. De standaardantwoorden zijn al ingevuld.';
+    return 'Beantwoord de drie vragen en kies Constructie maken. De standaardantwoorden zijn al ingevuld.';
   if (c.progress)
     return c.progress.total > 0
       ? `Constructie wordt gegenereerd: ${c.progress.done} van ${c.progress.total} onderdelen…`

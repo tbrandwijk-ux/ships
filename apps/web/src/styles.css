@@ -865,6 +865,15 @@ input.list {
   background: #3e7cb1;
   color: #fff;
 }
+.wizard-more {
+  margin: 10px 0 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #3e7cb1;
+  font-size: 12px;
+  cursor: pointer;
+}
 .wizard-later {
   margin: 10px 0 4px;
   color: #a86b12;
