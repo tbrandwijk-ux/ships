@@ -120,11 +120,13 @@ export function StructureModel({
   onError,
   bar = null,
   marked = null,
+  dragLabel,
 }: {
   shellId: string;
   members: Member[];
   selected: string | null;
-  onSelect: (id: string | null) => void;
+  /** Click: plain, Shift (add to the selection) or double click (the whole frame ring). */
+  onSelect: (id: string | null, mode?: 'add' | 'ring') => void;
   /** Colour per member id (e.g. rule-check status); members not in the map are grey. */
   colors?: Map<string, string> | null;
   clip?: THREE.Plane | null;
@@ -139,7 +141,10 @@ export function StructureModel({
   bar?: ReactNode;
   /** Members to tint as "goes along" with the selection. */
   marked?: ReadonlySet<string> | null;
+  /** Live dimension while dragging the move arrow (ADR 031), from the drag in mm. */
+  dragLabel?: (deltaMm: number) => string;
 }) {
+  const [dragMm, setDragMm] = useState<number | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const object = useMemo(() => new THREE.Group(), []);
   const [version, setVersion] = useState(0);
@@ -246,7 +251,18 @@ export function StructureModel({
       onPick({ x: e.point.x * 1000, y: e.point.y * 1000, z: e.point.z * 1000 }, ids);
       return;
     }
-    onSelect(id);
+    onSelect(id, e.nativeEvent.shiftKey ? 'add' : undefined);
+  }
+
+  function onDoubleClick(e: ThreeEvent<MouseEvent>) {
+    if (onPick) return;
+    e.stopPropagation();
+    const hit =
+      e.intersections.find(
+        (i) => !((i.object as THREE.Mesh).material as THREE.Material).transparent,
+      ) ?? e.intersections[0];
+    const id = hit ? memberId(hit.object) : null;
+    if (id) onSelect(id, 'ring');
   }
 
   // Right drag pans the view; only a right click that stays put opens the menu.
@@ -292,6 +308,7 @@ export function StructureModel({
         <primitive
           object={object}
           onClick={onClick}
+          onDoubleClick={onDoubleClick}
           onPointerDown={onPointerDown}
           onPointerUp={onPointerUp}
           onPointerMove={onPointerMove}
@@ -299,7 +316,12 @@ export function StructureModel({
           onPointerMissed={() => !onPick && onSelect(null)}
         />
       </group>
-      {anchor && selectedMesh && bar && (
+      {anchor && dragMm != null && dragLabel && (
+        <Html position={anchor} zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
+          <div className="drag-label">{dragLabel(dragMm)}</div>
+        </Html>
+      )}
+      {anchor && selectedMesh && bar && dragMm == null && (
         <Html position={anchor} zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
           <div className="selbar-anchor">{bar}</div>
         </Html>
@@ -329,8 +351,10 @@ export function StructureModel({
             const u = mesh.userData as { p0?: THREE.Vector3 };
             u.p0 ??= mesh.position.clone();
             mesh.position.set(u.p0.x + d.x, u.p0.y + d.z, u.p0.z - d.y);
+            if (moveAxis) setDragMm(d[moveAxis] * 1000);
           }}
           onMouseUp={() => {
+            setDragMm(null);
             const d = delta()[moveAxis] * 1000;
             const mesh = dragged.current;
             proxy.current?.position.copy(anchor);

@@ -92,6 +92,7 @@ export interface Keel {
   OperationAuthor?: OperationAuthor;
   OverrideKind?: OverrideKind;
   OverrideMember?: OverrideMember;
+  OverrideMembers?: OverrideMembers;
   PlaneAxis?: PlaneAxis;
   PlatingSide?: PlatingSide1;
   Profile?: Profile;
@@ -595,6 +596,17 @@ export interface OverrideMember {
   changes: MemberOverride;
   kind: 'override_member';
   member_id: string;
+}
+/**
+ * The same hand changes to several selected members in one step (ADR 031).
+ */
+export interface OverrideMembers {
+  changes: MemberOverride;
+  kind: 'override_members';
+  /**
+   * @minItems 1
+   */
+  member_ids: [string, ...string[]];
 }
 export interface Project {
   id: string;

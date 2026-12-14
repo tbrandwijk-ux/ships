@@ -6,7 +6,13 @@ import pytest
 from keel_geometry.service import apply_operation, import_shell, structure
 from keel_geometry.store import ShellStore
 from keel_geometry.structure.edits import EditError, Edits
-from keel_schema import MemberKind, MemberOverride, OverrideKind, OverrideMember
+from keel_schema import (
+    MemberKind,
+    MemberOverride,
+    OverrideKind,
+    OverrideMember,
+    OverrideMembers,
+)
 
 
 def test_most_recent_change_wins_per_field() -> None:
@@ -47,3 +53,16 @@ def test_all_web_frames_get_the_new_height(hulls_dir: Path, store: ShellStore) -
     # Only the member's own change marks it as changed by hand.
     assert after[webs[0].id].overridden == ["thickness_mm"]
     assert after[webs[1].id].overridden == []
+
+
+def test_one_change_to_several_selected_members(hulls_dir: Path, store: ShellStore) -> None:
+    """ADR 031: Shift or ring selection applies one change to all selected members."""
+    sid = import_shell((hulls_dir / "midship.step").read_bytes(), "midship.step", store).id
+    webs = [m for m in structure(sid, store).members if m.kind is MemberKind.WEB_FRAME][:2]
+    apply_operation(
+        sid,
+        OverrideMembers(member_ids=[w.id for w in webs], changes=MemberOverride(thickness_mm=15)),
+        store,
+    )
+    after = {m.id: m for m in structure(sid, store).members}
+    assert all(after[w.id].thickness_mm == 15 for w in webs)

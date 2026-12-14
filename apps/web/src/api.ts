@@ -7,6 +7,7 @@ import type {
   DeleteMember,
   SaveTemplate,
   OverrideKind,
+  OverrideMembers,
   OverrideMember,
   Profile,
   RestoreMember,
@@ -48,6 +49,7 @@ export type GridOp =
   | SetGeneratorParams
   | OverrideMember
   | OverrideKind
+  | OverrideMembers
   | DeleteMember
   | RestoreMember
   | AddMember

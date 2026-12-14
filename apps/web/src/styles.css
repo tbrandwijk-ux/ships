@@ -968,7 +968,7 @@ input.list {
 }
 .selbar {
   pointer-events: auto;
-  width: 240px;
+  width: 272px;
   padding: 10px 12px;
   background: #fff;
   border: 1px solid #d5dce3;
@@ -1098,4 +1098,23 @@ input.list {
   align-items: center;
   gap: 12px;
   padding: 28px 20px;
+}
+.selbar-field .scrub {
+  cursor: ew-resize;
+  border-bottom: 1px dashed #c3ccd5;
+  touch-action: none;
+}
+.selbar-more {
+  font-weight: 400;
+  color: #7b8794;
+}
+.drag-label {
+  transform: translate(24px, -150%);
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #d9661f;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
 }

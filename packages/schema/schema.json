@@ -1695,6 +1695,34 @@
       "title": "OverrideMember",
       "type": "object"
     },
+    "OverrideMembers": {
+      "additionalProperties": false,
+      "description": "The same hand changes to several selected members in one step (ADR 031).",
+      "properties": {
+        "changes": {
+          "$ref": "#/$defs/MemberOverride"
+        },
+        "kind": {
+          "const": "override_members",
+          "default": "override_members",
+          "type": "string"
+        },
+        "member_ids": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "member_ids",
+        "changes"
+      ],
+      "title": "OverrideMembers",
+      "type": "object"
+    },
     "PlaneAxis": {
       "enum": [
         "x",
@@ -2520,6 +2548,9 @@
     },
     "OverrideMember": {
       "$ref": "#/$defs/OverrideMember"
+    },
+    "OverrideMembers": {
+      "$ref": "#/$defs/OverrideMembers"
     },
     "PlaneAxis": {
       "$ref": "#/$defs/PlaneAxis"

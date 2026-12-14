@@ -48,7 +48,7 @@ import { ShellCard } from './components/ShellCard';
 import { mainDimensions, metres } from './format';
 import { Viewport } from './components/Viewport';
 import { SelectionBar } from './components/SelectionBar';
-import { mergeEdits, similarTo } from './selection';
+import { mergeEdits, moveLabel, ringOf, similarTo, snapToFrame } from './selection';
 
 export function App() {
   const [shell, setShell] = useState<Shell | null>(null);
@@ -85,6 +85,8 @@ export function App() {
   const [panel, setPanel] = useState<'features' | 'parts' | null>(null);
   // ADR 030: does a change in the context bar apply to this member or to all of its kind?
   const [scope, setScope] = useState<'one' | 'all'>('one');
+  // ADR 031: more members selected with Shift or a double click (the primary is `selected`).
+  const [extra, setExtra] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
     fetchAgentStatus()
@@ -266,7 +268,31 @@ export function App() {
       setMore(false);
       setScope('one');
     }
+    setExtra(new Set());
     setSelected(id);
+  }
+
+  /** A click in the model: plain, Shift adds or removes, double click takes the frame ring. */
+  function selectFromModel(id: string | null, mode?: 'add' | 'ring') {
+    const all = structure?.members ?? [];
+    if (mode === 'add' && id && selected && id !== selected) {
+      setScope('one');
+      setExtra(toggleIn(extra, id));
+      return;
+    }
+    const m = all.find((o) => o.id === id);
+    if (mode === 'ring' && m) {
+      selectMember(m.id);
+      setExtra(
+        new Set(
+          ringOf(m, all)
+            .slice(1)
+            .map((o) => o.id),
+        ),
+      );
+      return;
+    }
+    selectMember(id);
   }
 
   function openNode(n: Node | null) {
@@ -325,6 +351,7 @@ export function App() {
     setSelected(null);
     setNode(null);
     setMore(false);
+    setExtra(new Set());
   }
 
   // Annuleren: undo whatever this dialog changed.
@@ -363,6 +390,15 @@ export function App() {
       title: m.name,
       items: [
         { label: 'Bewerken', icon: 'edit', onClick: () => selectMember(m.id) },
+        ...(ringOf(m, all).length > 1
+          ? [
+              {
+                label: `Selecteer spantring Fr ${m.frame} (${ringOf(m, all).length})`,
+                icon: 'edit' as const,
+                onClick: () => selectFromModel(m.id, 'ring'),
+              },
+            ]
+          : []),
         {
           label: `Selecteer gelijke (${similarTo(m, all).length})`,
           icon: 'edit',
@@ -495,14 +531,10 @@ export function App() {
     const target = member.plane.position_mm + deltaMm;
     const changes: MemberOverride = { ...NO_CHANGE };
     if (member.plane.axis === 'x') {
-      if (frames.length === 0) return;
-      // Snap to a frame within 30 mm, otherwise stay off the nearest frame by 5 mm steps.
-      const nearest = frames.reduce((a, b) =>
-        Math.abs(b.x - target) < Math.abs(a.x - target) ? b : a,
-      );
-      const off = Math.round((target - nearest.x) / 5) * 5;
-      changes.frame = nearest.number;
-      changes.offset_mm = Math.abs(off) <= 30 ? 0 : off;
+      const snap = snapToFrame(target, frames);
+      if (!snap) return;
+      changes.frame = snap.frame;
+      changes.offset_mm = snap.offset;
     } else {
       changes.position_mm = Math.round(target / 10) * 10;
     }
@@ -725,7 +757,12 @@ export function App() {
             }
             onError={setError}
             selected={selected}
-            onSelect={selectMember}
+            onSelect={selectFromModel}
+            dragLabel={
+              member?.plane && moveAxis
+                ? (d) => moveLabel(moveAxis, member.plane!.position_mm + d, frames)
+                : undefined
+            }
             sectionMm={section}
             moveAxis={moveAxis}
             onMove={onMove}
@@ -743,6 +780,7 @@ export function App() {
                   similar={similar.length}
                   scope={scope}
                   onScope={setScope}
+                  others={[...extra]}
                 />
               ) : null
             }

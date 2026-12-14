@@ -496,6 +496,14 @@ class OverrideMember(_Model):
     changes: MemberOverride
 
 
+class OverrideMembers(_Model):
+    """The same hand changes to several selected members in one step (ADR 031)."""
+
+    kind: Literal["override_members"] = "override_members"
+    member_ids: list[str] = Field(min_length=1)
+    changes: MemberOverride
+
+
 class OverrideKind(_Model):
     """Hand changes to every member of one kind at once, e.g. all web frames 1200 mm high
     (ADR 030). Kept per kind (and body), so members generated later get them too. A later
@@ -600,6 +608,7 @@ VesselOperation = Annotated[
     | SetGeneratorParams
     | OverrideMember
     | OverrideKind
+    | OverrideMembers
     | DeleteMember
     | RestoreMember
     | AddMember

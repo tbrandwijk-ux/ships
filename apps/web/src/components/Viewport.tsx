@@ -29,13 +29,14 @@ export function Viewport({
   onError,
   selectionBar = null,
   marked = null,
+  dragLabel,
 }: {
   meshUrl: string | null;
   gridLines: GridLine[] | null;
   /** The structure to show, or null for the bare hull. */
   structure: { shellId: string; members: Member[] } | null;
   selected: string | null;
-  onSelect: (id: string | null) => void;
+  onSelect: (id: string | null, mode?: 'add' | 'ring') => void;
   memberColors?: Map<string, string> | null;
   /** Section view: keep everything aft of x = sectionMm. */
   sectionMm?: number | null;
@@ -49,6 +50,7 @@ export function Viewport({
   /** Context bar for the selected member, drawn next to it in the model (ADR 027). */
   selectionBar?: ReactNode;
   marked?: ReadonlySet<string> | null;
+  dragLabel?: (deltaMm: number) => string;
 }) {
   const clip = useMemo(
     () =>
@@ -96,6 +98,7 @@ export function Viewport({
             onMenu={onMenu}
             bar={selectionBar}
             marked={marked}
+            dragLabel={dragLabel}
           />
         </Suspense>
       )}

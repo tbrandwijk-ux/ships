@@ -1,6 +1,7 @@
 import type { Member, MemberOverride, Profile } from '@keel/schema';
+import { useRef, useState } from 'react';
 import type { GridOp } from '../api';
-import { FIELD_LABEL, keyFields, type KeyField } from '../selection';
+import { FIELD_LABEL, keyFields, scrubValue, type KeyField } from '../selection';
 import { Icon } from './Icons';
 import { NO_CHANGE } from './MemberCard';
 import { SpacingInput } from './SpacingInput';
@@ -21,6 +22,7 @@ export function SelectionBar({
   similar = 1,
   scope = 'one',
   onScope,
+  others = [],
 }: {
   member: Member;
   profiles: Profile[];
@@ -32,24 +34,91 @@ export function SelectionBar({
   similar?: number;
   scope?: 'one' | 'all';
   onScope?: (s: 'one' | 'all') => void;
+  /** More selected members (Shift or double click, ADR 031): changes apply to all of them. */
+  others?: string[];
 }) {
   const override = (changes: Partial<MemberOverride>) =>
     onOperation(
-      scope === 'all'
+      others.length > 0
         ? {
-            kind: 'override_kind',
-            member_kind: member.kind,
-            body: member.body ?? 'hull',
+            kind: 'override_members',
+            member_ids: [member.id, ...others],
             changes: { ...NO_CHANGE, ...changes },
           }
-        : {
-            kind: 'override_member',
-            member_id: member.id,
-            changes: { ...NO_CHANGE, ...changes },
-          },
+        : scope === 'all'
+          ? {
+              kind: 'override_kind',
+              member_kind: member.kind,
+              body: member.body ?? 'hull',
+              changes: { ...NO_CHANGE, ...changes },
+            }
+          : {
+              kind: 'override_member',
+              member_id: member.id,
+              changes: { ...NO_CHANGE, ...changes },
+            },
     );
   const fields = keyFields(member);
+  // Drag a field's label left or right to change its value (ADR 031); it applies on release.
+  const [scrub, setScrub] = useState<{ field: KeyField; value: number } | null>(null);
+  const start = useRef<{ x: number; value: number } | null>(null);
   const sameType = profiles.filter((p) => !member.profile || p.type === member.profile.type);
+
+  function commit(key: Exclude<KeyField, 'profile'>, v: number | null) {
+    if (key === 'corner_radius_mm' || key === 'hole_diameter_mm') override({ [key]: v ?? 0 });
+    else if (v == null) return;
+    else if (key === 'frame') override({ frame: Math.round(v) });
+    else override({ [key]: v });
+  }
+
+  function current(f: KeyField): number | null {
+    switch (f) {
+      case 'thickness_mm':
+        return member.thickness_mm;
+      case 'web_height_mm':
+        return member.web_height_mm;
+      case 'corner_radius_mm':
+        return member.corner_radius_mm ?? 0;
+      case 'arm_mm':
+        return member.arm_mm;
+      case 'hole_diameter_mm':
+        return member.hole_diameter_mm ?? 0;
+      case 'frame':
+        return member.frame;
+      case 'position_mm':
+        return member.plane ? Math.round(member.plane.position_mm) : null;
+      default:
+        return null;
+    }
+  }
+
+  /** Pointer handlers that make a label a drag handle for its value. */
+  function scrubber(f: KeyField) {
+    if (f === 'profile' || busy) return {};
+    return {
+      onPointerDown: (e: React.PointerEvent<HTMLSpanElement>) => {
+        const v = current(f);
+        if (v == null) return;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        start.current = { x: e.clientX, value: v };
+        setScrub({ field: f, value: v });
+      },
+      onPointerMove: (e: React.PointerEvent<HTMLSpanElement>) => {
+        if (!start.current) return;
+        setScrub({
+          field: f,
+          value: scrubValue(f, start.current.value, e.clientX - start.current.x),
+        });
+      },
+      onPointerUp: () => {
+        const s = start.current;
+        start.current = null;
+        setScrub(null);
+        if (s && scrub && scrub.field === f && scrub.value !== s.value)
+          commit(f as Exclude<KeyField, 'profile'>, scrub.value);
+      },
+    };
+  }
 
   function field(f: KeyField) {
     if (f === 'profile' && member.profile)
@@ -80,14 +149,9 @@ export function SelectionBar({
     return (
       <SpacingInput
         label={FIELD_LABEL[f]}
-        value={value[key]}
+        value={scrub?.field === f ? scrub.value : value[key]}
         disabled={busy}
-        onCommit={(v) => {
-          if (key === 'corner_radius_mm' || key === 'hole_diameter_mm') override({ [key]: v ?? 0 });
-          else if (v == null) return;
-          else if (key === 'frame') override({ frame: Math.round(v) });
-          else override({ [key]: v });
-        }}
+        onCommit={(v) => commit(key, v)}
       />
     );
   }
@@ -100,13 +164,16 @@ export function SelectionBar({
       onWheel={(e) => e.stopPropagation()}
     >
       <header className="selbar-head">
-        <span className="selbar-title">{member.name}</span>
+        <span className="selbar-title">
+          {member.name}
+          {others.length > 0 && <span className="selbar-more"> + {others.length} andere</span>}
+        </span>
         {member.overridden.length > 0 && <span className="badge">aangepast</span>}
         <button className="selbar-x" aria-label="Selectie opheffen" onClick={onClose}>
           <Icon name="close" size={14} />
         </button>
       </header>
-      {fields.length > 0 && similar > 1 && onScope && (
+      {fields.length > 0 && similar > 1 && onScope && others.length === 0 && (
         <div className="selbar-scope" role="radiogroup" aria-label="Wijziging geldt voor">
           <button
             role="radio"
@@ -131,7 +198,13 @@ export function SelectionBar({
         <div className="selbar-fields">
           {fields.map((f) => (
             <label key={f} className="selbar-field">
-              <span>{FIELD_LABEL[f]}</span>
+              <span
+                className={f === 'profile' ? undefined : 'scrub'}
+                title={f === 'profile' ? undefined : 'Sleep naar links of rechts om te wijzigen'}
+                {...scrubber(f)}
+              >
+                {FIELD_LABEL[f]}
+              </span>
               {field(f)}
             </label>
           ))}
@@ -145,7 +218,7 @@ export function SelectionBar({
         <button className="selbar-btn" onClick={onMore}>
           Meer
         </button>
-        {member.overridden.length > 0 && (
+        {member.overridden.length > 0 && others.length === 0 && (
           <button
             className="selbar-btn"
             disabled={busy}
