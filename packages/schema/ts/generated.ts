@@ -64,6 +64,7 @@ export interface Keel {
   AgentStatus?: AgentStatus;
   AgentStep?: AgentStep;
   ApplyTemplate?: ApplyTemplate;
+  BlockDivision?: BlockDivision;
   Body?: Body;
   BodyKind?: BodyKind;
   Bound?: Bound;
@@ -96,7 +97,9 @@ export interface Keel {
   OverrideMember?: OverrideMember;
   OverrideMembers?: OverrideMembers;
   PlaneAxis?: PlaneAxis;
+  PlatePiece?: PlatePiece;
   PlatingSide?: PlatingSide1;
+  Production?: Production;
   Profile?: Profile;
   ProfileType?: ProfileType;
   Project?: Project;
@@ -272,6 +275,17 @@ export interface ApplyTemplate {
   targets: [string, ...string[]];
 }
 /**
+ * A block: a length of the ship between two block butts (ADR 041).
+ */
+export interface BlockDivision {
+  from_frame: number | null;
+  id: string;
+  name: string;
+  to_frame: number | null;
+  x0_mm: number;
+  x1_mm: number;
+}
+/**
  * A solid of the skin model, recognised as hull or deckhouse (ADR 017).
  */
 export interface Body {
@@ -357,6 +371,10 @@ export interface Zone {
  * ASSUMPTIONS for all defaults are listed in ADR 007.
  */
 export interface GeneratorParams {
+  /**
+   * Longest block.
+   */
+  block_length_mm: number;
   bottom_connection: ConnectionType1;
   /**
    * Bracket arm length as a multiple of the frame profile height. Rule minimum is 2x (ICS large yachts 612.3); 2.5x is our ASSUMPTION.
@@ -367,6 +385,10 @@ export interface GeneratorParams {
   connection_ranges: ConnectionRange[];
   deck_connection: ConnectionType2;
   deck_thickness_mm: number | null;
+  /**
+   * Semicircular drain holes in floors at the shell; 0 = none.
+   */
+  drain_hole_radius_mm: number;
   /**
    * Height of the plate floors. None = girder height.
    */
@@ -383,8 +405,24 @@ export interface GeneratorParams {
   girder_y_mm: number[] | null;
   longitudinal_profile: string | null;
   material: Material1;
+  /**
+   * Longest plate.
+   */
+  plate_length_mm: number;
+  /**
+   * Widest plate (strake).
+   */
+  plate_width_mm: number;
   plating_side: PlatingSide;
+  /**
+   * Weld scallops in floors where a girder meets the shell.
+   */
+  scallop_radius_mm: number;
   shell_thickness_mm: number | null;
+  /**
+   * Slots in frames, web frames and floors where longitudinals pass through.
+   */
+  slots: boolean;
   /**
    * Material of the deckhouses. None = same as the hull.
    */
@@ -639,6 +677,52 @@ export interface OverrideMembers {
    * @minItems 1
    */
   member_ids: [string, ...string[]];
+}
+/**
+ * One plate of the shell or deck after plate splitting (ADR 041).
+ */
+export interface PlatePiece {
+  area_m2: number;
+  block: string;
+  /**
+   * e.g. 'K-3' (strake K, plate 3 from aft).
+   */
+  id: string;
+  length_mm: number;
+  part: 'shell' | 'deck';
+  strake: string;
+  /**
+   * Mean width: area / length.
+   */
+  width_mm: number;
+  x0_mm: number;
+  x1_mm: number;
+}
+/**
+ * Plate splitting and block division of the current structure, in 3D (ADR 041).
+ */
+export interface Production {
+  /**
+   * Block butts drawn on the hull, as seams.
+   */
+  block_lines: number[][];
+  blocks: BlockDivision[];
+  /**
+   * Plate butts (transverse joints).
+   */
+  butts_x_mm: number[];
+  compute_ms: number;
+  /**
+   * Plates larger than the plate size, by id.
+   */
+  oversize: string[];
+  plates: PlatePiece[];
+  /**
+   * Seam and butt lines as flat polylines x0,y0,z0,x1,y1,z1,... (mm).
+   */
+  seams: number[][];
+  shell_id: string;
+  state_key: string;
 }
 export interface Project {
   id: string;

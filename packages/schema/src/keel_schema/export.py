@@ -25,6 +25,7 @@ from keel_schema.models import (
     OverrideKind,
     OverrideMember,
     OverrideMembers,
+    Production,
     Project,
     ResetGrid,
     RestoreMember,
@@ -66,6 +67,7 @@ ROOT_MODELS: list[type[BaseModel]] = [
     AgentQuestion,
     AgentCheck,
     AgentStatus,
+    Production,
 ]
 
 

@@ -33,6 +33,7 @@ from keel_schema import (
     OverrideKind,
     OverrideMember,
     OverrideMembers,
+    Production,
     ResetGrid,
     RestoreMember,
     SaveTemplate,
@@ -40,6 +41,7 @@ from keel_schema import (
     SetGeneratorParams,
     SetLongitudinalSpacing,
     Shell,
+    ShellPartKind,
     Structure,
     StructureProgress,
     VesselOperation,
@@ -55,8 +57,9 @@ from keel_geometry.store import ShellStore
 from keel_geometry.structure import profiles
 from keel_geometry.structure.edits import EditError, Edits, validate_add
 from keel_geometry.structure.edits import apply as apply_edits
-from keel_geometry.structure.generate import generate, members_glb
+from keel_geometry.structure.generate import _plate_faces, as_solid, generate, members_glb
 from keel_geometry.structure.plan import plan, resolve
+from keel_geometry.structure.production import production as _production
 from keel_geometry.tessellate import to_glb
 
 log = logging.getLogger("keel.geometry")
@@ -511,3 +514,41 @@ def _widest_x(shell_id: str, store: ShellStore) -> float | None:
     if shell_id not in _WIDEST:
         _WIDEST[shell_id] = widest_section_x(_trimesh(shell_id, store))
     return _WIDEST[shell_id]
+
+
+_PRODUCTION: OrderedDict[tuple[str, str], Production] = OrderedDict()
+
+
+def production(shell_id: str, store: ShellStore) -> Production:
+    """Plate splitting and block division for the current state (ADR 041), cached per state."""
+    built = structure(shell_id, store)
+    key = (shell_id, built.state_key)
+    if key in _PRODUCTION:
+        return _PRODUCTION[key]
+    shell = store.get(shell_id)
+    shape = _shape(shell_id, store)
+    solid = as_solid(shape)
+    if solid is None:
+        raise ValueError("Productie heeft een gesloten romp nodig.")
+    faces = _plate_faces(shape, shell)
+    state = vessel_state(shell_id, store)
+    result = _production(
+        shell_id,
+        built.state_key,
+        solid,
+        faces[ShellPartKind.HULL],
+        faces[ShellPartKind.DECK],
+        gridlib.frames(state.grid.frames),
+        built.resolved,
+    )
+    _PRODUCTION[key] = result
+    while len(_PRODUCTION) > 8:
+        _PRODUCTION.popitem(last=False)
+    log.info(
+        "production %s: %d plates, %d blocks in %.0f ms",
+        shell_id,
+        len(result.plates),
+        len(result.blocks),
+        result.compute_ms,
+    )
+    return result

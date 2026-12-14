@@ -1,6 +1,7 @@
 import type {
   AddMember,
   AgentReply,
+  Production,
   AgentStatus,
   ApplyTemplate,
   CopyMemberEdits,
@@ -70,6 +71,14 @@ async function json<T>(res: Response): Promise<T> {
     throw new ApiError(detail);
   }
   return (await res.json()) as T;
+}
+
+/** Plate splitting and block division of the current state (ADR 041). */
+export async function fetchProduction(
+  shellId: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Production> {
+  return json<Production>(await fetchImpl(`/api/shells/${shellId}/production`));
 }
 
 export async function fetchGrid(

@@ -183,6 +183,40 @@ function StructureForm({
               </select>
             </td>
           </tr>
+          <tr>
+            <td>Sleuven langsspanten</td>
+            <td colSpan={2}>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  aria-label="Sleuven langsspanten"
+                  checked={p.slots}
+                  disabled={busy}
+                  onChange={(e) => set({ slots: e.target.checked })}
+                />
+                in spanten, webspanten en wrangen
+              </label>
+            </td>
+          </tr>
+          {(
+            [
+              ['drain_hole_radius_mm', 'Ontwateringsgat R'],
+              ['scallop_radius_mm', 'Lasgat R'],
+            ] as const
+          ).map(([key, label]) => (
+            <tr key={key}>
+              <td>{label}</td>
+              <td colSpan={2}>
+                <SpacingInput
+                  label={label}
+                  value={p[key]}
+                  placeholder="0 = geen"
+                  disabled={busy}
+                  onCommit={(v) => set({ [key]: v ?? 0 })}
+                />
+              </td>
+            </tr>
+          ))}
           <ConnectionRanges
             ranges={p.connection_ranges}
             busy={busy}

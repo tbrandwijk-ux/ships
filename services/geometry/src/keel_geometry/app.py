@@ -22,6 +22,7 @@ from keel_schema import (
     AgentStatus,
     GridView,
     Operation,
+    Production,
     Profile,
     Rollback,
     Shell,
@@ -44,6 +45,7 @@ from keel_geometry.service import (
     import_shell,
     member_meshes,
     operations,
+    production,
     redo,
     rollback,
     structure_or_progress,
@@ -252,6 +254,15 @@ def create_app(
         if isinstance(result, StructureProgress):
             return JSONResponse(result.model_dump(mode="json"), status_code=202)
         return result
+
+    @app.get("/api/shells/{shell_id}/production", response_model=Production)
+    def get_production(shell_id: str) -> Production:
+        """Plate splitting and block division (ADR 041)."""
+        _require_shell(shell_id)
+        try:
+            return production(shell_id, shell_store)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
 
     @app.get("/api/agent")
     def agent_status() -> AgentStatus:

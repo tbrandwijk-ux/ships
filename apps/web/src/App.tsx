@@ -9,6 +9,7 @@ import type {
   Structure,
   StructureProgress,
   MemberOverride,
+  Production,
 } from '@keel/schema';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import {
@@ -17,6 +18,7 @@ import {
   fetchAgentStatus,
   fetchDemoShell,
   fetchGrid,
+  fetchProduction,
   fetchOperations,
   fetchProfiles,
   fetchStructure,
@@ -55,6 +57,9 @@ import {
   type PlaceKind,
 } from './place';
 import { PlaceGhost } from './components/PlaceGhost';
+import { ProductionCard } from './components/ProductionCard';
+import { ProductionLines } from './components/ProductionLines';
+import { blockColors, blockWeights } from './production';
 import { DimLabel } from './components/DimLabel';
 import { StatusPill } from './components/StatusPill';
 import { modelStatus } from './status';
@@ -98,6 +103,9 @@ export function App() {
   const [placeError, setPlaceError] = useState<string | null>(null);
   // Click-to-add (ADR 034): member boxes from the viewer and the point under the cursor.
   const [boxes, setBoxes] = useState<Map<string, MemberBox>>(() => new Map());
+  // Production view (ADR 041): plate seams, blocks, block colours.
+  const [prodOn, setProdOn] = useState(false);
+  const [production, setProduction] = useState<Production | null>(null);
   const [placeHover, setPlaceHover] = useState<{ x: number; y: number; z: number } | null>(null);
   const [ops, setOps] = useState<Operation[]>([]);
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
@@ -602,6 +610,18 @@ export function App() {
     void onOperation({ kind: 'override_member', member_id: member.id, changes });
   }
 
+  useEffect(() => {
+    if (!prodOn || !shell || !structure) return;
+    if (production?.state_key === structure.state_key) return;
+    let cancelled = false;
+    fetchProduction(shell.id)
+      .then((p) => !cancelled && setProduction(p))
+      .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [prodOn, shell, structure, production?.state_key]);
+
   function toggleSection() {
     if (section != null) return setSection(null);
     if (!shell) return;
@@ -887,6 +907,14 @@ export function App() {
               }
             />
             <Tool
+              label="Productie"
+              tip="Productie: plaatnaden, plaatverdeling en blokken in 3D"
+              icon="grid"
+              on={prodOn}
+              disabled={!structure}
+              onClick={() => setProdOn(!prodOn)}
+            />
+            <Tool
               label="Doorsnede"
               tip="Doorsnede op een spant: toont de echte plaatdiktes"
               icon="section"
@@ -1004,9 +1032,17 @@ export function App() {
                   : undefined
             }
             onBoxes={setBoxes}
+            memberColors={
+              prodOn && production && structure
+                ? blockColors(structure.members, boxes, production.blocks)
+                : null
+            }
             overlay={
               <>
                 {preview && !busy && <PlaceGhost preview={preview} />}
+                {prodOn && production && (
+                  <ProductionLines seams={production.seams} blocks={production.block_lines} />
+                )}
                 {dim && member && (
                   <DimLabel
                     key={`${member.id}:${dim.value}`}
@@ -1099,6 +1135,21 @@ export function App() {
                   : undefined
             }
           />
+          {prodOn && structure && (
+            <ProductionCard
+              production={production?.state_key === structure.state_key ? production : null}
+              weights={production ? blockWeights(structure.members, boxes, production.blocks) : []}
+              params={structure.resolved}
+              busy={busy}
+              onParams={(patch) =>
+                void onOperation({
+                  kind: 'set_generator_params',
+                  params: { ...structure.params, ...patch },
+                })
+              }
+              onClose={() => setProdOn(false)}
+            />
+          )}
           {place && (
             <PlaceTool
               form={place}

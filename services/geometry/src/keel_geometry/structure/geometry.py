@@ -133,6 +133,7 @@ class _Offsets:
         self.outer = face.outer_wire()
         self._cache: dict[float, tuple[Wire, float] | None] = {0.0: (self.outer, face.area)}
         self._polygon: Wire | None = None
+        self.points: list[tuple[float, float]] | None = None  # see _outline
 
     def at(self, depth: float) -> tuple[Wire, float] | None:
         depth = max(depth, 0.0)
@@ -446,6 +447,61 @@ def _snipes(web: Face, p: MemberPlan, section: Face) -> list[Face]:
     return out
 
 
+def _outline(face: Face) -> list[tuple[float, float]]:
+    """(y, z) points along a transverse face's outer wire, every 50 mm, cached per face."""
+    off = _offsets(face)
+    if off.points is None:
+        pts: list[tuple[float, float]] = []
+        for e in off.outer.order_edges():
+            n = max(4, int(e.length / 50.0))
+            for i in range(n):
+                v = e.position_at(i / n)
+                pts.append((v.Y, v.Z))
+        off.points = pts
+    return off.points
+
+
+def _shell_z(points: list[tuple[float, float]], y: float) -> float | None:
+    """Lowest z where the outline crosses y (the bottom shell under a floor)."""
+    best: float | None = None
+    for (y0, z0), (y1, z1) in zip(points, points[1:] + points[:1], strict=True):
+        if (y0 - y) * (y1 - y) > 0 or y0 == y1:
+            continue
+        z = z0 + (z1 - z0) * (y - y0) / (y1 - y0)
+        best = z if best is None else min(best, z)
+    return best
+
+
+def _details(face: Face, p: MemberPlan) -> list[Face]:
+    """Faces to cut out of a transverse member for detailing (ADR 040, detail.py)."""
+    out: list[Face] = []
+    x = face.center().X
+    off = _offsets(face)
+    for axis, c, hw, depth in p.slots:
+        band = off.band(0.0, depth)
+        if band is None:
+            continue
+        box = (
+            _box(x - 1, x + 1, c - hw, c + hw, -_BIG, _BIG)
+            if axis == "y"
+            else _box(x - 1, x + 1, -_BIG, _BIG, c - hw, c + hw)
+        )
+        try:
+            out += (band & box).faces()
+        except Exception:
+            log.debug("slot %s %s failed in %s", axis, c, p.id)
+    holes = [(y, p.drain_radius_mm) for y in p.drains] + [
+        (y, p.scallop_radius_mm) for y in p.scallops
+    ]
+    if any(r for _, r in holes):
+        pts = _outline(face)
+        for y, r in holes:
+            z = _shell_z(pts, y) if r else None
+            if z is not None and r:
+                out.append(_circle(Vector(x, y, z), Vector(1, 0, 0), 2 * r))
+    return out
+
+
 HOLE_FIT = 0.995  # a hole is cut only where it lies wholly inside the web
 
 
@@ -518,11 +574,18 @@ def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape] | None:
             if layer.web:
                 for w in _cut(_clip(layer.face, p), p).faces():
                     snipes += _snipes(w, p, f)
-    for _, layer in layers:
+    details: dict[int, list[Face]] = {}
+    if p.slots or p.drains or p.scallops:
+        for f in faces:
+            details[id(f)] = _details(f, p)
+    for f, layer in layers:
         # Clip the planar face, then extrude: far cheaper than clipping solids.
         web = _cut(_clip(layer.face, p), p)
         for tri in snipes:
             web = web - tri
+        cutouts = details.get(id(f))
+        if cutouts:
+            web = web - Compound(cutouts)
         if layer.web and p.hole_diameter_mm:
             web = Compound([_with_holes(f, p, normal) for f in web.faces()])
         for clipped in web.faces():

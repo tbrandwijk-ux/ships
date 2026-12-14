@@ -76,6 +76,13 @@ class MemberPlan:
     # Snipes at the free ends of a profile (ADR 026).
     snipe_angle_deg: float | None = None
     snipe_toe_mm: float | None = None
+    # Detailing (ADR 040, detail.py): slots (axis of the passing longitudinal, its plane
+    # position, half width, depth from the shell), drain holes and scallops at the shell.
+    slots: tuple[tuple[str, float, float, float], ...] = ()
+    drains: tuple[float, ...] = ()  # y positions
+    drain_radius_mm: float | None = None
+    scallops: tuple[float, ...] = ()  # y positions
+    scallop_radius_mm: float | None = None
     deck_connection: ConnectionType | None = None  # frames: shown on the member card
     bottom_connection: ConnectionType | None = None
 
@@ -180,6 +187,12 @@ def resolve(
         bracket_arm_factor=params.bracket_arm_factor,
         floor_height_mm=params.floor_height_mm or girder_h,
         floor_thickness_mm=params.floor_thickness_mm or bhd_t,
+        slots=params.slots,
+        drain_hole_radius_mm=params.drain_hole_radius_mm,
+        scallop_radius_mm=params.scallop_radius_mm,
+        plate_length_mm=params.plate_length_mm,
+        plate_width_mm=params.plate_width_mm,
+        block_length_mm=params.block_length_mm,
     )
 
 
