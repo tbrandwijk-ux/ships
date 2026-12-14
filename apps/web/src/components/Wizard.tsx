@@ -246,3 +246,46 @@ function Choice({
     </span>
   );
 }
+
+/**
+ * The wizard's frame while the structure is still being generated (ADR 028): the questions
+ * need the current answers, so they follow once generation is done.
+ */
+export function WizardPending({
+  progress,
+  onClose,
+}: {
+  progress: { done: number; total: number } | null;
+  onClose: () => void;
+}) {
+  return (
+    <div className="wizard-backdrop">
+      <section className="wizard" aria-label="Opzet van de constructie" aria-busy="true">
+        <header className="wizard-head">
+          <span className="dialog-icon">
+            <Icon name="generate" />
+          </span>
+          <div>
+            <div className="dialog-title">Opzet van de constructie</div>
+            <div className="muted small">
+              Een paar vragen bepalen de standaardopbouw. Alles blijft daarna aan te passen.
+            </div>
+          </div>
+          <button className="dialog-btn cancel" aria-label="Sluiten" onClick={onClose}>
+            <Icon name="close" />
+          </button>
+        </header>
+        <div className="wizard-body wizard-pending" role="status">
+          <span className="spinner" aria-hidden="true" />
+          <span>
+            {progress && progress.total > 0
+              ? `Constructie wordt geladen: ${progress.done} van ${progress.total} onderdelen…`
+              : 'Constructie wordt geladen…'}
+            <br />
+            <span className="muted small">De vragen verschijnen zodra dit klaar is.</span>
+          </span>
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -1093,3 +1093,9 @@ input.list {
   color: #1f2933;
   box-shadow: 0 1px 2px rgba(31, 41, 51, 0.15);
 }
+.wizard-pending {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 20px;
+}
