@@ -71,13 +71,15 @@ MESH_VERSION = "2"
 GENERATOR_VERSION = "10"  # 10: snipes at stiffener ends (ADR 026)
 
 
-def import_shell(data: bytes, filename: str, store: ShellStore) -> Shell:
+def import_shell(
+    data: bytes, filename: str, store: ShellStore, shell_id: str | None = None
+) -> Shell:
     t0 = time.perf_counter()
     shape, fmt = read_bytes(data, filename)
     t1 = time.perf_counter()
     stats, issues = analyse(shape)
 
-    shell_id = uuid.uuid4().hex
+    shell_id = shell_id or uuid.uuid4().hex
     store.dir_for(shell_id).mkdir(parents=True, exist_ok=True)
     t2 = time.perf_counter()
     to_glb(shape, store.mesh_path(shell_id))

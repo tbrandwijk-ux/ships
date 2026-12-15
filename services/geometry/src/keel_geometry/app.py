@@ -36,7 +36,7 @@ from starlette.types import Scope
 
 from keel_geometry.agent import LlmConfig, LlmUnavailableError, config_from_env, run_agent
 from keel_geometry.agent.loop import ClientFactory as _ClientFactory
-from keel_geometry.demo import default_demo_hull, demo_shell
+from keel_geometry.demo import default_demo_hull, demo_shell, seed
 from keel_geometry.grid import GridError
 from keel_geometry.service import (
     apply_operation,
@@ -121,6 +121,8 @@ def create_app(
     answers 503. ``structure_wait_s`` is how long GET .../structure waits before answering
     202 with progress (ADR 028). ``warm`` (env ``KEEL_WARMUP=1``) generates the demo structure
     in the background on start, so the first visitor after a deploy does not wait for it.
+    ``KEEL_DEMO_SEED`` names a directory with the demo prebuilt at image build time, copied
+    into the store on start (ADR 029).
     """
     app = FastAPI(title="Keel geometry service", version="0.2.0")
     # Grid views carry a few hundred kB of polylines; they compress ~5x.
@@ -135,6 +137,9 @@ def create_app(
         demo_password = os.environ.get("KEEL_DEMO_PASSWORD") or None
     if warm is None:
         warm = os.environ.get("KEEL_WARMUP") == "1"
+    seed_dir = os.environ.get("KEEL_DEMO_SEED")
+    if seed_dir:
+        seed(shell_store, Path(seed_dir))
     if warm and demo_hull is not None and demo_hull.exists():
         warm_up(shell_store, demo_hull)
 

@@ -2,8 +2,10 @@ import base64
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from keel_geometry import demo, service
 from keel_geometry.app import create_app
 from keel_geometry.store import ShellStore
+from keel_schema import SetFrameSpacing
 
 
 def _auth(password: str, user: str = "demo") -> dict[str, str]:
@@ -65,3 +67,44 @@ def test_changed_demo_hull_is_imported_again(
     second = TestClient(create_app(store, demo_hull=hull)).get("/api/demo").json()
     assert second["id"] != first["id"]
     assert second["stats"]["solid_count"] == 3
+
+
+def test_prebuilt_demo_is_seeded_into_the_store(
+    tmp_path: Path, hulls_dir: Path, store: ShellStore
+) -> None:
+    """ADR 029: the demo structure built at image build time is served at once."""
+    hull = hulls_dir / "yacht20.step"
+    seed_dir = tmp_path / "seed"
+    demo.prebuild(seed_dir, hull)
+    demo.seed(store, seed_dir)
+    sid = demo.demo_shell_id(hull)
+    assert store.get_structure(sid) is not None
+    calls: list[int] = []
+    original = service.generate
+
+    def counting(*a, **k):  # type: ignore[no-untyped-def]
+        calls.append(1)
+        return original(*a, **k)
+
+    service.generate = counting  # type: ignore[assignment]
+    try:
+        client = TestClient(create_app(store, demo_hull=hull, structure_wait_s=0.0))
+        shell = client.get("/api/demo").json()
+        assert shell["id"] == sid
+        assert client.get(f"/api/shells/{sid}/structure").status_code == 200
+    finally:
+        service.generate = original  # type: ignore[assignment]
+    assert calls == []
+
+
+def test_seed_keeps_the_users_history(tmp_path: Path, hulls_dir: Path, store: ShellStore) -> None:
+    hull = hulls_dir / "yacht20.step"
+    seed_dir = tmp_path / "seed"
+    demo.prebuild(seed_dir, hull)
+    demo.seed(store, seed_dir)
+    sid = demo.demo_shell_id(hull)
+    service.apply_operation(sid, SetFrameSpacing(zone_id="mid", spacing_mm=600), store)
+    edited = service.structure(sid, store)
+    demo.seed(store, seed_dir)  # a restart
+    assert store.get_structure(sid) == edited
+    assert len(store.operations(sid)) == 1
