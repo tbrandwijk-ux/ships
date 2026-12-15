@@ -76,20 +76,32 @@ def detail(plans: list[MemberPlan], params: GeneratorParams) -> list[MemberPlan]
             continue
         x = p.plane.position_mm
         crossing = [q for q in longs if q.body == p.body and _covers(q, x)]
-        slots: tuple[tuple[str, float, float, float], ...] = ()
+        slots: tuple[tuple[str, float, float, float, float, float], ...] = ()
         collar = p.kind is MemberKind.BULKHEAD
         if params.slots or collar:
+            clearance = (
+                params.slot_clearance_mm
+                if params.slot_clearance_mm is not None
+                else SLOT_CLEARANCE_MM
+            )
+            over = SLOT_DEPTH_CLEARANCE_MM if clearance >= SLOT_CLEARANCE_MM else 10.0
             slots = tuple(
                 (
                     q.plane.axis.value,
                     q.plane.position_mm,
-                    _slot_width(q) / 2,
-                    q.ring_start_mm + q.profile.height_mm + SLOT_DEPTH_CLEARANCE_MM,
+                    _slot_width(q, clearance) / 2,
+                    q.ring_start_mm + q.profile.height_mm + over,
+                    # A y-plane longitudinal that covers only part of the height (bottom or
+                    # deck, ADR 043) is slotted only there.
+                    q.z_min if q.z_min is not None else -1e7,
+                    q.z_max if q.z_max is not None else 1e7,
                 )
                 for q in crossing
                 if q.plane is not None and q.profile is not None
             )
-        is_floor = p.kind is MemberKind.FLOOR or p.part == "floor"
+        is_floor = (
+            p.kind is MemberKind.FLOOR or p.part == "floor" or p.fill_below_z is not None
+        ) and not p.id.startswith("wtfloor:")
         drains: tuple[float, ...] = ()
         scallops: tuple[float, ...] = ()
         if is_floor and p.body == "hull":
@@ -114,10 +126,10 @@ def detail(plans: list[MemberPlan], params: GeneratorParams) -> list[MemberPlan]
     return out
 
 
-def _slot_width(q: MemberPlan) -> float:
+def _slot_width(q: MemberPlan, clearance: float = SLOT_CLEARANCE_MM) -> float:
     assert q.profile is not None
     widest = max(q.profile.web_thickness_mm, q.profile.flange_width_mm or 0.0)
-    return widest + 2 * SLOT_CLEARANCE_MM
+    return widest + 2 * clearance
 
 
 def _drain_positions(

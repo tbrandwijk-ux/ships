@@ -59,6 +59,8 @@ PALETTE: dict[MemberKind, tuple[float, float, float, float]] = {
     MemberKind.STIFFENER: (0.20, 0.55, 0.60, 1.0),
     MemberKind.FLOOR: (0.36, 0.50, 0.66, 1.0),
     MemberKind.BRACKET: (0.93, 0.76, 0.25, 1.0),
+    MemberKind.TANK_TOP: (0.62, 0.55, 0.42, 1.0),
+    MemberKind.PILLAR: (0.45, 0.47, 0.50, 1.0),
 }
 KINDS = list(PALETTE)
 
@@ -124,12 +126,18 @@ def geom_key(shell_id: str, p: MemberPlan) -> GeomKey:
         p.scallop_radius_mm,
         p.collar,
         p.cutouts,
+        p.fill_below_z,
+        p.flange,
+        p.flange_above_z,
+        p.floor_holes,
+        p.hole_girders,
+        p.pillar,
     )
 
 
 _CACHE_SIZE = 5000
 # Bump when member geometry code changes, so cached meshes on disk are rebuilt.
-MEMBER_CACHE_VERSION = "7"
+MEMBER_CACHE_VERSION = "8"
 
 
 def mesh_key(key: GeomKey) -> str:
