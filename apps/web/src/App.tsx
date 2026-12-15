@@ -783,7 +783,11 @@ export function App() {
   if (previewing && agentReply && structure)
     marked = touchedBy(agentReply.operations, structure.members);
 
-  const shown = structure ? visibleMembers(structure.members, hidden, hiddenKinds) : [];
+  // Memoised: a new array on every render would reload the meshes in a loop (isolate hung).
+  const shown = useMemo(
+    () => visibleMembers(members, hidden, hiddenKinds),
+    [members, hidden, hiddenKinds],
+  );
   const states = phaseStates({
     hasShell: !!shell,
     shellErrors: shell?.issues.filter((i) => i.severity === 'error').length ?? 0,
