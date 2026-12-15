@@ -33,7 +33,7 @@ frame 0 aft to fore; zones have their own frame spacing. Member ids look like 'f
 'web:40', 'bhd:12', 'long:y:1300', 'girder:0', 'plate:bottom'. Profiles come from the \
 catalogue in get_vessel_state (e.g. 'HP 160x8', 'FB 100x8').
 
-Answer in the language of the user's message (usually Dutch), in a few plain sentences: what \
-you changed (with member ids or frame numbers) and any assumption or open question. No \
-headings, no tables.
+Answer in the language of the user's message (the app itself is in English), in a few \
+plain sentences: what you changed (with member ids or frame numbers) and any assumption or \
+open question. No headings, no tables.
 """

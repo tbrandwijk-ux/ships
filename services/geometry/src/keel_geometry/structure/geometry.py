@@ -26,6 +26,7 @@ from dataclasses import dataclass
 import numpy as np
 from build123d import (
     Align,
+    BoundBox,
     Box,
     Compound,
     Face,
@@ -67,6 +68,8 @@ class MemberGeometry:
     mesh: TriMesh
     error: str | None = None
     mesh_only: int = 0  # face pieces that are display meshes, not solids
+    # Details in the member (ADR 042): (kind, x, y, z) for symbols in the client.
+    marks: tuple[tuple[str, float, float, float], ...] = ()
 
 
 # Per process: the last sections and their offsets, so the parts of one frame (side, beam,
@@ -472,34 +475,122 @@ def _shell_z(points: list[tuple[float, float]], y: float) -> float | None:
     return best
 
 
-def _details(face: Face, p: MemberPlan) -> list[Face]:
-    """Faces to cut out of a transverse member for detailing (ADR 040, detail.py)."""
-    out: list[Face] = []
+COLLAR_LAP_MM = 40.0  # ASSUMPTION: collar plate laps this far around the slot
+Mark = tuple[str, float, float, float]
+
+
+@dataclass
+class _Details:
+    cutouts: list[Face]
+    collars: list[Face]
+    marks: list[Mark]
+
+
+def _plane_rect(
+    axis: str, pos: float, u0: float, u1: float, v0: float, v1: float, r: float = 0.0
+) -> Face:
+    """A rectangle with corner radius r in an axis plane, (u, v) as in Cutout (ADR 042)."""
+    r = max(0.0, min(r, (u1 - u0) / 2, (v1 - v0) / 2))
+    pts: list[tuple[float, float]] = []
+    if r < 0.5:
+        pts = [(u0, v0), (u1, v0), (u1, v1), (u0, v1)]
+    else:
+        n = 6
+        for cu, cv, a0 in (
+            (u1 - r, v0 + r, -90),
+            (u1 - r, v1 - r, 0),
+            (u0 + r, v1 - r, 90),
+            (u0 + r, v0 + r, 180),
+        ):
+            for k in range(n + 1):
+                a = math.radians(a0 + 90 * k / n)
+                pts.append((cu + r * math.cos(a), cv + r * math.sin(a)))
+
+    def at(u: float, v: float) -> Vector:
+        if axis == "x":
+            return Vector(pos, u, v)
+        if axis == "y":
+            return Vector(u, pos, v)
+        return Vector(u, v, pos)
+
+    return Face(Wire.make_polygon([at(u, v) for u, v in pts], close=True))
+
+
+def _details(face: Face, p: MemberPlan) -> _Details:
+    """What to cut out of a planar member and what to add (ADR 040, ADR 042): slots, drain
+    holes and scallops of the detailing pass, collar plates and hand cut-outs."""
+    out = _Details([], [], [])
+    assert p.plane is not None
+    axis, pos = p.plane.axis.value, p.plane.position_mm
     x = face.center().X
-    off = _offsets(face)
-    for axis, c, hw, depth in p.slots:
-        band = off.band(0.0, depth)
-        if band is None:
-            continue
-        box = (
-            _box(x - 1, x + 1, c - hw, c + hw, -_BIG, _BIG)
-            if axis == "y"
-            else _box(x - 1, x + 1, -_BIG, _BIG, c - hw, c + hw)
-        )
-        try:
-            out += (band & box).faces()
-        except Exception:
-            log.debug("slot %s %s failed in %s", axis, c, p.id)
-    holes = [(y, p.drain_radius_mm) for y in p.drains] + [
-        (y, p.scallop_radius_mm) for y in p.scallops
+    if p.slots:
+        off = _offsets(face)
+        for s_axis, c, hw, depth in p.slots:
+            band = off.band(0.0, depth)
+            if band is None:
+                continue
+            box = (
+                _box(x - 1, x + 1, c - hw, c + hw, -_BIG, _BIG)
+                if s_axis == "y"
+                else _box(x - 1, x + 1, -_BIG, _BIG, c - hw, c + hw)
+            )
+            try:
+                slot = (band & box).faces()
+            except Exception:
+                log.debug("slot %s %s failed in %s", s_axis, c, p.id)
+                continue
+            out.cutouts += slot
+            for f in slot:
+                bb = f.bounding_box()
+                ctr = bb.center()
+                out.marks.append(("slot", ctr.X, ctr.Y, ctr.Z))
+                if p.collar:
+                    out.collars += _collar(face, s_axis, x, bb)
+                    out.marks.append(("collar", ctr.X, ctr.Y, ctr.Z))
+    holes = [("drain", y, p.drain_radius_mm) for y in p.drains] + [
+        ("scallop", y, p.scallop_radius_mm) for y in p.scallops
     ]
-    if any(r for _, r in holes):
+    if any(r for _, _, r in holes):
         pts = _outline(face)
-        for y, r in holes:
+        for kind, y, r in holes:
             z = _shell_z(pts, y) if r else None
             if z is not None and r:
-                out.append(_circle(Vector(x, y, z), Vector(1, 0, 0), 2 * r))
+                out.cutouts.append(_circle(Vector(x, y, z), Vector(1, 0, 0), 2 * r))
+                out.marks.append((kind, x, y, z))
+    for u, v, w, h, r in p.cutouts:
+        out.cutouts.append(_plane_rect(axis, pos, u - w / 2, u + w / 2, v - h / 2, v + h / 2, r))
+        at = (pos, u, v) if axis == "x" else (u, pos, v) if axis == "y" else (u, v, pos)
+        out.marks.append(("cutout", at[0], at[1], at[2]))
     return out
+
+
+def _collar(section: Face, s_axis: str, x: float, slot: BoundBox) -> list[Face]:
+    """Collar plate around a slot in an x-plane member (ADR 042): the slot's box widened by
+    COLLAR_LAP_MM, less the profile's own footprint (the slot without its clearances),
+    clipped to the section. ASSUMPTION: a lapped collar of the member's thickness."""
+    lap = COLLAR_LAP_MM
+    if s_axis == "y":
+        u0, u1, v0, v1 = slot.min.Y, slot.max.Y, slot.min.Z, slot.max.Z
+    else:
+        u0, u1, v0, v1 = slot.min.Z, slot.max.Z, slot.min.Y, slot.max.Y
+    # Across the slot (u) the clearance is 2 mm a side; along it (v) the profile ends 20 mm
+    # short of the slot's far end, the end away from the shell: up from the bottom for a
+    # bottom longitudinal (y plane), towards the centre line for a side one (z plane).
+    far_hi = s_axis == "y" or v1 <= 0
+    pv0, pv1 = (v0, v1 - 20.0) if far_hi else (v0 + 20.0, v1)
+
+    def rect(a0: float, a1: float, b0: float, b1: float) -> Face:
+        if s_axis == "y":
+            return _plane_rect("x", x, a0, a1, b0, b1)
+        return _plane_rect("x", x, b0, b1, a0, a1)
+
+    plate = rect(u0 - lap, u1 + lap, v0 - lap, v1 + lap)
+    profile = rect(u0 + 2.0, u1 - 2.0, pv0, pv1)
+    try:
+        return list((plate - profile).intersect(section).faces())
+    except Exception:
+        log.debug("collar at %s failed", x)
+        return []
 
 
 HOLE_FIT = 0.995  # a hole is cut only where it lies wholly inside the web
@@ -557,8 +648,8 @@ def _with_holes(layer_face: Face, p: MemberPlan, normal: Vector) -> Shape:
     return out
 
 
-def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape] | None:
-    """(moulded area, member solid) or None when the plane misses the shell."""
+def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape, list[Mark]] | None:
+    """(moulded area, member solid, detail marks) or None when the plane misses the shell."""
     assert p.plane is not None
     faces = _sections(solid, p.plane.axis.value, p.plane.position_mm)
     if not faces:
@@ -574,18 +665,24 @@ def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape] | None:
             if layer.web:
                 for w in _cut(_clip(layer.face, p), p).faces():
                     snipes += _snipes(w, p, f)
-    details: dict[int, list[Face]] = {}
-    if p.slots or p.drains or p.scallops:
+    details: dict[int, _Details] = {}
+    if p.slots or p.drains or p.scallops or p.cutouts:
         for f in faces:
             details[id(f)] = _details(f, p)
+    marks = [m for d in details.values() for m in d.marks]
+    collared: set[int] = set()
     for f, layer in layers:
         # Clip the planar face, then extrude: far cheaper than clipping solids.
         web = _cut(_clip(layer.face, p), p)
         for tri in snipes:
             web = web - tri
-        cutouts = details.get(id(f))
-        if cutouts:
-            web = web - Compound(cutouts)
+        d = details.get(id(f))
+        if d and d.cutouts:
+            web = web - Compound(d.cutouts)
+        if d and d.collars and layer.web and id(f) not in collared:
+            collared.add(id(f))
+            t = layer.hi - layer.lo
+            parts += [_slab(c, normal, layer.hi, layer.hi + t) for c in d.collars]
         if layer.web and p.hole_diameter_mm:
             web = Compound([_with_holes(f, p, normal) for f in web.faces()])
         for clipped in web.faces():
@@ -594,7 +691,7 @@ def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape] | None:
             parts.append(_slab(clipped, normal, layer.lo, layer.hi))
     if not parts:
         return None
-    return area, parts[0] if len(parts) == 1 else Compound(parts)
+    return area, parts[0] if len(parts) == 1 else Compound(parts), marks
 
 
 def build(solid: Shape, p: MemberPlan) -> MemberGeometry:
@@ -605,9 +702,13 @@ def build(solid: Shape, p: MemberPlan) -> MemberGeometry:
         return MemberGeometry(p.id, 0.0, 0.0, _empty(), error=str(exc) or type(exc).__name__)
     if result is None:
         return MemberGeometry(p.id, 0.0, 0.0, _empty(), error=NO_INTERSECTION)
-    area, shape = result
+    area, shape, marks = result
     return MemberGeometry(
-        p.id, area, shape.volume, triangulate(shape, MEMBER_DEFLECTION, MEMBER_ANGULAR)
+        p.id,
+        area,
+        shape.volume,
+        triangulate(shape, MEMBER_DEFLECTION, MEMBER_ANGULAR),
+        marks=tuple((k, round(x, 1), round(y, 1), round(z, 1)) for k, x, y, z in marks),
     )
 
 

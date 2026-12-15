@@ -179,6 +179,33 @@ def _runs(
     return out
 
 
+WIDTH_TOLERANCE = 1.15  # a plate this much wider than the plate width is oversize
+
+
+def split_wide(plates: list[PlatePiece], width: float) -> list[PlatePiece]:
+    """Split plates wider than the plate width into equal strips along their length (ADR 042).
+    ASSUMPTION: equal strips no wider than the plate width; only the plate list
+    changes, the seam lines in the model stay those of the strake layout."""
+    out: list[PlatePiece] = []
+    for p in plates:
+        wide = p.length_mm > 1000 and p.width_mm > width * WIDTH_TOLERANCE
+        n = math.ceil(p.width_mm / width) if wide else 1
+        if n <= 1:
+            out.append(p)
+            continue
+        for k in range(n):
+            out.append(
+                p.model_copy(
+                    update={
+                        "id": f"{p.id}{chr(ord('a') + k)}",
+                        "area_m2": p.area_m2 / n,
+                        "width_mm": p.width_mm / n,
+                    }
+                )
+            )
+    return out
+
+
 def production(
     shell_id: str,
     state_key: str,
@@ -229,11 +256,13 @@ def production(
         *_plates(hull, "shell", edges, blocks, layout, z_b),
         *_plates(deck, "deck", edges, blocks, [("y", y) for y in deck_seams], 1e9),
     ]
+    if params.split_oversize:
+        plates = split_wide(plates, params.plate_width_mm)
     oversize = [
         p.id
         for p in plates
         if p.length_mm > params.plate_length_mm + 1
-        or (p.length_mm > 1000 and p.width_mm > params.plate_width_mm * 1.15)
+        or (p.length_mm > 1000 and p.width_mm > params.plate_width_mm * WIDTH_TOLERANCE)
     ]
     return Production(
         shell_id=shell_id,
@@ -286,7 +315,7 @@ def _blocks(edges: list[float], frames: list[Frame]) -> list[BlockDivision]:
         out.append(
             BlockDivision(
                 id=f"B{i + 1}",
-                name=f"Blok {i + 1}",
+                name=f"Block {i + 1}",
                 from_frame=min(inside) if inside else None,
                 to_frame=max(inside) if inside else None,
                 x0_mm=x0,

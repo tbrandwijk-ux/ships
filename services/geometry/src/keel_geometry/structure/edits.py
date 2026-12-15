@@ -29,11 +29,11 @@ from keel_geometry.structure.plan import MemberPlan
 
 TRANSVERSE = {MemberKind.FRAME, MemberKind.WEB_FRAME, MemberKind.BULKHEAD}
 NAMES = {
-    MemberKind.FRAME: "Spant",
-    MemberKind.WEB_FRAME: "Webspant",
-    MemberKind.BULKHEAD: "Schot",
-    MemberKind.LONGITUDINAL: "Langsspant",
-    MemberKind.GIRDER: "Zaathout",
+    MemberKind.FRAME: "Frame",
+    MemberKind.WEB_FRAME: "Web frame",
+    MemberKind.BULKHEAD: "Bulkhead",
+    MemberKind.LONGITUDINAL: "Longitudinal",
+    MemberKind.GIRDER: "Girder",
 }
 
 
@@ -70,7 +70,7 @@ class Edits:
     def override(self, member_id: str, changes: MemberOverride) -> None:
         current = self.overrides.get(member_id, MemberOverride())
         values = changes.model_dump(exclude_none=True)
-        merged = current.model_copy(update=values)
+        merged = MemberOverride.model_validate({**current.model_dump(exclude_none=True), **values})
         self.overrides[member_id] = merged
         self.counter += 1
         order = self.field_order.setdefault(member_id, {})
@@ -151,7 +151,11 @@ def _frame_lookup(grid: Grid) -> dict[int, tuple[float, str]]:
     return {f.number: (f.x, f.zone_id) for f in gridlib.frames(grid.frames)}
 
 
-PLATE_NAMES = {PlaneAxis.X: "Schot", PlaneAxis.Y: "Langsschot", PlaneAxis.Z: "Platform"}
+PLATE_NAMES = {
+    PlaneAxis.X: "Bulkhead",
+    PlaneAxis.Y: "Longitudinal bulkhead",
+    PlaneAxis.Z: "Platform",
+}
 
 
 def _added_plan(
@@ -377,6 +381,14 @@ def _overridden(
     if o.snipe_toe_mm is not None and p.profile is not None:
         q = replace(q, snipe_toe_mm=o.snipe_toe_mm)
         fields.append("snipe_toe_mm")
+    if o.cutouts is not None and p.plane is not None:
+        q = replace(
+            q,
+            cutouts=tuple(
+                (c.u_mm, c.v_mm, c.width_mm, c.height_mm, c.radius_mm) for c in o.cutouts
+            ),
+        )
+        fields.append("cutouts")
     if p.kind is MemberKind.FRAME:
         # Applied by connections.expand, which reads the override itself.
         fields += [f for f in ("deck_connection", "bottom_connection") if getattr(o, f)]

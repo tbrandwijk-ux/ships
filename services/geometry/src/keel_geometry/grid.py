@@ -52,9 +52,9 @@ def default_grid(bbox: BoundingBox) -> Grid:
     b1 = min(max(b1, first + 1), last - 2)
     b2 = min(max(b2, b1 + 1), last - 1)
     zones = [
-        Zone(id="aft", name="Achterschip", from_frame=first, to_frame=b1, frame_spacing_mm=s),
-        Zone(id="mid", name="Middenschip", from_frame=b1, to_frame=b2, frame_spacing_mm=s),
-        Zone(id="fore", name="Voorschip", from_frame=b2, to_frame=last, frame_spacing_mm=s),
+        Zone(id="aft", name="Aft body", from_frame=first, to_frame=b1, frame_spacing_mm=s),
+        Zone(id="mid", name="Midship", from_frame=b1, to_frame=b2, frame_spacing_mm=s),
+        Zone(id="fore", name="Fore body", from_frame=b2, to_frame=last, frame_spacing_mm=s),
     ]
     longitudinal = float(round(2 * s / 50) * 50)
     return Grid(

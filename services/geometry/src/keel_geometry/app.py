@@ -291,7 +291,7 @@ def create_app(
         except Exception as exc:
             if type(exc).__module__.startswith("anthropic"):
                 log.exception("agent call failed")
-                raise HTTPException(502, "Het taalmodel is niet bereikbaar.") from exc
+                raise HTTPException(502, "The language model cannot be reached.") from exc
             raise
 
     @app.get("/api/shells/{shell_id}/structure.glb")

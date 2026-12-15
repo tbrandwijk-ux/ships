@@ -169,7 +169,7 @@ def test_selection_reaches_the_model(yacht: str, store: ShellStore) -> None:
         ("2 spanten 10 mm", True),
         ("3 spanten", False),
     ]
-    assert reply.checks[1].detail == "2 onderdelen gevonden"
+    assert reply.checks[1].detail == "2 parts found"
 
 
 def test_clarify_returns_questions(yacht: str, store: ShellStore) -> None:
