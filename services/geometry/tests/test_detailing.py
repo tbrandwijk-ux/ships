@@ -8,6 +8,7 @@ import pytest
 from keel_geometry.service import apply_operation, import_shell, structure
 from keel_geometry.store import ShellStore
 from keel_geometry.structure.detail import _drain_positions
+from keel_geometry.structure.geometry import collar_lap
 from keel_geometry.structure.production import split_wide
 from keel_schema import (
     Cutout,
@@ -88,6 +89,30 @@ def test_marks_collars_and_penetrations(mid: str, store: ShellStore) -> None:
         before = bulkheads[m.id]
         assert m.volume_m3 is not None and before.volume_m3 is not None
         assert m.volume_m3 > before.volume_m3
+
+
+def test_collar_lap_follows_iacs_csr() -> None:
+    # ADR 043: overlap at least 3x the collar thickness, need not exceed 50 mm.
+    assert collar_lap(8.0) == 24.0
+    assert collar_lap(12.0) == 36.0
+    assert collar_lap(20.0) == 50.0
+    assert collar_lap(8.0, 40.0) == 40.0  # set by hand
+
+
+def test_thicker_collar_adds_steel(mid: str, store: ShellStore) -> None:
+    s = structure(mid, store)
+    params = s.params.model_copy(
+        update={"systems": {"mid": StructuralSystem.LONGITUDINAL}, "collars": True}
+    )
+    apply_operation(mid, SetGeneratorParams(params=params), store)
+    s = structure(mid, store)
+    before = {m.id: m.volume_m3 for m in s.members if m.kind is MemberKind.BULKHEAD}
+    thick = s.params.model_copy(update={"collar_thickness_mm": 30.0, "collar_lap_mm": 50.0})
+    apply_operation(mid, SetGeneratorParams(params=thick), store)
+    s = structure(mid, store)
+    after = {m.id: m.volume_m3 for m in s.members if m.kind is MemberKind.BULKHEAD}
+    grown = [k for k, v in after.items() if (v or 0) > (before.get(k) or 0)]
+    assert grown
 
 
 def test_cutout_on_a_member(mid: str, store: ShellStore) -> None:

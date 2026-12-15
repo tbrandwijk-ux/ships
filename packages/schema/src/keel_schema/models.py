@@ -510,6 +510,18 @@ class GeneratorParams(_Model):
         description="Watertight bulkheads get a slot with a collar plate where a longitudinal "
         "passes through (ADR 042). Off = the longitudinal is cut at the bulkhead.",
     )
+    collar_lap_mm: float | None = Field(
+        default=None,
+        gt=0,
+        description="Overlap of a collar plate onto the bulkhead around the slot. None = "
+        "3x the collar thickness, at most 50 mm (IACS CSR Pt 1 Ch 12 Sec 3 4.1.3, ADR 043).",
+    )
+    collar_thickness_mm: float | None = Field(
+        default=None,
+        gt=0,
+        description="Collar plate thickness. None = the bulkhead's own thickness "
+        "(ASSUMPTION, common yard practice, ADR 043).",
+    )
     # Production (ADR 041). ASSUMPTION: common mill plate and block sizes, editable.
     plate_length_mm: float = Field(default=6000.0, ge=1000, description="Longest plate.")
     plate_width_mm: float = Field(default=2000.0, ge=500, description="Widest plate (strake).")

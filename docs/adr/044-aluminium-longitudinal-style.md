@@ -40,22 +40,22 @@ every zone, so the Setup question "Aluminium yacht" sets it. The preset sets:
 Every value below is an editable default and an ASSUMPTION, calibrated on the reference.
 Depth-relative values are fractions of the moulded depth D and beam B.
 
-| Part                       | Default                                                                                |
-| -------------------------- | -------------------------------------------------------------------------------------- |
-| Plating                    | bottom 8 (up to tank top + 0.15 D), side 6, deck 5, bulkheads 5 mm                     |
-| Web rings                  | continuous, 5 mm, 250 mm deep, corner radius 500, face plate 120x12 above the tank top |
-| Double bottom              | tank top at 0.32 D, 7 mm, FB 90x8 under it every longitudinal spacing                  |
-| Floors                     | the web ring filled down to the shell below the tank top, intercostal at girders       |
-| Watertight floors          | 7 mm, every 4th web ring, closed; bottom longitudinals and girders end there           |
-| Girders                    | centre girder 8 mm, side girders 7 mm at ±0.155 B, up to the tank top                  |
-| Keel brackets              | 10 mm, both sides of the centre girder on every station without a web ring             |
-| Longitudinals              | bottom FB 120x12, side FB 80x8 (above tank top), deck T 50x4+18x4                      |
-| Deck girders and pillars   | T 220x5+80x10 at ±0.14 B; tube pillars Ø102x6 every 2nd web ring                       |
-| Bulkheads                  | side and deck longitudinals end at bulkheads: no penetrations, no collars              |
-| Lightening holes           | one per bay between girders, corner radius 150, face flange 60x6                       |
-| Tank top                   | manholes Ø500 every 2nd web bay, slot welds 20x70 above web rings between stiffeners   |
-| Slots                      | clearance 1 mm (tight, with a lug)                                                     |
-| Plate widths               | bottom/side 2000, deck 3000; butts midway between stations                             |
+| Part                     | Default                                                                                |
+| ------------------------ | -------------------------------------------------------------------------------------- |
+| Plating                  | bottom 8 (up to tank top + 0.15 D), side 6, deck 5, bulkheads 5 mm                     |
+| Web rings                | continuous, 5 mm, 250 mm deep, corner radius 500, face plate 120x12 above the tank top |
+| Double bottom            | tank top at 0.32 D, 7 mm, FB 90x8 under it every longitudinal spacing                  |
+| Floors                   | the web ring filled down to the shell below the tank top, intercostal at girders       |
+| Watertight floors        | 7 mm, every 4th web ring, closed; bottom longitudinals and girders end there           |
+| Girders                  | centre girder 8 mm, side girders 7 mm at ±0.155 B, up to the tank top                  |
+| Keel brackets            | 10 mm, both sides of the centre girder on every station without a web ring             |
+| Longitudinals            | bottom FB 120x12, side FB 80x8 (above tank top), deck T 50x4+18x4                      |
+| Deck girders and pillars | T 220x5+80x10 at ±0.14 B; tube pillars Ø102x6 every 2nd web ring                       |
+| Bulkheads                | side and deck longitudinals end at bulkheads: no penetrations, no collars              |
+| Lightening holes         | one per bay between girders, corner radius 150, face flange 60x6                       |
+| Tank top                 | manholes Ø500 every 2nd web bay, slot welds 20x70 above web rings between stiffeners   |
+| Slots                    | clearance 1 mm (tight, with a lug)                                                     |
+| Plate widths             | bottom/side 2000, deck 3000; butts midway between stations                             |
 
 New member kinds:
 

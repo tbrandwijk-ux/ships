@@ -431,6 +431,14 @@ export interface GeneratorParams {
   bulkhead_thickness_mm: number | null;
   centre_girder_thickness_mm: number | null;
   /**
+   * Overlap of a collar plate onto the bulkhead around the slot. None = 3x the collar thickness, at most 50 mm (IACS CSR Pt 1 Ch 12 Sec 3 4.1.3, ADR 043).
+   */
+  collar_lap_mm: number | null;
+  /**
+   * Collar plate thickness. None = the bulkhead's own thickness (ASSUMPTION, common yard practice, ADR 043).
+   */
+  collar_thickness_mm: number | null;
+  /**
    * Watertight bulkheads get a slot with a collar plate where a longitudinal passes through (ADR 042). Off = the longitudinal is cut at the bulkhead.
    */
   collars: boolean;

@@ -117,6 +117,8 @@ def detail(plans: list[MemberPlan], params: GeneratorParams) -> list[MemberPlan]
                 p,
                 slots=slots,
                 collar=collar,
+                collar_lap_mm=params.collar_lap_mm if collar else None,
+                collar_thickness_mm=params.collar_thickness_mm if collar else None,
                 drains=drains,
                 drain_radius_mm=params.drain_hole_radius_mm or None,
                 scallops=scallops,

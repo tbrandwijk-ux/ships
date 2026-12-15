@@ -55,6 +55,14 @@ Before that: live structure with incremental meshes (ADR 016), deckhouse structu
 multi-select, live dimensions, range copy, click-to-add (ADR 030 to 039), detailing and
 production (ADR 040, 041).
 
+Latest: the **aluminium longitudinal style** ([ADR 044](docs/adr/044-aluminium-longitudinal-style.md)):
+Setup → "Aluminium yacht" gives web rings every 1200 mm, a double bottom with tank top,
+watertight floors, girders with keel brackets, deck girders, pillars and the reference
+detailing (R35, flanged lightening holes, manholes, slot welds). It is calibrated on a
+reference construction from Thomas that **must stay private**: never commit it or anything
+made from it; `scripts/compare_reference.py` reads it from a local path. The section view
+now uses a thin slab with caps and cut outlines ([ADR 045](docs/adr/045-section-view-slab-caps-outline.md)).
+
 Thomas currently **tests locally on his Mac**. The online demo on Fly.io is paused: the
 account is a trial and too small for full generation (see ADR 028 and draft PR 33).
 
@@ -115,7 +123,7 @@ Key ideas, each with its ADR:
 - **Members are real solids** with thickness, not surfaces (010). The thickness side follows
   fixed rules, with transverse members towards the turning frame.
 - **Live structure** (016): only changed members are rebuilt and sent (`mesh_key`). When you
-  change member geometry, bump `MEMBER_CACHE_VERSION` (now 7).
+  change member geometry, bump `MEMBER_CACHE_VERSION` (now 9).
 - **Background generation** with progress polling (028).
 
 The ADR index is the folder [docs/adr](docs/adr); numbers are in order of decision. ADR 012
@@ -161,6 +169,8 @@ is superseded, ADR 029 lives only in draft PR 33.
   generator) is needed before the online demo is useful again.
 - **Speed**: full generation of the superyacht is about 45 s on 4 cores; worth profiling.
 - **Dataset**: AI-driven generation (iteration 6) waits for Thomas's structure dataset.
+- **Aluminium style follow-ups** (ADR 044): longitudinals normal to the shell along the
+  girth, margin plate, tripping plates, oval holes in deck webs, end brackets at bulkheads.
 - **Flaky test**: `test_midship_geometry_matches_hand_values` failed once and passed on
   rerun; not yet investigated.
 - **Restyle**: the older inspector cards (GridCard, StructureCard, MemberCard, PlaceTool)

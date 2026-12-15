@@ -519,7 +519,20 @@ def _shell_z(points: list[tuple[float, float]], y: float) -> float | None:
     return best
 
 
-COLLAR_LAP_MM = 40.0  # ASSUMPTION: collar plate laps this far around the slot
+# Collar overlap onto the bulkhead (ADR 043): IACS CSR Pt 1 Ch 12 Sec 3 4.1.3, "for lugs
+# and collars ... the overlap should be at least three times the lug thickness, need not be
+# greater than 50 mm".
+COLLAR_LAP_FACTOR = 3.0
+COLLAR_LAP_MAX_MM = 50.0
+
+
+def collar_lap(thickness_mm: float, lap_mm: float | None = None) -> float:
+    """Overlap of a collar plate of this thickness: the set value, else min(3 t, 50 mm)."""
+    if lap_mm:
+        return lap_mm
+    return min(COLLAR_LAP_FACTOR * thickness_mm, COLLAR_LAP_MAX_MM)
+
+
 Mark = tuple[str, float, float, float]
 
 
@@ -589,7 +602,9 @@ def _details(face: Face, p: MemberPlan) -> _Details:
                 ctr = bb.center()
                 out.marks.append(("slot", ctr.X, ctr.Y, ctr.Z))
                 if p.collar:
-                    out.collars += _collar(face, s_axis, x, bb)
+                    t = p.collar_thickness_mm or p.thickness_mm or 10.0
+                    lap = collar_lap(t, p.collar_lap_mm)
+                    out.collars += _collar(face, s_axis, x, bb, lap)
                     out.marks.append(("collar", ctr.X, ctr.Y, ctr.Z))
     holes = [("drain", y, p.drain_radius_mm) for y in p.drains] + [
         ("scallop", y, p.scallop_radius_mm) for y in p.scallops
@@ -674,11 +689,11 @@ def _pillar(solid: Shape, p: MemberPlan) -> Shape | None:
     return tube
 
 
-def _collar(section: Face, s_axis: str, x: float, slot: BoundBox) -> list[Face]:
-    """Collar plate around a slot in an x-plane member (ADR 042): the slot's box widened by
-    COLLAR_LAP_MM, less the profile's own footprint (the slot without its clearances),
-    clipped to the section. ASSUMPTION: a lapped collar of the member's thickness."""
-    lap = COLLAR_LAP_MM
+def _collar(section: Face, s_axis: str, x: float, slot: BoundBox, lap: float) -> list[Face]:
+    """Collar plate around a slot in an x-plane member (ADR 042, ADR 043): the slot's box
+    widened by the lap, less the profile's own footprint (the slot without its clearances),
+    clipped to the section. The plate laps on the member's face; its thickness is set by
+    member_shape (collar_thickness_mm, else the member's own)."""
     if s_axis == "y":
         u0, u1, v0, v1 = slot.min.Y, slot.max.Y, slot.min.Z, slot.max.Z
     else:
@@ -806,7 +821,7 @@ def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape, list[Mark]]
             web = web - Compound(d.cutouts)
         if d and d.collars and layer.web and id(f) not in collared:
             collared.add(id(f))
-            t = layer.hi - layer.lo
+            t = p.collar_thickness_mm or (layer.hi - layer.lo)
             parts += [_slab(c, normal, layer.hi, layer.hi + t) for c in d.collars]
         if layer.web and p.hole_diameter_mm:
             web = Compound([_with_holes(f, p, normal) for f in web.faces()])

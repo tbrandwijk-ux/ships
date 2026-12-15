@@ -340,6 +340,22 @@ export function DetailPanel({
           disabled={busy}
           onChange={(v) => onParams({ collars: v })}
         />
+        {p.collars && (
+          <>
+            <NumberField
+              label="Collar lap (empty = 3t, max 50)"
+              value={p.collar_lap_mm ?? null}
+              disabled={busy}
+              onCommit={(v) => onParams({ collar_lap_mm: v || null })}
+            />
+            <NumberField
+              label="Collar thickness (empty = bulkhead)"
+              value={p.collar_thickness_mm ?? null}
+              disabled={busy}
+              onCommit={(v) => onParams({ collar_thickness_mm: v || null })}
+            />
+          </>
+        )}
         <NumberField
           label="Drain hole radius"
           value={p.drain_hole_radius_mm}
