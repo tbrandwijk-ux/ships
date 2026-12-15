@@ -39,6 +39,7 @@ from build123d import (
     Wire,
     extrude,
 )
+from keel_schema import MemberKind
 from numpy.typing import NDArray
 from OCP.BRepAlgoAPI import BRepAlgoAPI_Section
 from OCP.GeomAbs import GeomAbs_C2
@@ -241,7 +242,50 @@ def _layers(face: Face, p: MemberPlan) -> list[_Layer]:
     )
     if web is None:
         return []
-    return [_Layer(web, *_interval(p.side, p.thickness_mm or 10.0), True)]
+    lo, hi = _interval(p.side, p.thickness_mm or 10.0)
+    out = [_Layer(web, lo, hi, True)]
+    if p.ring_depth_mm is not None and p.fill_below_z is not None:
+        # Aluminium style (ADR 044): the ring is a full floor plate below the tank top.
+        bb = face.bounding_box()
+        below = face & _box(bb.min.X - 1, bb.max.X + 1, -_BIG, _BIG, -_BIG, p.fill_below_z)
+        try:
+            fused = web.fuse(*below.faces()).clean() if below.faces() else web
+            merged = list(fused.faces())
+        except Exception:
+            merged = [web, *below.faces()]
+        out = [_Layer(f, lo, hi, True) for f in merged]
+    if p.ring_depth_mm is not None and p.flange is not None:
+        fl = _face_plate(off, start + p.ring_depth_mm, p.flange[1], p.corner_radius_mm)
+        if fl is not None:
+            if p.flange_above_z is not None:
+                bb = fl.bounding_box()
+                fl_faces = list(
+                    (
+                        fl & _box(bb.min.X - 1, bb.max.X + 1, -_BIG, _BIG, p.flange_above_z, _BIG)
+                    ).faces()
+                )
+            else:
+                fl_faces = [fl]
+            out += [_Layer(f, *_interval(0, p.flange[0], (lo + hi) / 2), False) for f in fl_faces]
+    return out
+
+
+def _face_plate(off: _Offsets, end: float, t: float, radius: float | None) -> Face | None:
+    """Strip of thickness t (in the plane) just inside a ring's free edge at depth ``end``:
+    the face plate, extruded across the web by its width (ADR 044)."""
+    try:
+        if radius:
+            inner = off.rounded(end, radius)
+        else:
+            at = off.at(end)
+            inner = at[0] if at is not None else None
+        if inner is None:
+            return None
+        outer = inner.offset_2d(t, kind=Kind.ARC)
+        return Face(outer, [inner])
+    except Exception:
+        log.debug("face plate failed")
+        return None
 
 
 def _polygonised(wire: Wire, step_mm: float = 150.0) -> Wire:
@@ -538,12 +582,12 @@ def _details(face: Face, p: MemberPlan) -> _Details:
     x = face.center().X
     if p.slots:
         off = _offsets(face)
-        for s_axis, c, hw, depth in p.slots:
+        for s_axis, c, hw, depth, z_lo, z_hi in p.slots:
             band = off.band(0.0, depth)
             if band is None:
                 continue
             box = (
-                _box(x - 1, x + 1, c - hw, c + hw, -_BIG, _BIG)
+                _box(x - 1, x + 1, c - hw, c + hw, z_lo, z_hi)
                 if s_axis == "y"
                 else _box(x - 1, x + 1, -_BIG, _BIG, c - hw, c + hw)
             )
@@ -575,8 +619,74 @@ def _details(face: Face, p: MemberPlan) -> _Details:
     for u, v, w, h, r in p.cutouts:
         out.cutouts.append(_plane_rect(axis, pos, u - w / 2, u + w / 2, v - h / 2, v + h / 2, r))
         at = (pos, u, v) if axis == "x" else (u, pos, v) if axis == "y" else (u, v, pos)
-        out.marks.append(("cutout", at[0], at[1], at[2]))
+        kind = "cutout"
+        if p.kind is MemberKind.TANK_TOP:
+            kind = "manhole" if min(w, h) >= 300 else "slot_weld"
+        elif p.kind is MemberKind.BRACKET and p.id.startswith("keelbkt:"):
+            continue  # the shape of the bracket, not a detail
+        out.marks.append((kind, at[0], at[1], at[2]))
     return out
+
+
+def _floor_holes(section: Face, p: MemberPlan) -> list[Face]:
+    """Lightening holes in the floor part of a web frame (ADR 044): the floor region clear
+    of the shell (bottom longitudinals), the tank top and the girders, each piece rounded
+    with the corner radius. Small pieces get no hole."""
+    if p.floor_holes is None or p.fill_below_z is None:
+        return []
+    r, _fw, _ft, shell_gap, girder_gap = p.floor_holes
+    inner = _offsets(section).at(shell_gap)
+    if inner is None:
+        return []
+    x = section.center().X
+    region: Shape = Face(inner[0]) & _box(
+        x - 1, x + 1, -_BIG, _BIG, -_BIG, p.fill_below_z - shell_gap
+    )
+    for g in p.hole_girders:
+        region = region - _box(x - 1, x + 1, g - girder_gap, g + girder_gap, -_BIG, _BIG)
+    holes: list[Face] = []
+    for piece in region.faces():
+        try:
+            shrunk = piece.outer_wire().offset_2d(-r, kind=Kind.INTERSECTION)
+            if Face(shrunk).area <= 0:
+                continue
+            hole = Face(shrunk.offset_2d(r, kind=Kind.ARC))
+        except Exception:
+            continue
+        if hole.area > (1.5 * r) ** 2:
+            holes.append(hole)
+    return holes
+
+
+def _hole_flanges(holes: list[Face], width: float, t: float) -> list[Face]:
+    """A strip of thickness t around each hole edge, to extrude across the web by width."""
+    out: list[Face] = []
+    for h in holes:
+        try:
+            w = h.outer_wire()
+            out.append(Face(w.offset_2d(t, kind=Kind.ARC), [w]))
+        except Exception:
+            log.debug("hole flange failed")
+    return out
+
+
+def _pillar(solid: Shape, p: MemberPlan) -> Shape | None:
+    """A tube from the tank top up to the underside of the deck girder (ADR 044)."""
+    assert p.pillar is not None and p.plane is not None
+    y, d, wall, z0, gap = p.pillar
+    x = p.plane.position_mm
+    top: float | None = None
+    for f in _sections(solid, "x", x):
+        cut = f & _box(x - 1, x + 1, y - 1, y + 1, -_BIG, _BIG)
+        if cut.faces():
+            z = cut.bounding_box().max.Z
+            top = z if top is None else max(top, z)
+    if top is None or top - gap <= z0 + 100:
+        return None
+    h = top - gap - z0
+    base = Plane(origin=(x, y, z0), z_dir=(0, 0, 1))
+    tube = Solid.make_cylinder(d / 2, h, base) - Solid.make_cylinder(d / 2 - wall, h, base)
+    return tube
 
 
 def _collar(section: Face, s_axis: str, x: float, slot: BoundBox, lap: float) -> list[Face]:
@@ -666,6 +776,11 @@ def _with_holes(layer_face: Face, p: MemberPlan, normal: Vector) -> Shape:
 def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape, list[Mark]] | None:
     """(moulded area, member solid, detail marks) or None when the plane misses the shell."""
     assert p.plane is not None
+    if p.pillar is not None:
+        tube = _pillar(solid, p)
+        if tube is None:
+            return None
+        return 0.0, tube, []
     faces = _sections(solid, p.plane.axis.value, p.plane.position_mm)
     if not faces:
         return None
@@ -684,8 +799,18 @@ def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape, list[Mark]]
     if p.slots or p.drains or p.scallops or p.cutouts:
         for f in faces:
             details[id(f)] = _details(f, p)
+    holes: dict[int, list[Face]] = {}
+    if p.floor_holes is not None:
+        for f in faces:
+            holes[id(f)] = _floor_holes(f, p)
+            for h in holes[id(f)]:
+                c = h.center()
+                details.setdefault(id(f), _Details([], [], [])).marks.append(
+                    ("lightening", c.X, c.Y, c.Z)
+                )
     marks = [m for d in details.values() for m in d.marks]
     collared: set[int] = set()
+    flanged: set[int] = set()
     for f, layer in layers:
         # Clip the planar face, then extrude: far cheaper than clipping solids.
         web = _cut(_clip(layer.face, p), p)
@@ -700,6 +825,14 @@ def member_shape(solid: Shape, p: MemberPlan) -> tuple[float, Shape, list[Mark]]
             parts += [_slab(c, normal, layer.hi, layer.hi + t) for c in d.collars]
         if layer.web and p.hole_diameter_mm:
             web = Compound([_with_holes(f, p, normal) for f in web.faces()])
+        hs = holes.get(id(f))
+        if hs and layer.web:
+            web = web - Compound(hs)
+            if p.floor_holes and p.floor_holes[1] and id(f) not in flanged:
+                flanged.add(id(f))
+                _r, fw, ft, _s, _g = p.floor_holes
+                lo, hi = _interval(0, fw, (layer.lo + layer.hi) / 2)
+                parts += [_slab(c, normal, lo, hi) for c in _hole_flanges(hs, fw, ft)]
         for clipped in web.faces():
             if layer.web:
                 area += clipped.area

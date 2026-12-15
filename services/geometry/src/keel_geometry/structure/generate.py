@@ -15,7 +15,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 
 import numpy as np
-from build123d import Face, Shape, Solid, export_brep, import_brep
+from build123d import Face, Keep, Plane, Shape, Solid, export_brep, import_brep
 from keel_schema import (
     Cutout,
     DetailKind,
@@ -59,6 +59,8 @@ PALETTE: dict[MemberKind, tuple[float, float, float, float]] = {
     MemberKind.STIFFENER: (0.20, 0.55, 0.60, 1.0),
     MemberKind.FLOOR: (0.36, 0.50, 0.66, 1.0),
     MemberKind.BRACKET: (0.93, 0.76, 0.25, 1.0),
+    MemberKind.TANK_TOP: (0.62, 0.55, 0.42, 1.0),
+    MemberKind.PILLAR: (0.45, 0.47, 0.50, 1.0),
 }
 KINDS = list(PALETTE)
 
@@ -126,12 +128,18 @@ def geom_key(shell_id: str, p: MemberPlan) -> GeomKey:
         p.collar_lap_mm,
         p.collar_thickness_mm,
         p.cutouts,
+        p.fill_below_z,
+        p.flange,
+        p.flange_above_z,
+        p.floor_holes,
+        p.hole_girders,
+        p.pillar,
     )
 
 
 _CACHE_SIZE = 5000
 # Bump when member geometry code changes, so cached meshes on disk are rebuilt.
-MEMBER_CACHE_VERSION = "8"
+MEMBER_CACHE_VERSION = "9"
 
 
 def mesh_key(key: GeomKey) -> str:
@@ -327,6 +335,32 @@ def _plate_faces(shape: Shape, shell: Shell) -> dict[ShellPartKind, list[Face]]:
     return out
 
 
+def _split_at_z(faces: list[Face], z: float) -> tuple[list[Face], list[Face]]:
+    """Faces below and above the height z (ADR 044: bottom and side plating). A face that
+    straddles z is split; if the split fails it goes by its centre."""
+    below: list[Face] = []
+    above: list[Face] = []
+    for f in faces:
+        bb = f.bounding_box()
+        if z + 1 >= bb.max.Z:
+            below.append(f)
+            continue
+        if z - 1 <= bb.min.Z:
+            above.append(f)
+            continue
+        try:
+            plane = Plane.XY.offset(z)
+            lo = [g for g in f.split(plane, keep=Keep.BOTTOM).faces() if g.area > 1]
+            hi = [g for g in f.split(plane, keep=Keep.TOP).faces() if g.area > 1]
+            if not lo or not hi:
+                raise ValueError("empty split")
+            below += lo
+            above += hi
+        except Exception:
+            (below if z > f.center().Z else above).append(f)
+    return below, above
+
+
 def generate(
     shell: Shell,
     shape: Shape,
@@ -371,18 +405,46 @@ def generate(
     members: list[Member] = []
     nodes: list[Node] = []
     faces = _plate_faces(shape, shell)
+    hull_faces = faces[ShellPartKind.HULL]
+    bottom_faces: list[Face] = []
+    z_b = resolved.bottom_to_z_mm
+    if (
+        z_b is not None
+        and resolved.bottom_thickness_mm
+        and resolved.bottom_thickness_mm != resolved.shell_thickness_mm
+    ):
+        bottom_faces, hull_faces = _split_at_z(hull_faces, z_b)
     plate_specs = [
-        (ShellPartKind.HULL, MemberKind.SHELL_PLATE, "Shell plating", resolved.shell_thickness_mm),
-        (ShellPartKind.DECK, MemberKind.DECK_PLATE, "Deck plating", resolved.deck_thickness_mm),
+        (
+            "plate:bottom",
+            bottom_faces,
+            MemberKind.SHELL_PLATE,
+            "Bottom plating",
+            resolved.bottom_thickness_mm,
+        ),
+        (
+            "plate:hull",
+            hull_faces,
+            MemberKind.SHELL_PLATE,
+            "Shell plating",
+            resolved.shell_thickness_mm,
+        ),
+        (
+            "plate:deck",
+            faces[ShellPartKind.DECK],
+            MemberKind.DECK_PLATE,
+            "Deck plating",
+            resolved.deck_thickness_mm,
+        ),
     ]
     sign = 1.0 if resolved.plating_side is PlatingSide.OUTSIDE else -1.0
-    for part, kind, name, t in plate_specs:
-        if not faces[part]:
+    for pid, part_faces, kind, name, t in plate_specs:
+        if not part_faces:
             continue
-        key: GeomKey = (shell.id, f"plate:{part.value}", t, sign)
+        key: GeomKey = (shell.id, pid, t, sign, z_b if pid != "plate:deck" else None)
         g = _lookup(cache_dir, key)
         if g is None:
-            g = geometry.thicken_faces(faces[part], f"plate:{part.value}", sign * (t or 10.0))
+            g = geometry.thicken_faces(part_faces, pid, sign * (t or 10.0))
             _remember(key, g)
             _save(cache_dir, key, g)
         if g.mesh_only:

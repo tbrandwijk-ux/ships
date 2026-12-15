@@ -197,6 +197,13 @@ class StructuralSystem(StrEnum):
     LONGITUDINAL = "longitudinal"  # longitudinals, web frames every n, no ordinary frames
 
 
+class StructureStyle(StrEnum):
+    """Set of defaults the generator follows (ADR 044)."""
+
+    CLASSIC = "classic"  # steel practice: frames with brackets, floors on every frame
+    ALUMINIUM_LONGITUDINAL = "aluminium_longitudinal"  # aluminium yacht practice (ADR 044)
+
+
 class ConnectionType(StrEnum):
     """How an ordinary frame joins the deck beam (deck joint) or the floor (bottom joint),
     ADR 022."""
@@ -251,6 +258,8 @@ class MemberKind(StrEnum):
     STIFFENER = "stiffener"  # deckhouse wall stiffener
     FLOOR = "floor"  # plate floor: bottom part of a frame ring, up to the tank top (ADR 022)
     BRACKET = "bracket"  # knee plate joining two members, e.g. frame to deck beam (ADR 022)
+    TANK_TOP = "tank_top"  # inner bottom plating of the double bottom (ADR 044)
+    PILLAR = "pillar"  # tube pillar between tank top and a deck girder (ADR 044)
 
 
 class PlaneAxis(StrEnum):
@@ -274,6 +283,9 @@ class DetailKind(StrEnum):
     SCALLOP = "scallop"  # weld scallop at the shell
     DRAIN = "drain"  # drain hole at the shell
     CUTOUT = "cutout"  # cut-out sketched by hand on the member's plane
+    LIGHTENING = "lightening"  # flanged lightening hole in a floor (ADR 044)
+    MANHOLE = "manhole"  # manhole in the tank top (ADR 044)
+    SLOT_WELD = "slot_weld"  # slot weld in the tank top above a floor (ADR 044)
 
 
 class DetailMark(_Model):
@@ -368,6 +380,11 @@ class GeneratorParams(_Model):
     """
 
     material: Material = Material.STEEL
+    style: StructureStyle | None = Field(
+        default=None,
+        description="Set of defaults (ADR 044). None = aluminium with longitudinal framing in "
+        "every zone gives 'aluminium_longitudinal', anything else 'classic'.",
+    )
     systems: dict[str, StructuralSystem] = Field(
         default_factory=dict, description="Structural system per zone id; missing = default."
     )
@@ -379,10 +396,64 @@ class GeneratorParams(_Model):
     girder_height_mm: float | None = Field(default=None, gt=0)
     web_frame_height_mm: float | None = Field(default=None, gt=0)
     frame_profile: str | None = Field(default=None, description="Catalogue designation.")
-    longitudinal_profile: str | None = None
-    shell_thickness_mm: float | None = Field(default=None, gt=0)
+    longitudinal_profile: str | None = Field(
+        default=None, description="Side longitudinals; also bottom and deck unless set."
+    )
+    bottom_longitudinal_profile: str | None = None
+    deck_longitudinal_profile: str | None = None
+    shell_thickness_mm: float | None = Field(
+        default=None, gt=0, description="Side shell; also the bottom unless that is set."
+    )
+    bottom_thickness_mm: float | None = Field(
+        default=None, gt=0, description="Bottom and bilge plating, up to bottom_to_z_mm."
+    )
+    bottom_to_z_mm: float | None = Field(
+        default=None, description="Height up to which the shell gets the bottom thickness."
+    )
     deck_thickness_mm: float | None = Field(default=None, gt=0)
     bulkhead_thickness_mm: float | None = Field(default=None, gt=0)
+    web_frame_thickness_mm: float | None = Field(
+        default=None, gt=0, description="Web frames (rings). None = bulkhead thickness."
+    )
+    web_flange_width_mm: float | None = Field(
+        default=None, ge=0, description="Face plate on the free edge of web frames; 0 = none."
+    )
+    web_flange_thickness_mm: float | None = Field(default=None, gt=0)
+    web_corner_radius_mm: float | None = Field(
+        default=None, ge=0, description="Radius of the inner corners of web frame rings."
+    )
+    # Double bottom (ADR 044).
+    tank_top_z_mm: float | None = Field(
+        default=None,
+        description="Height of the tank top (inner bottom). None = the style's default; the "
+        "classic style has no tank top plate.",
+    )
+    tank_top_thickness_mm: float | None = Field(default=None, gt=0)
+    tank_top_longitudinal_profile: str | None = Field(
+        default=None, description="Flat bars under the tank top. Empty string = none."
+    )
+    watertight_floor_every: int | None = Field(
+        default=None,
+        ge=0,
+        description="A watertight floor every n web frames (tank boundaries); 0 = none.",
+    )
+    watertight_floor_thickness_mm: float | None = Field(default=None, gt=0)
+    girder_thickness_mm: float | None = Field(default=None, gt=0, description="Side girders.")
+    centre_girder_thickness_mm: float | None = Field(default=None, gt=0)
+    keel_brackets: bool | None = Field(
+        default=None, description="Brackets on both sides of the centre girder between webs."
+    )
+    keel_bracket_thickness_mm: float | None = Field(default=None, gt=0)
+    # Deck girders and pillars (ADR 044).
+    deck_girder_y_mm: list[float] | None = Field(
+        default=None, description="Longitudinal deck girders; empty list = none."
+    )
+    deck_girder_profile: str | None = None
+    pillar_every: int | None = Field(
+        default=None, ge=0, description="A pillar under each deck girder every n web frames."
+    )
+    pillar_diameter_mm: float | None = Field(default=None, gt=0)
+    pillar_wall_mm: float | None = Field(default=None, gt=0)
     plating_side: PlatingSide = PlatingSide.INSIDE
     turning_frame: int | None = Field(
         default=None,
@@ -419,6 +490,21 @@ class GeneratorParams(_Model):
     scallop_radius_mm: float = Field(
         default=35.0, ge=0, description="Weld scallops in floors where a girder meets the shell."
     )
+    slot_clearance_mm: float | None = Field(
+        default=None, ge=0, description="Slot clearance per side of a passing longitudinal."
+    )
+    floor_holes: bool | None = Field(
+        default=None,
+        description="Lightening holes between girders in the floors of web frames (ADR 044).",
+    )
+    floor_hole_radius_mm: float | None = Field(default=None, ge=0)
+    hole_flange_width_mm: float | None = Field(
+        default=None, ge=0, description="Flange around floor lightening holes; 0 = none."
+    )
+    hole_flange_thickness_mm: float | None = Field(default=None, gt=0)
+    tank_top_details: bool | None = Field(
+        default=None, description="Manholes and slot welds in the tank top (ADR 044)."
+    )
     collars: bool = Field(
         default=False,
         description="Watertight bulkheads get a slot with a collar plate where a longitudinal "
@@ -439,6 +525,9 @@ class GeneratorParams(_Model):
     # Production (ADR 041). ASSUMPTION: common mill plate and block sizes, editable.
     plate_length_mm: float = Field(default=6000.0, ge=1000, description="Longest plate.")
     plate_width_mm: float = Field(default=2000.0, ge=500, description="Widest plate (strake).")
+    deck_plate_width_mm: float | None = Field(
+        default=None, ge=500, description="Widest deck plate. None = the style's default."
+    )
     block_length_mm: float = Field(default=12000.0, ge=2000, description="Longest block.")
     split_oversize: bool = Field(
         default=False,

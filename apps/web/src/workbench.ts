@@ -156,6 +156,24 @@ export const DETAIL_KINDS: { kind: DetailKind; label: string; color: string; rul
     rule: 'Lowest point of floors and frames at the shell.',
   },
   {
+    kind: 'lightening',
+    label: 'Lightening holes',
+    color: '#e05fd0',
+    rule: 'One per bay between girders in web-ring floors, with a face flange (aluminium style).',
+  },
+  {
+    kind: 'manhole',
+    label: 'Manholes',
+    color: '#ffd84d',
+    rule: 'Tank top, every second web bay between the girders (aluminium style).',
+  },
+  {
+    kind: 'slot_weld',
+    label: 'Slot welds',
+    color: '#9aa4b2',
+    rule: 'Tank top over each web ring, between the stiffeners below (aluminium style).',
+  },
+  {
     kind: 'cutout',
     label: 'Cut-outs',
     color: '#ff6b5f',
@@ -165,7 +183,16 @@ export const DETAIL_KINDS: { kind: DetailKind; label: string; color: string; rul
 
 /** Detail count per kind over the given members. */
 export function detailCounts(members: Member[]): Record<DetailKind, number> {
-  const out: Record<DetailKind, number> = { slot: 0, collar: 0, scallop: 0, drain: 0, cutout: 0 };
+  const out: Record<DetailKind, number> = {
+    slot: 0,
+    collar: 0,
+    scallop: 0,
+    drain: 0,
+    lightening: 0,
+    manhole: 0,
+    slot_weld: 0,
+    cutout: 0,
+  };
   for (const m of members) for (const d of m.marks ?? []) out[d.kind] += 1;
   return out;
 }

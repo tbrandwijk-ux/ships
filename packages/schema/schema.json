@@ -704,7 +704,10 @@
         "collar",
         "scallop",
         "drain",
-        "cutout"
+        "cutout",
+        "lightening",
+        "manhole",
+        "slot_weld"
       ],
       "title": "DetailKind",
       "type": "string"
@@ -787,6 +790,42 @@
           "$ref": "#/$defs/ConnectionType",
           "default": "bracket"
         },
+        "bottom_longitudinal_profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "bottom_thickness_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Bottom and bilge plating, up to bottom_to_z_mm."
+        },
+        "bottom_to_z_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Height up to which the shell gets the bottom thickness."
+        },
         "bracket_arm_factor": {
           "default": 2.5,
           "description": "Bracket arm length as a multiple of the frame profile height. Rule minimum is 2x (ICS large yachts 612.3); 2.5x is our ASSUMPTION.",
@@ -809,6 +848,18 @@
           "default": null
         },
         "bulkhead_thickness_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "centre_girder_thickness_mm": {
           "anyOf": [
             {
               "exclusiveMinimum": 0,
@@ -861,6 +912,56 @@
           "$ref": "#/$defs/ConnectionType",
           "default": "bracket"
         },
+        "deck_girder_profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "deck_girder_y_mm": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Longitudinal deck girders; empty list = none."
+        },
+        "deck_longitudinal_profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "deck_plate_width_mm": {
+          "anyOf": [
+            {
+              "minimum": 500,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Widest deck plate. None = the style's default."
+        },
         "deck_thickness_mm": {
           "anyOf": [
             {
@@ -891,6 +992,30 @@
           ],
           "default": null,
           "description": "Height of the plate floors. None = girder height."
+        },
+        "floor_hole_radius_mm": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "floor_holes": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Lightening holes between girders in the floors of web frames (ADR 044)."
         },
         "floor_thickness_mm": {
           "anyOf": [
@@ -928,6 +1053,19 @@
           ],
           "default": null
         },
+        "girder_thickness_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Side girders."
+        },
         "girder_y_mm": {
           "anyOf": [
             {
@@ -943,6 +1081,55 @@
           "default": null,
           "description": "Bottom girders incl. centre girder (y = 0)."
         },
+        "hole_flange_thickness_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "hole_flange_width_mm": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Flange around floor lightening holes; 0 = none."
+        },
+        "keel_bracket_thickness_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "keel_brackets": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Brackets on both sides of the centre girder between webs."
+        },
         "longitudinal_profile": {
           "anyOf": [
             {
@@ -952,11 +1139,49 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Side longitudinals; also bottom and deck unless set."
         },
         "material": {
           "$ref": "#/$defs/Material",
           "default": "steel"
+        },
+        "pillar_diameter_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "pillar_every": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A pillar under each deck girder every n web frames."
+        },
+        "pillar_wall_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "plate_length_mm": {
           "default": 6000.0,
@@ -990,7 +1215,21 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "description": "Side shell; also the bottom unless that is set."
+        },
+        "slot_clearance_mm": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Slot clearance per side of a passing longitudinal."
         },
         "slots": {
           "default": true,
@@ -1001,6 +1240,18 @@
           "default": false,
           "description": "Split plates wider than the plate width into equal strips (ADR 042).",
           "type": "boolean"
+        },
+        "style": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StructureStyle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Set of defaults (ADR 044). None = aluminium with longitudinal framing in every zone gives 'aluminium_longitudinal', anything else 'classic'."
         },
         "superstructure_material": {
           "anyOf": [
@@ -1021,6 +1272,54 @@
           "description": "Structural system per zone id; missing = default.",
           "type": "object"
         },
+        "tank_top_details": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Manholes and slot welds in the tank top (ADR 044)."
+        },
+        "tank_top_longitudinal_profile": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Flat bars under the tank top. Empty string = none."
+        },
+        "tank_top_thickness_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "tank_top_z_mm": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Height of the tank top (inner bottom). None = the style's default; the classic style has no tank top plate."
+        },
         "turning_frame": {
           "anyOf": [
             {
@@ -1032,6 +1331,69 @@
           ],
           "default": null,
           "description": "Keerspant: transverse members take their thickness towards this frame, members on it are centred. None = the frame at the widest section of the hull."
+        },
+        "watertight_floor_every": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A watertight floor every n web frames (tank boundaries); 0 = none."
+        },
+        "watertight_floor_thickness_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "web_corner_radius_mm": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Radius of the inner corners of web frame rings."
+        },
+        "web_flange_thickness_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "web_flange_width_mm": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Face plate on the free edge of web frames; 0 = none."
         },
         "web_frame_every": {
           "default": 4,
@@ -1050,10 +1412,24 @@
             }
           ],
           "default": null
+        },
+        "web_frame_thickness_mm": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Web frames (rings). None = bulkhead thickness."
         }
       },
       "required": [
         "material",
+        "style",
         "systems",
         "web_frame_every",
         "bulkhead_frames",
@@ -1062,9 +1438,31 @@
         "web_frame_height_mm",
         "frame_profile",
         "longitudinal_profile",
+        "bottom_longitudinal_profile",
+        "deck_longitudinal_profile",
         "shell_thickness_mm",
+        "bottom_thickness_mm",
+        "bottom_to_z_mm",
         "deck_thickness_mm",
         "bulkhead_thickness_mm",
+        "web_frame_thickness_mm",
+        "web_flange_width_mm",
+        "web_flange_thickness_mm",
+        "web_corner_radius_mm",
+        "tank_top_z_mm",
+        "tank_top_thickness_mm",
+        "tank_top_longitudinal_profile",
+        "watertight_floor_every",
+        "watertight_floor_thickness_mm",
+        "girder_thickness_mm",
+        "centre_girder_thickness_mm",
+        "keel_brackets",
+        "keel_bracket_thickness_mm",
+        "deck_girder_y_mm",
+        "deck_girder_profile",
+        "pillar_every",
+        "pillar_diameter_mm",
+        "pillar_wall_mm",
         "plating_side",
         "turning_frame",
         "superstructure_material",
@@ -1077,11 +1475,18 @@
         "slots",
         "drain_hole_radius_mm",
         "scallop_radius_mm",
+        "slot_clearance_mm",
+        "floor_holes",
+        "floor_hole_radius_mm",
+        "hole_flange_width_mm",
+        "hole_flange_thickness_mm",
+        "tank_top_details",
         "collars",
         "collar_lap_mm",
         "collar_thickness_mm",
         "plate_length_mm",
         "plate_width_mm",
+        "deck_plate_width_mm",
         "block_length_mm",
         "split_oversize"
       ],
@@ -1600,7 +2005,9 @@
         "deck_beam",
         "stiffener",
         "floor",
-        "bracket"
+        "bracket",
+        "tank_top",
+        "pillar"
       ],
       "title": "MemberKind",
       "type": "string"
@@ -2793,6 +3200,15 @@
       "title": "StructureProgress",
       "type": "object"
     },
+    "StructureStyle": {
+      "description": "Set of defaults the generator follows (ADR 044).",
+      "enum": [
+        "classic",
+        "aluminium_longitudinal"
+      ],
+      "title": "StructureStyle",
+      "type": "string"
+    },
     "Vec3": {
       "additionalProperties": false,
       "properties": {
@@ -3105,6 +3521,9 @@
     },
     "StructureProgress": {
       "$ref": "#/$defs/StructureProgress"
+    },
+    "StructureStyle": {
+      "$ref": "#/$defs/StructureStyle"
     },
     "Vec3": {
       "$ref": "#/$defs/Vec3"

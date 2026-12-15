@@ -216,7 +216,7 @@ export function StructureSummary({ structure }: { structure: Structure }) {
       <Section title="Model">
         <div className="k-rows">
           <Row label="Members" value={s.members} />
-          <Row label="Steel weight" value={tonnes(s.weightT)} />
+          <Row label="Weight" value={tonnes(s.weightT)} />
         </div>
       </Section>
       {s.problems.length > 0 && (
@@ -245,6 +245,8 @@ export const KIND_LABEL: Record<string, string> = {
   web_frame: 'Web frames',
   longitudinal: 'Longitudinals',
   girder: 'Girders',
+  tank_top: 'Tank top',
+  pillar: 'Pillars',
   wall_plate: 'Wall plating',
   deck_beam: 'Deck beams',
   stiffener: 'Stiffeners',

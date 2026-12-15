@@ -235,13 +235,14 @@ def production(
             runs = _runs(lines, lambda p: p[2] <= z_b + 1.0) if axis == "y" else lines
             seams += [_flat(run) for run in runs]
     deck_seams = []
-    y = w / 2
-    while y < (bb.max.Y - bb.min.Y) / 2 - w / 3:
+    dw = params.deck_plate_width_mm or w  # deck strakes can be wider (ADR 044)
+    y = dw / 2
+    while y < (bb.max.Y - bb.min.Y) / 2 - dw / 3:
         deck_seams.append(y)
         for yy in (y, -y):
             for run in _section_lines(deck, "y", yy):
                 seams.append(_flat(run))
-        y += w
+        y += dw
     both = Compound([*hull_faces, *deck_faces])
     for x in plate_butts:
         if x in blk:
@@ -257,12 +258,15 @@ def production(
         *_plates(deck, "deck", edges, blocks, [("y", y) for y in deck_seams], 1e9),
     ]
     if params.split_oversize:
-        plates = split_wide(plates, params.plate_width_mm)
+        plates = [
+            *split_wide([p for p in plates if p.part == "shell"], w),
+            *split_wide([p for p in plates if p.part == "deck"], dw),
+        ]
     oversize = [
         p.id
         for p in plates
         if p.length_mm > params.plate_length_mm + 1
-        or (p.length_mm > 1000 and p.width_mm > params.plate_width_mm * WIDTH_TOLERANCE)
+        or (p.length_mm > 1000 and p.width_mm > (dw if p.part == "deck" else w) * WIDTH_TOLERANCE)
     ]
     return Production(
         shell_id=shell_id,

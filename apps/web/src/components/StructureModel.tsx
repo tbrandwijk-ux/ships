@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { MemberBox } from '../place';
+import { sectionOutline } from '../section';
 import { addEdges } from './Studio';
 
 const HIGHLIGHT = new THREE.Color('#2f6fe0');
@@ -13,7 +14,9 @@ const HOVER = new THREE.Color('#7fb0ff');
 /** Members a change to "all of this kind" reaches (ADR 030). */
 const MARKED = new THREE.Color('#f0883e');
 const UNCHECKED = '#b8c0c8';
-const CAP = '#2b3540';
+/** Section caps (ADR 045): the member colour pulled towards this, so cuts read as cuts. */
+const CAP = new THREE.Color('#1b232c');
+const OUTLINE = '#0b1016';
 
 export type Axis = 'x' | 'y' | 'z';
 
@@ -39,6 +42,7 @@ function prepare(mesh: THREE.Mesh) {
   m.userData.baseColor = m.color.clone();
   m.userData.transparent = m.transparent;
   m.userData.opacity = m.opacity;
+  m.userData.side = m.side;
   m.envMapIntensity = 0.6;
   // Push faces back a little so their edge lines draw cleanly on top.
   m.polygonOffset = true;
@@ -51,7 +55,7 @@ function prepare(mesh: THREE.Mesh) {
     mesh.geometry,
     // Pushed well back so it never beats a front face, only shows through the cut.
     new THREE.MeshBasicMaterial({
-      color: CAP,
+      color: m.color.clone().lerp(CAP, 0.45),
       side: THREE.BackSide,
       polygonOffset: true,
       polygonOffsetFactor: 8,
@@ -198,9 +202,24 @@ export function StructureModel({
       // In section everything is solid, so the cut shows real thickness.
       m.transparent = clip ? false : (m.userData.transparent as boolean);
       m.opacity = clip ? 1 : (m.userData.opacity as number);
+      // Members are closed solids: in section only their front faces draw, so the inside
+      // shows the cap colour where the plane cuts them (the glTF is double sided).
+      m.side = clip ? THREE.FrontSide : (m.userData.side as THREE.Side);
       m.depthWrite = !m.transparent;
       m.needsUpdate = true;
     });
+  }, [object, clip, version]);
+
+  // Section outline (ADR 045): where the front clip plane cuts each member, as lines.
+  const [outline, setOutline] = useState<THREE.BufferGeometry | null>(null);
+  useEffect(() => {
+    const front = clip?.[0];
+    if (!front || !group.current) return setOutline(null);
+    group.current.updateMatrixWorld(true);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(sectionOutline(object, front), 3));
+    setOutline(geo);
+    return () => geo.dispose();
   }, [object, clip, version]);
 
   useEffect(() => {
@@ -347,6 +366,11 @@ export function StructureModel({
           onPointerMissed={() => !onPick && onSelect(null)}
         />
       </group>
+      {outline && (
+        <lineSegments geometry={outline} renderOrder={2} raycast={() => null}>
+          <lineBasicMaterial color={OUTLINE} />
+        </lineSegments>
+      )}
       {anchor && dragMm != null && dragLabel && (
         <Html position={anchor} zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
           <div className="drag-label">{dragLabel(dragMm)}</div>
