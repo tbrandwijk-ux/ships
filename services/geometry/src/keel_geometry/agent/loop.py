@@ -116,14 +116,14 @@ def run_agent(
         stop_reason = response.stop_reason or "unknown"
         if stop_reason == "refusal":
             reply = (
-                "Het taalmodel heeft dit verzoek geweigerd. Er is niets aan het model "
-                "veranderd; probeer het anders te formuleren."
+                "The language model declined this request. Nothing in the model "
+                "changed; try wording it differently."
             )
             break
         messages.append({"role": "assistant", "content": response.content})
         calls = [b for b in response.content if getattr(b, "type", None) == "tool_use"]
         if stop_reason == "max_tokens":
-            reply = _text(response.content) or "Het antwoord werd te lang en is afgebroken."
+            reply = _text(response.content) or "The answer got too long and was cut off."
             break
         if stop_reason == "pause_turn":
             continue
@@ -144,14 +144,14 @@ def run_agent(
         messages.append({"role": "user", "content": results})
     else:
         reply = (
-            "Ik ben gestopt na te veel stappen. De bewerkingen tot nu toe staan in het "
-            "logboek en kunnen ongedaan gemaakt worden."
+            "I stopped after too many steps. The changes so far are in the history "
+            "and can be undone."
         )
 
     result = AgentReply(
         shell_id=shell_id,
         prompt=prompt,
-        reply=reply or "(geen antwoord)",
+        reply=reply or "(no answer)",
         operations=ctx.applied,
         steps=ctx.steps,
         questions=ctx.questions,

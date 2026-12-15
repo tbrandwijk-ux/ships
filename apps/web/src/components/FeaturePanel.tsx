@@ -1,12 +1,11 @@
 import type { Member, Shell } from '@keel/schema';
 import { useState, type MouseEvent } from 'react';
 import type { Feature } from '../features';
-import type { StepId } from '../guide';
 import { partGroups } from '../features';
 import { mainDimensions, metres } from '../format';
 import { Icon, type IconName } from './Icons';
 
-export type Node = StepId;
+export type Node = 'shell' | 'grid' | 'structure' | 'superstructure';
 
 /**
  * Left panel in the Onshape layout (ADR 018). Top: the feature list, i.e. the operation log
@@ -104,7 +103,7 @@ export function FeaturePanel({
     <div
       className="rollback"
       draggable
-      title="Terugrolbalk: sleep naar een feature om het model tot daar te tonen"
+      title="Rollback bar: drag to a feature to show the model up to there"
       onDragStart={(e) => e.dataTransfer.setData('text/plain', 'rollback')}
     >
       <span />
@@ -113,27 +112,22 @@ export function FeaturePanel({
   const after = features.filter((f) => f.seq > head);
 
   return (
-    <nav className="tree" aria-label="Features en onderdelen">
+    <nav className="tree" aria-label="History and parts">
       <section className="tree-section features">
         <div className="tree-heading row">
           <span>
-            Geschiedenis <span className="tree-count">{features.length}</span>
+            History <span className="tree-count">{features.length}</span>
           </span>
           {onClose && (
-            <button
-              className="tree-close"
-              aria-label="Paneel inklappen"
-              title="Inklappen"
-              onClick={onClose}
-            >
+            <button className="tree-close" aria-label="Close panel" title="Close" onClick={onClose}>
               <Icon name="close" size={13} />
             </button>
           )}
         </div>
-        {base('shell', 'hull', 'Romp', metres(d.length))}
-        {base('grid', 'grid', 'Raster')}
-        {base('structure', 'generate', 'Hoofdconstructie')}
-        {base('superstructure', 'structure', 'Opbouw')}
+        {base('shell', 'hull', 'Shell', metres(d.length))}
+        {base('grid', 'grid', 'Grid')}
+        {base('structure', 'generate', 'Main structure')}
+        {base('superstructure', 'structure', 'Deckhouse')}
         {head === 0 && bar}
         {features.map((f) => (
           <div key={f.seq} className={dropAt === f.seq ? 'drop-target' : undefined}>
@@ -157,7 +151,7 @@ export function FeaturePanel({
                 {f.detail && <span className="tree-detail"> {f.detail}</span>}
               </span>
               {f.ai && (
-                <span className="tree-extra ai" title="Door de AI-assistent">
+                <span className="tree-extra ai" title="By the assistant">
                   <Icon name="ai" size={12} />
                 </span>
               )}
@@ -167,20 +161,20 @@ export function FeaturePanel({
         ))}
         {features.length === 0 && (
           <p className="tree-empty">
-            Nog geen eigen wijzigingen. Alles wat je verandert of toevoegt komt hier onder elkaar,
-            zodat je altijd terug kunt.
+            No edits yet. Everything you change or add lands here in order, so you can always go
+            back.
           </p>
         )}
         {after.length > 0 && (
-          <p className="tree-empty">{after.length} feature(s) na de terugrolbalk staan uit.</p>
+          <p className="tree-empty">{after.length} feature(s) after the rollback bar are off.</p>
         )}
       </section>
 
       <section className={`tree-section parts${partsOpen ? ' open' : ''}`}>
         <button className="tree-heading tree-fold" onClick={() => setPartsOpen(!partsOpen)}>
-          <span>{partsOpen ? '▾' : '▸'}</span> Onderdelen{' '}
+          <span>{partsOpen ? '▾' : '▸'}</span> Parts{' '}
           <span className="tree-count">{members.length}</span>
-          <span className="tree-fold-hint">{partsOpen ? '' : 'tonen, verbergen'}</span>
+          <span className="tree-fold-hint">{partsOpen ? '' : 'show, hide'}</span>
         </button>
         {partsOpen && (
           <>
@@ -188,8 +182,8 @@ export function FeaturePanel({
               <span className="tree-icon">
                 <Icon name="structure" size={15} />
               </span>
-              <span className="tree-label">Constructie</span>
-              <Eye on={showStructure} label="Constructie" onClick={onToggleStructure} />
+              <span className="tree-label">Structure</span>
+              <Eye on={showStructure} label="Structure" onClick={onToggleStructure} />
             </div>
             {partGroups(members).map((g) => {
               const kindOff = hiddenKinds.has(g.kind);
@@ -241,8 +235,8 @@ function Eye({ on, label, onClick }: { on: boolean; label: string; onClick: () =
   return (
     <button
       className={`eye${on ? '' : ' off'}`}
-      aria-label={`${label} ${on ? 'verbergen' : 'tonen'}`}
-      title={on ? 'Verbergen' : 'Tonen'}
+      aria-label={`${on ? 'Hide' : 'Show'} ${label}`}
+      title={on ? 'Hide' : 'Show'}
       onClick={onClick}
     >
       <Icon name={on ? 'eye' : 'eyeOff'} size={14} />

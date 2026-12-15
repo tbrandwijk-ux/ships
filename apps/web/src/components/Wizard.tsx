@@ -9,12 +9,11 @@ import {
   type VesselType,
   type WizardAnswers,
 } from '../wizard';
-import { Icon } from './Icons';
 
 /**
- * Set-up (ADR 021, ADR 033): three questions on one page (vessel type, framing system, frame
- * spacing); every other choice is folded under "Meer instellingen" with its default and why.
- * "Constructie maken" applies the answers as operations.
+ * Set-up (ADR 021, ADR 033, ADR 042): three questions in the Setup inspector (vessel type,
+ * framing system, frame spacing); every other choice is folded under "More settings" with
+ * its default and why. "Build structure" applies the answers as operations.
  */
 export function Wizard({
   initial,
@@ -32,6 +31,8 @@ export function Wizard({
   busy: boolean;
   onApply: (answers: WizardAnswers) => void;
   onClose: () => void;
+  /** Always inline in the Setup inspector since ADR 042. */
+  inline?: boolean;
 }) {
   const [a, setA] = useState(initial);
   const [type, setType] = useState<VesselType>(vesselTypeOf(initial));
@@ -52,161 +53,145 @@ export function Wizard({
   );
 
   return (
-    <div className="wizard-backdrop">
-      <section className="wizard" aria-label="Opzet van de constructie">
-        <header className="wizard-head">
-          <span className="dialog-icon">
-            <Icon name="generate" />
-          </span>
-          <div>
-            <div className="dialog-title">Opzet van de constructie</div>
-            <div className="muted small">Drie vragen, de rest kun je later aanpassen.</div>
-          </div>
-          <button className="dialog-btn cancel" aria-label="Sluiten" onClick={onClose}>
-            <Icon name="close" />
-          </button>
-        </header>
-        <div className="wizard-body">
-          <Question
-            label="Soort schip"
-            why="Bepaalt materiaal van romp en opbouw en hoe vaak er een webspant komt."
-          >
-            <Choice
-              value={type}
-              options={VESSEL_TYPES}
-              onChange={(v) => {
-                setType(v as VesselType);
-                setA(withVesselType(a, v as VesselType));
-              }}
-            />
-          </Question>
-          <Question label="Spantsysteem" why={why.system}>
-            <Choice
-              value={a.system}
-              options={[
-                ['transverse', 'Dwarsgespant'],
-                ['longitudinal', 'Langsgespant'],
-              ]}
-              onChange={(v) => set({ system: v as StructuralSystem })}
-            />
-          </Question>
-          <Question label="Spantafstand" why={why.frameSpacingMm}>
-            <input
-              className="num"
-              type="number"
-              aria-label="Spantafstand"
-              min={200}
-              max={1500}
-              step={10}
-              value={a.frameSpacingMm}
-              onChange={(e) => set({ frameSpacingMm: Number(e.target.value) })}
-            />{' '}
-            mm
-          </Question>
-          <button className="wizard-more" aria-expanded={more} onClick={() => setMore(!more)}>
-            {more ? '▾' : '▸'} Meer instellingen
-          </button>
-          {more && (
-            <>
-              <Question label="Materiaal romp" why={why.material}>
-                <Choice
-                  value={a.material}
-                  options={[
-                    ['steel', 'Staal'],
-                    ['aluminium', 'Aluminium'],
-                  ]}
-                  onChange={(v) => set({ material: v as Material })}
-                />
-              </Question>
-              <Question label="Webspant om de" why={why.webFrameEvery}>
+    <section className="wizard inline" aria-label="Structure setup">
+      <div className="wizard-body">
+        <Question
+          label="Vessel type"
+          why="Sets hull and deckhouse material and how often a web frame comes."
+        >
+          <Choice
+            value={type}
+            options={VESSEL_TYPES}
+            onChange={(v) => {
+              setType(v as VesselType);
+              setA(withVesselType(a, v as VesselType));
+            }}
+          />
+        </Question>
+        <Question label="Framing system" why={why.system}>
+          <Choice
+            value={a.system}
+            options={[
+              ['transverse', 'Transverse'],
+              ['longitudinal', 'Longitudinal'],
+            ]}
+            onChange={(v) => set({ system: v as StructuralSystem })}
+          />
+        </Question>
+        <Question label="Frame spacing" why={why.frameSpacingMm}>
+          <input
+            className="num"
+            type="number"
+            aria-label="Frame spacing"
+            min={200}
+            max={1500}
+            step={10}
+            value={a.frameSpacingMm}
+            onChange={(e) => set({ frameSpacingMm: Number(e.target.value) })}
+          />{' '}
+          mm
+        </Question>
+        <button className="wizard-more" aria-expanded={more} onClick={() => setMore(!more)}>
+          {more ? '▾' : '▸'} More settings
+        </button>
+        {more && (
+          <>
+            <Question label="Hull material" why={why.material}>
+              <Choice
+                value={a.material}
+                options={[
+                  ['steel', 'Steel'],
+                  ['aluminium', 'Aluminium'],
+                ]}
+                onChange={(v) => set({ material: v as Material })}
+              />
+            </Question>
+            <Question label="Web frame every" why={why.webFrameEvery}>
+              <select
+                aria-label="Web frame every"
+                value={a.webFrameEvery}
+                onChange={(e) => set({ webFrameEvery: Number(e.target.value) })}
+              >
+                {[2, 3, 4, 5, 6, 8].map((n) => (
+                  <option key={n} value={n}>
+                    {n} frames
+                  </option>
+                ))}
+              </select>
+            </Question>
+            {a.system === 'transverse' ? (
+              <Question label="Frame profile" why={why.frameProfile}>
                 <select
-                  aria-label="Webspant om de"
-                  value={a.webFrameEvery}
-                  onChange={(e) => set({ webFrameEvery: Number(e.target.value) })}
+                  aria-label="Frame profile"
+                  value={a.frameProfile}
+                  onChange={(e) => set({ frameProfile: e.target.value })}
                 >
-                  {[2, 3, 4, 5, 6, 8].map((n) => (
-                    <option key={n} value={n}>
-                      {n} spanten
-                    </option>
-                  ))}
+                  {profileOptions(a.frameProfile)}
                 </select>
               </Question>
-              {a.system === 'transverse' ? (
-                <Question label="Spantprofiel" why={why.frameProfile}>
-                  <select
-                    aria-label="Spantprofiel"
-                    value={a.frameProfile}
-                    onChange={(e) => set({ frameProfile: e.target.value })}
-                  >
-                    {profileOptions(a.frameProfile)}
-                  </select>
-                </Question>
-              ) : (
-                <Question label="Langsspantprofiel" why={why.longitudinalProfile}>
-                  <select
-                    aria-label="Langsspantprofiel"
-                    value={a.longitudinalProfile}
-                    onChange={(e) => set({ longitudinalProfile: e.target.value })}
-                  >
-                    {profileOptions(a.longitudinalProfile)}
-                  </select>
-                </Question>
-              )}
-              {a.system === 'transverse' && (
-                <>
-                  <Question label="Spant aan dekbalk" why={why.deckConnection}>
-                    <Choice
-                      value={a.deckConnection}
-                      options={CONNECTIONS}
-                      onChange={(v) => set({ deckConnection: v as ConnectionType })}
-                    />
-                  </Question>
-                  <Question label="Spant aan wrang" why={why.bottomConnection}>
-                    <Choice
-                      value={a.bottomConnection}
-                      options={CONNECTIONS}
-                      onChange={(v) => set({ bottomConnection: v as ConnectionType })}
-                    />
-                  </Question>
-                </>
-              )}
-              {hasSuperstructure ? (
-                <Question label="Materiaal opbouw" why={why.superstructureMaterial}>
+            ) : (
+              <Question label="Longitudinal profile" why={why.longitudinalProfile}>
+                <select
+                  aria-label="Longitudinal profile"
+                  value={a.longitudinalProfile}
+                  onChange={(e) => set({ longitudinalProfile: e.target.value })}
+                >
+                  {profileOptions(a.longitudinalProfile)}
+                </select>
+              </Question>
+            )}
+            {a.system === 'transverse' && (
+              <>
+                <Question label="Frame to deck beam" why={why.deckConnection}>
                   <Choice
-                    value={a.superstructureMaterial ?? ''}
-                    options={[
-                      ['', 'Als romp'],
-                      ['steel', 'Staal'],
-                      ['aluminium', 'Aluminium'],
-                    ]}
-                    onChange={(v) =>
-                      set({ superstructureMaterial: (v || null) as Material | null })
-                    }
+                    value={a.deckConnection}
+                    options={CONNECTIONS}
+                    onChange={(v) => set({ deckConnection: v as ConnectionType })}
                   />
                 </Question>
-              ) : (
-                <p className="muted">
-                  Geen opbouw gevonden: het model heeft één solid. Dekhuizen worden herkend als
-                  aparte solids in het STEP-bestand.
-                </p>
-              )}
-              <p className="wizard-later">
-                Dekhuiswanden, dekbalken en wandverstijvers volgen het raster van de romp.
+                <Question label="Frame to floor" why={why.bottomConnection}>
+                  <Choice
+                    value={a.bottomConnection}
+                    options={CONNECTIONS}
+                    onChange={(v) => set({ bottomConnection: v as ConnectionType })}
+                  />
+                </Question>
+              </>
+            )}
+            {hasSuperstructure ? (
+              <Question label="Deckhouse material" why={why.superstructureMaterial}>
+                <Choice
+                  value={a.superstructureMaterial ?? ''}
+                  options={[
+                    ['', 'As hull'],
+                    ['steel', 'Steel'],
+                    ['aluminium', 'Aluminium'],
+                  ]}
+                  onChange={(v) => set({ superstructureMaterial: (v || null) as Material | null })}
+                />
+              </Question>
+            ) : (
+              <p className="muted">
+                No deckhouse found: the model has one solid. Deckhouses are recognised as separate
+                solids in the STEP file.
               </p>
-            </>
-          )}
-        </div>
-        <footer className="wizard-foot">
-          <button className="link" onClick={onClose}>
-            Overslaan
-          </button>
-          <span className="sep-flex" />
-          <button className="primary" disabled={busy} onClick={() => onApply(a)}>
-            Constructie maken
-          </button>
-        </footer>
-      </section>
-    </div>
+            )}
+            <p className="wizard-later">
+              Deckhouse walls, deck beams and wall stiffeners follow the hull grid.
+            </p>
+          </>
+        )}
+      </div>
+      <footer className="wizard-foot">
+        <button className="k-link" onClick={onClose}>
+          Skip
+        </button>
+        <span className="sep-flex" />
+        <button className="k-btn primary" disabled={busy} onClick={() => onApply(a)}>
+          Build structure
+        </button>
+      </footer>
+    </section>
   );
 }
 
@@ -245,48 +230,5 @@ function Choice({
         </button>
       ))}
     </span>
-  );
-}
-
-/**
- * The wizard's frame while the structure is still being generated (ADR 028): the questions
- * need the current answers, so they follow once generation is done.
- */
-export function WizardPending({
-  progress,
-  onClose,
-}: {
-  progress: { done: number; total: number } | null;
-  onClose: () => void;
-}) {
-  return (
-    <div className="wizard-backdrop">
-      <section className="wizard" aria-label="Opzet van de constructie" aria-busy="true">
-        <header className="wizard-head">
-          <span className="dialog-icon">
-            <Icon name="generate" />
-          </span>
-          <div>
-            <div className="dialog-title">Opzet van de constructie</div>
-            <div className="muted small">
-              Een paar vragen bepalen de standaardopbouw. Alles blijft daarna aan te passen.
-            </div>
-          </div>
-          <button className="dialog-btn cancel" aria-label="Sluiten" onClick={onClose}>
-            <Icon name="close" />
-          </button>
-        </header>
-        <div className="wizard-body wizard-pending" role="status">
-          <span className="spinner" aria-hidden="true" />
-          <span>
-            {progress && progress.total > 0
-              ? `Constructie wordt geladen: ${progress.done} van ${progress.total} onderdelen…`
-              : 'Constructie wordt geladen…'}
-            <br />
-            <span className="muted small">De vragen verschijnen zodra dit klaar is.</span>
-          </span>
-        </div>
-      </section>
-    </div>
   );
 }

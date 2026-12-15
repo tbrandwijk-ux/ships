@@ -55,6 +55,24 @@ const PATHS: Record<string, ReactElement> = {
   copy: <path d="M8 8h12v12H8zM4 16V4h12" />,
   isolate: <path d="M12 4v4M12 16v4M4 12h4M16 12h4M9 9h6v6H9z" />,
   ai: <path d="m12 3 2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z" />,
+  select: <path d="M5 3l14 7-6 2-2 6L5 3Z" />,
+  move: (
+    <path d="M12 3v18M3 12h18M12 3l-3 3m3-3 3 3M12 21l-3-3m3 3 3-3M3 12l3-3m-3 3 3 3M21 12l-3-3m3 3-3 3" />
+  ),
+  mirror: <path d="M12 3v18M9 7 4 17h5V7ZM15 7l5 10h-5V7Z" />,
+  sketch: <path d="M4 20h4L19 9l-4-4L4 16v4ZM13 7l4 4M3 3h6M3 3v6" />,
+  bulkhead: <path d="M5 4h14v16H5zM5 9h14M5 14h14" />,
+  longBulkhead: <path d="M3 7h18v10H3zM8 7v10M13 7v10M18 7v10" />,
+  platform: <path d="M3 10l9-5 9 5-9 5-9-5ZM3 14l9 5 9-5" />,
+  frame: <path d="M6 20V10a6 6 0 0 1 12 0v10" />,
+  longitudinal: <path d="M3 8h18M3 16h18M7 8v8" />,
+  sun: (
+    <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8ZM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+  ),
+  moon: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />,
+  rect: <path d="M4 6h16v12H4z" />,
+  circle: <circle cx={12} cy={12} r={8} />,
+  detail: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 8v4l3 2" />,
 };
 
 export type IconName = keyof typeof PATHS;

@@ -12,18 +12,18 @@ import { SpacingInput } from './SpacingInput';
 import { ListInput } from './ListInput';
 
 const KIND_LABEL: Record<string, string> = {
-  shell_plate: 'Huid',
-  deck_plate: 'Dek',
-  bulkhead: 'Schotten',
-  frame: 'Spanten',
-  web_frame: 'Webspanten',
-  longitudinal: 'Langsspanten',
-  girder: 'Zaathouten',
-  wall_plate: 'Dekhuiswanden',
-  deck_beam: 'Dekbalken',
-  stiffener: 'Wandverstijvers',
-  floor: 'Wrangen',
-  bracket: 'Knieplaten',
+  shell_plate: 'Shell plating',
+  deck_plate: 'Deck plating',
+  bulkhead: 'Bulkheads',
+  frame: 'Frames',
+  web_frame: 'Web frames',
+  longitudinal: 'Longitudinals',
+  girder: 'Girders',
+  wall_plate: 'Deckhouse walls',
+  deck_beam: 'Deck beams',
+  stiffener: 'Wall stiffeners',
+  floor: 'Floors',
+  bracket: 'Brackets',
 };
 
 export function kindLabel(kind: string): string {
@@ -53,8 +53,8 @@ export function StructureCard({
   if (!structure)
     return (
       <div className="card">
-        <div className="card-title">Constructie</div>
-        <p className="muted small">Constructie wordt gegenereerd…</p>
+        <div className="card-title">Structure</div>
+        <p className="muted small">Building structure…</p>
       </div>
     );
   return <StructureForm structure={structure} grid={grid} busy={busy} onOperation={onOperation} />;
@@ -80,11 +80,11 @@ function StructureForm({
   }
   return (
     <div className="card">
-      <div className="card-title">Constructie</div>
+      <div className="card-title">Structure</div>
       <table className="zones">
         <tbody>
           <tr>
-            <td>Materiaal</td>
+            <td>Material</td>
             <td colSpan={2}>
               <select
                 aria-label="Materiaal"
@@ -92,17 +92,17 @@ function StructureForm({
                 disabled={busy}
                 onChange={(e) => set({ material: e.target.value as GeneratorParams['material'] })}
               >
-                <option value="steel">Staal</option>
+                <option value="steel">Steel</option>
                 <option value="aluminium">Aluminium</option>
               </select>
             </td>
           </tr>
           {structure.bodies.some((b) => b.kind === 'deckhouse') && (
             <tr>
-              <td>Opbouw</td>
+              <td>Deckhouse</td>
               <td colSpan={2}>
                 <select
-                  aria-label="Materiaal opbouw"
+                  aria-label="Deckhouse material"
                   value={p.superstructure_material ?? ''}
                   disabled={busy}
                   onChange={(e) =>
@@ -112,8 +112,8 @@ function StructureForm({
                     })
                   }
                 >
-                  <option value="">Als romp</option>
-                  <option value="steel">Staal</option>
+                  <option value="">As hull</option>
+                  <option value="steel">Steel</option>
                   <option value="aluminium">Aluminium</option>
                 </select>
               </td>
@@ -124,7 +124,7 @@ function StructureForm({
               <td>{z.name}</td>
               <td colSpan={2}>
                 <select
-                  aria-label={`Systeem ${z.name}`}
+                  aria-label={`System ${z.name}`}
                   value={r.systems[z.id] ?? 'transverse'}
                   disabled={busy}
                   onChange={(e) =>
@@ -136,16 +136,16 @@ function StructureForm({
                     })
                   }
                 >
-                  <option value="transverse">Dwarsgebouwd</option>
-                  <option value="longitudinal">Langsgebouwd</option>
+                  <option value="transverse">Transverse</option>
+                  <option value="longitudinal">Longitudinal</option>
                 </select>
               </td>
             </tr>
           ))}
           {(
             [
-              ['deck_connection', 'Spant – dek'],
-              ['bottom_connection', 'Spant – bodem'],
+              ['deck_connection', 'Frame – deck'],
+              ['bottom_connection', 'Frame – bottom'],
             ] as const
           ).map(([key, label]) => (
             <tr key={key}>
@@ -167,10 +167,10 @@ function StructureForm({
             </tr>
           ))}
           <tr>
-            <td>Knieplaat arm</td>
+            <td>Bracket arm</td>
             <td colSpan={2}>
               <select
-                aria-label="Knieplaat arm"
+                aria-label="Bracket arm"
                 value={p.bracket_arm_factor}
                 disabled={busy}
                 onChange={(e) => set({ bracket_arm_factor: Number(e.target.value) })}
@@ -184,24 +184,24 @@ function StructureForm({
             </td>
           </tr>
           <tr>
-            <td>Sleuven langsspanten</td>
+            <td>Slots for longitudinals</td>
             <td colSpan={2}>
               <label className="check">
                 <input
                   type="checkbox"
-                  aria-label="Sleuven langsspanten"
+                  aria-label="Slots for longitudinals"
                   checked={p.slots}
                   disabled={busy}
                   onChange={(e) => set({ slots: e.target.checked })}
                 />
-                in spanten, webspanten en wrangen
+                in frames, web frames and floors
               </label>
             </td>
           </tr>
           {(
             [
-              ['drain_hole_radius_mm', 'Ontwateringsgat R'],
-              ['scallop_radius_mm', 'Lasgat R'],
+              ['drain_hole_radius_mm', 'Drain hole R'],
+              ['scallop_radius_mm', 'Scallop R'],
             ] as const
           ).map(([key, label]) => (
             <tr key={key}>
@@ -210,7 +210,7 @@ function StructureForm({
                 <SpacingInput
                   label={label}
                   value={p[key]}
-                  placeholder="0 = geen"
+                  placeholder="0 = none"
                   disabled={busy}
                   onCommit={(v) => set({ [key]: v ?? 0 })}
                 />
@@ -223,24 +223,24 @@ function StructureForm({
             onChange={(connection_ranges) => set({ connection_ranges })}
           />
           <tr>
-            <td>Webspant elke</td>
+            <td>Web frame every</td>
             <td colSpan={2}>
               <select
-                aria-label="Webspant elke"
+                aria-label="Web frame every"
                 value={p.web_frame_every}
                 disabled={busy}
                 onChange={(e) => set({ web_frame_every: Number(e.target.value) })}
               >
                 {[2, 3, 4, 5, 6, 8].map((n) => (
                   <option key={n} value={n}>
-                    {n} spanten
+                    {n} frames
                   </option>
                 ))}
               </select>
             </td>
           </tr>
           <tr>
-            <td>Keerspant</td>
+            <td>Turning frame</td>
             <td colSpan={2}>
               <SpacingInput
                 label="Keerspant"
@@ -252,7 +252,7 @@ function StructureForm({
             </td>
           </tr>
           <tr>
-            <td>Zaathouten y (mm)</td>
+            <td>Girders y (mm)</td>
             <td colSpan={2}>
               <ListInput
                 label="Zaathouten"
@@ -265,9 +265,9 @@ function StructureForm({
           </tr>
           {(
             [
-              ['shell_thickness_mm', 'Huid t (mm)'],
-              ['deck_thickness_mm', 'Dek t (mm)'],
-              ['bulkhead_thickness_mm', 'Schot t (mm)'],
+              ['shell_thickness_mm', 'Shell t (mm)'],
+              ['deck_thickness_mm', 'Deck t (mm)'],
+              ['bulkhead_thickness_mm', 'Bulkhead t (mm)'],
             ] as const
           ).map(([key, label]) => (
             <tr key={key}>
@@ -284,22 +284,22 @@ function StructureForm({
             </tr>
           ))}
           <tr>
-            <td>Toevoegen</td>
+            <td>Add</td>
             <td>
               <select
-                aria-label="Soort toevoegen"
+                aria-label="Kind to add"
                 value={addKind}
                 disabled={busy}
                 onChange={(e) => setAddKind(e.target.value as typeof addKind)}
               >
-                <option value="bulkhead">Schot</option>
-                <option value="web_frame">Webspant</option>
-                <option value="frame">Spant</option>
+                <option value="bulkhead">Bulkhead</option>
+                <option value="web_frame">Web frame</option>
+                <option value="frame">Frame</option>
               </select>
             </td>
             <td>
               <input
-                aria-label="Op spant"
+                aria-label="On frame"
                 className="num"
                 placeholder="Fr"
                 inputMode="numeric"
@@ -348,22 +348,20 @@ function StructureForm({
           </div>
         ))}
       {structure.deleted.length > 0 && (
-        <div className="muted small">
-          {structure.deleted.length} verwijderd (ongedaan maken met ⌘Z)
-        </div>
+        <div className="muted small">{structure.deleted.length} deleted (undo with ⌘Z)</div>
       )}
       <div className="muted small">
-        {r.frame_profile} spanten · {r.longitudinal_profile} langs · huid {r.shell_thickness_mm} mm
-        · {structure.compute_ms.toFixed(0)} ms
+        {r.frame_profile} frames · {r.longitudinal_profile} longitudinals · shell{' '}
+        {r.shell_thickness_mm} mm · {structure.compute_ms.toFixed(0)} ms
       </div>
     </div>
   );
 }
 
 export const CONNECTIONS: [ConnectionType, string][] = [
-  ['bracket', 'Knieplaat'],
-  ['continuous', 'Doorlopende ring'],
-  ['direct', 'Direct gelast'],
+  ['bracket', 'Bracket'],
+  ['continuous', 'Continuous ring'],
+  ['direct', 'Welded direct'],
 ];
 
 /** Other connection types for a range of frames (high-level parametric edit, ADR 021/022). */
@@ -389,7 +387,7 @@ function ConnectionRanges({
             Fr {r.from_frame}–{r.to_frame}
           </td>
           <td>
-            {r.joint === 'deck' ? 'dek' : 'bodem'}: {label(r.type).toLowerCase()}
+            {r.joint === 'deck' ? 'deck' : 'bottom'}: {label(r.type).toLowerCase()}
           </td>
           <td>
             <button
@@ -403,30 +401,30 @@ function ConnectionRanges({
         </tr>
       ))}
       <tr>
-        <td>Bereik</td>
+        <td>Range</td>
         <td colSpan={2}>
           <span className="range-row">
             <input
               className="num small-num"
-              aria-label="Van spant"
-              placeholder="van"
+              aria-label="From frame"
+              placeholder="from"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
             />
             <input
               className="num small-num"
-              aria-label="Tot spant"
-              placeholder="tot"
+              aria-label="To frame"
+              placeholder="to"
               value={to}
               onChange={(e) => setTo(e.target.value)}
             />
             <select
-              aria-label="Verbinding"
+              aria-label="Joint"
               value={joint}
               onChange={(e) => setJoint(e.target.value as ConnectionRange['joint'])}
             >
-              <option value="deck">dek</option>
-              <option value="bottom">bodem</option>
+              <option value="deck">deck</option>
+              <option value="bottom">bottom</option>
             </select>
             <select
               aria-label="Type"
@@ -454,7 +452,7 @@ function ConnectionRanges({
                 setTo('');
               }}
             >
-              Toevoegen
+              Add
             </button>
           </span>
         </td>

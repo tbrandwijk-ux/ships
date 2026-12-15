@@ -203,7 +203,7 @@
           "type": "string"
         },
         "detail": {
-          "description": "What Keel measured, in Dutch.",
+          "description": "What Keel measured, in English.",
           "type": "string"
         },
         "ok": {
@@ -641,6 +641,43 @@
       "title": "CopyMemberEdits",
       "type": "object"
     },
+    "Cutout": {
+      "additionalProperties": false,
+      "description": "A cut-out sketched on a planar member's plane (ADR 042): a rectangle with rounded\ncorners, centred at (u, v) in the plane. On an x plane u = y and v = z, on a y plane\nu = x and v = z, on a z plane u = x and v = y. A circle is a square with radius = half\nits width.",
+      "properties": {
+        "height_mm": {
+          "exclusiveMinimum": 0,
+          "maximum": 20000,
+          "type": "number"
+        },
+        "radius_mm": {
+          "default": 0.0,
+          "maximum": 10000,
+          "minimum": 0,
+          "type": "number"
+        },
+        "u_mm": {
+          "type": "number"
+        },
+        "v_mm": {
+          "type": "number"
+        },
+        "width_mm": {
+          "exclusiveMinimum": 0,
+          "maximum": 20000,
+          "type": "number"
+        }
+      },
+      "required": [
+        "u_mm",
+        "v_mm",
+        "width_mm",
+        "height_mm",
+        "radius_mm"
+      ],
+      "title": "Cutout",
+      "type": "object"
+    },
     "DeleteMember": {
       "additionalProperties": false,
       "properties": {
@@ -658,6 +695,44 @@
         "member_id"
       ],
       "title": "DeleteMember",
+      "type": "object"
+    },
+    "DetailKind": {
+      "description": "Kinds of detail the detailing pass and hand cut-outs make (ADR 040, ADR 042).",
+      "enum": [
+        "slot",
+        "collar",
+        "scallop",
+        "drain",
+        "cutout"
+      ],
+      "title": "DetailKind",
+      "type": "string"
+    },
+    "DetailMark": {
+      "additionalProperties": false,
+      "description": "Where a detail sits, so the client can show it as a symbol at screen size (ADR 042).",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/DetailKind"
+        },
+        "x_mm": {
+          "type": "number"
+        },
+        "y_mm": {
+          "type": "number"
+        },
+        "z_mm": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "kind",
+        "x_mm",
+        "y_mm",
+        "z_mm"
+      ],
+      "title": "DetailMark",
       "type": "object"
     },
     "Frame": {
@@ -744,6 +819,11 @@
             }
           ],
           "default": null
+        },
+        "collars": {
+          "default": false,
+          "description": "Watertight bulkheads get a slot with a collar plate where a longitudinal passes through (ADR 042). Off = the longitudinal is cut at the bulkhead.",
+          "type": "boolean"
         },
         "connection_ranges": {
           "items": {
@@ -891,6 +971,11 @@
           "description": "Slots in frames, web frames and floors where longitudinals pass through.",
           "type": "boolean"
         },
+        "split_oversize": {
+          "default": false,
+          "description": "Split plates wider than the plate width into equal strips (ADR 042).",
+          "type": "boolean"
+        },
         "superstructure_material": {
           "anyOf": [
             {
@@ -966,9 +1051,11 @@
         "slots",
         "drain_hole_radius_mm",
         "scallop_radius_mm",
+        "collars",
         "plate_length_mm",
         "plate_width_mm",
-        "block_length_mm"
+        "block_length_mm",
+        "split_oversize"
       ],
       "title": "GeneratorParams",
       "type": "object"
@@ -1166,6 +1253,22 @@
       "title": "LongitudinalTable",
       "type": "object"
     },
+    "MarkProductionReady": {
+      "additionalProperties": false,
+      "description": "Mark the current state as production ready (ADR 042). Any later change clears it.",
+      "properties": {
+        "kind": {
+          "const": "mark_production_ready",
+          "default": "mark_production_ready",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "MarkProductionReady",
+      "type": "object"
+    },
     "Material": {
       "enum": [
         "steel",
@@ -1238,6 +1341,13 @@
           "default": null,
           "description": "Web frames: radius of the inner corners."
         },
+        "cutouts": {
+          "description": "Hand cut-outs (ADR 042).",
+          "items": {
+            "$ref": "#/$defs/Cutout"
+          },
+          "type": "array"
+        },
         "deck_connection": {
           "anyOf": [
             {
@@ -1290,6 +1400,13 @@
         },
         "kind": {
           "$ref": "#/$defs/MemberKind"
+        },
+        "marks": {
+          "description": "Details in this member, for symbols (ADR 042).",
+          "items": {
+            "$ref": "#/$defs/DetailMark"
+          },
+          "type": "array"
         },
         "material": {
           "$ref": "#/$defs/Material"
@@ -1435,7 +1552,9 @@
         "snipe_toe_mm",
         "deck_connection",
         "bottom_connection",
-        "mesh_key"
+        "mesh_key",
+        "cutouts",
+        "marks"
       ],
       "title": "Member",
       "type": "object"
@@ -1501,6 +1620,22 @@
           ],
           "default": null,
           "description": "Web frames: inner corner radius; 0 = sharp."
+        },
+        "cutouts": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Cutout"
+              },
+              "maxItems": 50,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Hand cut-outs; replaces the member's list."
         },
         "deck_connection": {
           "anyOf": [
@@ -1671,7 +1806,8 @@
         "hole_spacing_mm",
         "corner_radius_mm",
         "snipe_angle_deg",
-        "snipe_toe_mm"
+        "snipe_toe_mm",
+        "cutouts"
       ],
       "title": "MemberOverride",
       "type": "object"
@@ -2548,8 +2684,18 @@
           "description": "Binary glTF, one node per member (node name = id).",
           "type": "string"
         },
+        "open_penetrations": {
+          "default": 0,
+          "description": "Longitudinals passing a watertight bulkhead without a collar (ADR 042).",
+          "type": "integer"
+        },
         "params": {
           "$ref": "#/$defs/GeneratorParams"
+        },
+        "production_ready": {
+          "default": false,
+          "description": "The last change in the log marks this state as production ready.",
+          "type": "boolean"
         },
         "references": {
           "items": {
@@ -2586,7 +2732,9 @@
         "state_key",
         "bodies",
         "references",
-        "templates"
+        "templates",
+        "open_penetrations",
+        "production_ready"
       ],
       "title": "Structure",
       "type": "object"
@@ -2774,8 +2922,17 @@
     "CopyMemberEdits": {
       "$ref": "#/$defs/CopyMemberEdits"
     },
+    "Cutout": {
+      "$ref": "#/$defs/Cutout"
+    },
     "DeleteMember": {
       "$ref": "#/$defs/DeleteMember"
+    },
+    "DetailKind": {
+      "$ref": "#/$defs/DetailKind"
+    },
+    "DetailMark": {
+      "$ref": "#/$defs/DetailMark"
     },
     "Frame": {
       "$ref": "#/$defs/Frame"
@@ -2809,6 +2966,9 @@
     },
     "LongitudinalTable": {
       "$ref": "#/$defs/LongitudinalTable"
+    },
+    "MarkProductionReady": {
+      "$ref": "#/$defs/MarkProductionReady"
     },
     "Material": {
       "$ref": "#/$defs/Material"

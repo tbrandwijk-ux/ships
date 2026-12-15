@@ -51,6 +51,9 @@ from keel_geometry.structure import geometry, profiles
 from keel_geometry.structure.edits import Edits
 from keel_geometry.structure.plan import MemberPlan, _side
 
+# Name of each end of a deckhouse wall in English (the ids keep the original tokens).
+END_NAMES = {"achter": "aft", "voor": "fore"}
+
 log = logging.getLogger("keel.structure")
 
 HOUSE_EXTENSION_MM = 1000.0  # how far the walls run on below the floor (sectioning only)
@@ -147,7 +150,7 @@ def recognise(shell_id: str, shape: Shape, resolved: GeneratorParams) -> Recogni
         hull = (
             Body(
                 id="hull",
-                name="Romp",
+                name="Hull",
                 kind=BodyKind.HULL,
                 material=resolved.material,
                 bbox=bounding_box(shape),
@@ -161,7 +164,7 @@ def recognise(shell_id: str, shape: Shape, resolved: GeneratorParams) -> Recogni
         hull_solid, hull_label = solids[0]
         hull = Body(
             id="hull",
-            name="Romp",
+            name="Hull",
             kind=BodyKind.HULL,
             label=hull_label,
             material=resolved.material,
@@ -175,7 +178,7 @@ def recognise(shell_id: str, shape: Shape, resolved: GeneratorParams) -> Recogni
         for i, (s, label) in enumerate(rest, start=1):
             body = Body(
                 id=f"house{i}",
-                name=f"Dekhuis {i}",
+                name=f"Deckhouse {i}",
                 kind=BodyKind.DECKHOUSE,
                 label=label,
                 material=house_mat,
@@ -204,7 +207,7 @@ def references(
         base = rec.hull.bbox.min.z
         out.append(
             ReferencePlane(
-                id="baseline", name="Basislijn", kind=ReferenceKind.BASELINE, z_mm=base, body="hull"
+                id="baseline", name="Baseline", kind=ReferenceKind.BASELINE, z_mm=base, body="hull"
             )
         )
         # ASSUMPTION (ADR 017): tank top at the top of the bottom girders.
@@ -224,7 +227,7 @@ def references(
             out.append(
                 ReferencePlane(
                     id="main_deck",
-                    name="Hoofddek (keerspant)",
+                    name="Main deck (turning frame)",
                     kind=ReferenceKind.MAIN_DECK,
                     z_mm=bounds[5],
                     body="hull",
@@ -237,7 +240,7 @@ def references(
             out.append(
                 ReferencePlane(
                     id=f"{b.id}:floor",
-                    name=f"{b.name} vloer",
+                    name=f"{b.name} floor",
                     kind=ReferenceKind.HOUSE_FLOOR,
                     z_mm=floor,
                     body=b.id,
@@ -246,7 +249,7 @@ def references(
         out.append(
             ReferencePlane(
                 id=f"{b.id}:deck",
-                name=f"{b.name} dek",
+                name=f"{b.name} deck",
                 kind=ReferenceKind.HOUSE_DECK,
                 z_mm=b.bbox.max.z,
                 body=b.id,
@@ -341,7 +344,7 @@ def _house_plans(
             MemberPlan(
                 id=f"{b.id}:beam:{f.number}",
                 kind=MemberKind.DECK_BEAM,
-                name=f"Dekbalk {b.name} Fr {f.number}",
+                name=f"Deck beam {b.name} Fr {f.number}",
                 profile=s.beam,
                 ring_depth_mm=hb,
                 z_min=z_beam,
@@ -354,7 +357,7 @@ def _house_plans(
                 MemberPlan(
                     id=f"{b.id}:stiff:{f.number}",
                     kind=MemberKind.STIFFENER,
-                    name=f"Wandverstijver {b.name} Fr {f.number}",
+                    name=f"Wall stiffener {b.name} Fr {f.number}",
                     profile=s.stiffener,
                     ring_depth_mm=hs,
                     z_min=z_lo,
@@ -381,7 +384,7 @@ def _house_plans(
                     MemberPlan(
                         id=f"{b.id}:stiff:{end}:{round(y)}",
                         kind=MemberKind.STIFFENER,
-                        name=f"Wandverstijver {b.name} {end} y {round(y)}",
+                        name=f"Wall stiffener {b.name} {END_NAMES[end]} y {round(y)}",
                         material=mat,
                         plane=plane,
                         profile=s.stiffener,
@@ -439,8 +442,8 @@ def generate(
         s = scantlings(resolved, b)
         decks, walls = house_faces(h.solid)
         for part, kind, name, faces in (
-            ("deck", MemberKind.DECK_PLATE, f"{b.name} dekbeplating", decks),
-            ("walls", MemberKind.WALL_PLATE, f"{b.name} wandbeplating", walls),
+            ("deck", MemberKind.DECK_PLATE, f"{b.name} deck plating", decks),
+            ("walls", MemberKind.WALL_PLATE, f"{b.name} wall plating", walls),
         ):
             if not faces or f"{b.id}:{part}" in edits.deleted:
                 continue

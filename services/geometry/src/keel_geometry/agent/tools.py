@@ -352,19 +352,19 @@ def verify(ctx: ToolContext) -> list[AgentCheck]:
         found = list(chosen.values())
         if e.field == "count":
             ok = _same(float(len(found)), e.value)
-            detail = f"{len(found)} onderdelen gevonden"
+            detail = f"{len(found)} parts found"
         elif not found:
-            ok, detail = False, "geen onderdelen gevonden"
+            ok, detail = False, "no parts found"
         else:
             wrong = [m for m in found if not _same(_value(m, e.field), e.value)]
             ok = not wrong and not missing
             if wrong:
                 seen = sorted({_fmt(_value(m, e.field)) for m in wrong})
-                detail = f"{len(wrong)} van {len(found)} wijken af ({', '.join(seen[:3])})"
+                detail = f"{len(wrong)} of {len(found)} differ ({', '.join(seen[:3])})"
             else:
-                detail = f"alle {len(found)} gemeten: {_fmt(_value(found[0], e.field))}"
+                detail = f"all {len(found)} measured: {_fmt(_value(found[0], e.field))}"
         if missing:
-            detail += f"; niet gevonden: {', '.join(missing[:3])}"
+            detail += f"; not found: {', '.join(missing[:3])}"
         checks.append(AgentCheck(claim=e.claim, ok=ok, detail=detail))
     return checks
 

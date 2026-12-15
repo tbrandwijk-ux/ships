@@ -266,6 +266,38 @@ class MemberPlane(_Model):
     position_mm: float
 
 
+class DetailKind(StrEnum):
+    """Kinds of detail the detailing pass and hand cut-outs make (ADR 040, ADR 042)."""
+
+    SLOT = "slot"  # opening where a longitudinal passes through a transverse member
+    COLLAR = "collar"  # collar plate closing a slot in a watertight member
+    SCALLOP = "scallop"  # weld scallop at the shell
+    DRAIN = "drain"  # drain hole at the shell
+    CUTOUT = "cutout"  # cut-out sketched by hand on the member's plane
+
+
+class DetailMark(_Model):
+    """Where a detail sits, so the client can show it as a symbol at screen size (ADR 042)."""
+
+    kind: DetailKind
+    x_mm: float
+    y_mm: float
+    z_mm: float
+
+
+class Cutout(_Model):
+    """A cut-out sketched on a planar member's plane (ADR 042): a rectangle with rounded
+    corners, centred at (u, v) in the plane. On an x plane u = y and v = z, on a y plane
+    u = x and v = z, on a z plane u = x and v = y. A circle is a square with radius = half
+    its width."""
+
+    u_mm: float
+    v_mm: float
+    width_mm: float = Field(gt=0, le=20000)
+    height_mm: float = Field(gt=0, le=20000)
+    radius_mm: float = Field(default=0.0, ge=0, le=10000)
+
+
 class MemberSource(StrEnum):
     GENERATED = "generated"
     MANUAL = "manual"
@@ -315,6 +347,10 @@ class Member(_Model):
         default=None,
         description="Name of this member's mesh; it changes when its geometry changes. "
         "The client fetches only meshes it does not have yet.",
+    )
+    cutouts: list[Cutout] = Field(default_factory=list, description="Hand cut-outs (ADR 042).")
+    marks: list[DetailMark] = Field(
+        default_factory=list, description="Details in this member, for symbols (ADR 042)."
     )
 
 
@@ -383,10 +419,19 @@ class GeneratorParams(_Model):
     scallop_radius_mm: float = Field(
         default=35.0, ge=0, description="Weld scallops in floors where a girder meets the shell."
     )
+    collars: bool = Field(
+        default=False,
+        description="Watertight bulkheads get a slot with a collar plate where a longitudinal "
+        "passes through (ADR 042). Off = the longitudinal is cut at the bulkhead.",
+    )
     # Production (ADR 041). ASSUMPTION: common mill plate and block sizes, editable.
     plate_length_mm: float = Field(default=6000.0, ge=1000, description="Longest plate.")
     plate_width_mm: float = Field(default=2000.0, ge=500, description="Widest plate (strake).")
     block_length_mm: float = Field(default=12000.0, ge=2000, description="Longest block.")
+    split_oversize: bool = Field(
+        default=False,
+        description="Split plates wider than the plate width into equal strips (ADR 042).",
+    )
 
 
 class BodyKind(StrEnum):
@@ -440,6 +485,14 @@ class Structure(_Model):
     bodies: list[Body] = Field(default_factory=list)
     references: list[ReferencePlane] = Field(default_factory=list)
     templates: list[MemberTemplate] = Field(default_factory=list)
+    open_penetrations: int = Field(
+        default=0,
+        description="Longitudinals passing a watertight bulkhead without a collar (ADR 042).",
+    )
+    production_ready: bool = Field(
+        default=False,
+        description="The last change in the log marks this state as production ready.",
+    )
 
 
 class PlatePiece(_Model):
@@ -548,6 +601,9 @@ class MemberOverride(_Model):
     snipe_toe_mm: float | None = Field(
         default=None, ge=0, le=200, description="Height of the snipe toe; None = 15 mm."
     )
+    cutouts: list[Cutout] | None = Field(
+        default=None, max_length=50, description="Hand cut-outs; replaces the member's list."
+    )
 
 
 class OverrideMember(_Model):
@@ -605,6 +661,12 @@ class MemberTemplate(_Model):
     name: str
     member_kind: MemberKind
     changes: MemberOverride
+
+
+class MarkProductionReady(_Model):
+    """Mark the current state as production ready (ADR 042). Any later change clears it."""
+
+    kind: Literal["mark_production_ready"] = "mark_production_ready"
 
 
 class DeleteMember(_Model):
@@ -674,7 +736,8 @@ VesselOperation = Annotated[
     | AddMember
     | CopyMemberEdits
     | SaveTemplate
-    | ApplyTemplate,
+    | ApplyTemplate
+    | MarkProductionReady,
     Field(discriminator="kind"),
 ]
 
@@ -760,7 +823,7 @@ class AgentCheck(_Model):
 
     claim: str
     ok: bool
-    detail: str = Field(description="What Keel measured, in Dutch.")
+    detail: str = Field(description="What Keel measured, in English.")
 
 
 class AgentReply(_Model):

@@ -13,6 +13,7 @@ import type {
   Profile,
   RestoreMember,
   GridView,
+  MarkProductionReady,
   Operation,
   SetGeneratorParams,
   Structure,
@@ -56,7 +57,8 @@ export type GridOp =
   | AddMember
   | CopyMemberEdits
   | SaveTemplate
-  | ApplyTemplate;
+  | ApplyTemplate
+  | MarkProductionReady;
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -64,7 +66,7 @@ async function json<T>(res: Response): Promise<T> {
     try {
       const body = (await res.json()) as { detail?: unknown };
       if (typeof body.detail === 'string') detail = body.detail;
-      else if (Array.isArray(body.detail)) detail = 'Ongeldige waarde';
+      else if (Array.isArray(body.detail)) detail = 'Invalid value';
     } catch {
       // keep status text
     }

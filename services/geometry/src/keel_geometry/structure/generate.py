@@ -17,6 +17,9 @@ from pathlib import Path
 import numpy as np
 from build123d import Face, Shape, Solid, export_brep, import_brep
 from keel_schema import (
+    Cutout,
+    DetailKind,
+    DetailMark,
     GeneratorParams,
     Grid,
     Member,
@@ -33,7 +36,7 @@ from keel_geometry.analysis import is_closed
 from keel_geometry.slicing import TriMesh
 from keel_geometry.structure import geometry, superstructure
 from keel_geometry.structure.connections import expand
-from keel_geometry.structure.detail import detail
+from keel_geometry.structure.detail import detail, open_penetrations
 from keel_geometry.structure.edits import Edits, apply_parts
 from keel_geometry.structure.edits import apply as apply_edits
 from keel_geometry.structure.glb import Node, write_glb
@@ -119,12 +122,14 @@ def geom_key(shell_id: str, p: MemberPlan) -> GeomKey:
         p.drain_radius_mm,
         p.scallops,
         p.scallop_radius_mm,
+        p.collar,
+        p.cutouts,
     )
 
 
 _CACHE_SIZE = 5000
 # Bump when member geometry code changes, so cached meshes on disk are rebuilt.
-MEMBER_CACHE_VERSION = "6"
+MEMBER_CACHE_VERSION = "7"
 
 
 def mesh_key(key: GeomKey) -> str:
@@ -152,6 +157,8 @@ def _save(cache_dir: Path | None, key: GeomKey, g: geometry.MemberGeometry) -> N
         error=np.str_(g.error or ""),
         id=np.str_(g.id),
         mesh_only=np.int64(g.mesh_only),
+        mark_kinds=np.array([m[0] for m in g.marks], dtype=np.str_),
+        mark_points=np.array([m[1:] for m in g.marks], dtype=np.float64).reshape(-1, 3),
     )
     tmp.replace(path)
 
@@ -167,6 +174,12 @@ def load_mesh(path: Path) -> geometry.MemberGeometry | None:
                 TriMesh(d["vertices"].astype(np.float64), d["triangles"].astype(np.int64)),
                 error=str(d["error"]) or None,
                 mesh_only=int(d["mesh_only"]) if "mesh_only" in d else 0,
+                marks=tuple(
+                    (str(k), float(p[0]), float(p[1]), float(p[2]))
+                    for k, p in zip(d["mark_kinds"], d["mark_points"], strict=True)
+                )
+                if "mark_kinds" in d
+                else (),
             )
     except (OSError, ValueError, KeyError):
         return None
@@ -357,8 +370,8 @@ def generate(
     nodes: list[Node] = []
     faces = _plate_faces(shape, shell)
     plate_specs = [
-        (ShellPartKind.HULL, MemberKind.SHELL_PLATE, "Huidbeplating", resolved.shell_thickness_mm),
-        (ShellPartKind.DECK, MemberKind.DECK_PLATE, "Dekbeplating", resolved.deck_thickness_mm),
+        (ShellPartKind.HULL, MemberKind.SHELL_PLATE, "Shell plating", resolved.shell_thickness_mm),
+        (ShellPartKind.DECK, MemberKind.DECK_PLATE, "Deck plating", resolved.deck_thickness_mm),
     ]
     sign = 1.0 if resolved.plating_side is PlatingSide.OUTSIDE else -1.0
     for part, kind, name, t in plate_specs:
@@ -428,6 +441,13 @@ def generate(
                 source=MemberSource.MANUAL if p.id in manual else MemberSource.GENERATED,
                 overridden=overridden.get(p.id, []),
                 mesh_key=mesh_key(geom_key(shell.id, p)),
+                cutouts=[
+                    Cutout(u_mm=u, v_mm=v, width_mm=w, height_mm=h, radius_mm=r)
+                    for u, v, w, h, r in p.cutouts
+                ],
+                marks=[
+                    DetailMark(kind=DetailKind(k), x_mm=x, y_mm=y, z_mm=z) for k, x, y, z in g.marks
+                ],
             )
         )
         nodes.append(Node(p.id, g.mesh, KINDS.index(p.kind), {"kind": p.kind.value, "id": p.id}))
@@ -480,6 +500,7 @@ def generate(
         bodies=sup.bodies if solid is not None else [],
         references=sup.references if solid is not None else [],
         templates=list(edits.templates.values()),
+        open_penetrations=open_penetrations(plans, resolved),
     )
     log.info("structure %s: %d members in %.0f ms", shell.id, len(members), structure.compute_ms)
     return structure, glb

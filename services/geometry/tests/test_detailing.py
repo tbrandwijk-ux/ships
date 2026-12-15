@@ -8,7 +8,19 @@ import pytest
 from keel_geometry.service import apply_operation, import_shell, structure
 from keel_geometry.store import ShellStore
 from keel_geometry.structure.detail import _drain_positions
-from keel_schema import MemberKind, SetGeneratorParams, StructuralSystem
+from keel_geometry.structure.production import split_wide
+from keel_schema import (
+    Cutout,
+    DetailKind,
+    MarkProductionReady,
+    MemberKind,
+    MemberOverride,
+    OverrideMember,
+    PlatePiece,
+    SetGeneratorParams,
+    StructuralSystem,
+    Structure,
+)
 
 
 @pytest.fixture
@@ -53,3 +65,74 @@ def test_details_take_material_out(mid: str, store: ShellStore) -> None:
     webs = [i for i, m in plain.items() if m.kind is MemberKind.WEB_FRAME and m.zone_id == "mid"]
     assert webs
     assert all(with_details[i].area_m2 < plain[i].area_m2 - 0.002 for i in webs)
+
+
+def test_marks_collars_and_penetrations(mid: str, store: ShellStore) -> None:
+    # ADR 042: every detail comes with a mark; collars close the open penetrations.
+    s = structure(mid, store)
+    longitudinal = s.params.model_copy(update={"systems": {"mid": StructuralSystem.LONGITUDINAL}})
+    apply_operation(mid, SetGeneratorParams(params=longitudinal), store)
+    s = structure(mid, store)
+    kinds = {mk.kind for m in s.members for mk in m.marks}
+    assert {DetailKind.SLOT, DetailKind.DRAIN, DetailKind.SCALLOP} <= kinds
+    assert s.open_penetrations > 0
+    bulkheads = {m.id: m for m in s.members if m.kind is MemberKind.BULKHEAD}
+    with_collars = s.params.model_copy(update={"collars": True})
+    apply_operation(mid, SetGeneratorParams(params=with_collars), store)
+    s = structure(mid, store)
+    assert s.open_penetrations == 0
+    collared = [m for m in s.members if any(mk.kind is DetailKind.COLLAR for mk in m.marks)]
+    assert collared and all(m.kind is MemberKind.BULKHEAD for m in collared)
+    # The collar plate adds more steel than the slot takes away.
+    for m in collared:
+        before = bulkheads[m.id]
+        assert m.volume_m3 is not None and before.volume_m3 is not None
+        assert m.volume_m3 > before.volume_m3
+
+
+def test_cutout_on_a_member(mid: str, store: ShellStore) -> None:
+    s = structure(mid, store)
+    web = next(m for m in s.members if m.kind is MemberKind.WEB_FRAME)
+    assert web.area_m2 is not None
+    # A 600 x 400 manhole with R100 corners, low in the floor area, on the centre line.
+    hole = Cutout(u_mm=0, v_mm=web_floor_z(s), width_mm=600, height_mm=400, radius_mm=100)
+    apply_operation(
+        mid,
+        OverrideMember(member_id=web.id, changes=MemberOverride(cutouts=[hole])),
+        store,
+    )
+    after = next(m for m in structure(mid, store).members if m.id == web.id)
+    assert after.cutouts == [hole]
+    assert any(mk.kind is DetailKind.CUTOUT for mk in after.marks)
+    assert after.area_m2 is not None and after.area_m2 < web.area_m2 - 0.15
+
+
+def web_floor_z(s: Structure) -> float:
+    hull = next(b for b in s.bodies if b.id == "hull")
+    return hull.bbox.min.z + 450
+
+
+def test_production_ready_is_cleared_by_a_later_change(mid: str, store: ShellStore) -> None:
+    assert not structure(mid, store).production_ready
+    apply_operation(mid, MarkProductionReady(), store)
+    assert structure(mid, store).production_ready
+    s = structure(mid, store)
+    apply_operation(mid, SetGeneratorParams(params=s.params.model_copy()), store)
+    assert not structure(mid, store).production_ready
+
+
+def test_split_wide_plates() -> None:
+    p = PlatePiece(
+        id="K-3",
+        part="shell",
+        strake="K",
+        x0_mm=0,
+        x1_mm=6000,
+        area_m2=22.8,
+        length_mm=6000,
+        width_mm=3800,
+        block="B1",
+    )
+    out = split_wide([p], 2000)
+    assert [q.id for q in out] == ["K-3a", "K-3b"]
+    assert all(q.width_mm == 1900 for q in out)

@@ -20,8 +20,8 @@ export function SuperstructureCard({
   if (houses.length === 0)
     return (
       <p className="card muted small">
-        Geen opbouw gevonden: het model heeft maar één solid. Dekhuizen worden herkend als aparte
-        solids in het STEP-bestand.
+        No deckhouse found: the model has only one solid. Deckhouses are recognised as separate
+        solids in the STEP file.
       </p>
     );
   const p = structure.params;
@@ -30,10 +30,10 @@ export function SuperstructureCard({
       <table className="zones">
         <tbody>
           <tr>
-            <td>Materiaal</td>
+            <td>Material</td>
             <td colSpan={2}>
               <select
-                aria-label="Materiaal opbouw"
+                aria-label="Deckhouse material"
                 value={p.superstructure_material ?? ''}
                 disabled={busy}
                 onChange={(e) =>
@@ -47,8 +47,8 @@ export function SuperstructureCard({
                   })
                 }
               >
-                <option value="">Als romp</option>
-                <option value="steel">Staal</option>
+                <option value="">As hull</option>
+                <option value="steel">Steel</option>
                 <option value="aluminium">Aluminium</option>
               </select>
             </td>
@@ -65,7 +65,7 @@ export function SuperstructureCard({
                 </td>
                 <td>
                   <button className="link" onClick={() => onIsolate(h.id)}>
-                    Isoleren
+                    Isolate
                   </button>
                 </td>
               </tr>
@@ -74,7 +74,7 @@ export function SuperstructureCard({
         </tbody>
       </table>
       <button className="link" onClick={() => onIsolate(null)}>
-        Alles tonen
+        Show all
       </button>
     </div>
   );

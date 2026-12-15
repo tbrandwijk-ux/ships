@@ -64,10 +64,10 @@ describe('toAddMember', () => {
   });
 
   it('says what is missing', () => {
-    expect(toAddMember(EMPTY_FORM)).toBe('Kies een spant.');
-    expect(toAddMember({ ...EMPTY_FORM, axis: 'y' })).toBe('Kies een positie.');
+    expect(toAddMember(EMPTY_FORM)).toBe('Choose a frame.');
+    expect(toAddMember({ ...EMPTY_FORM, axis: 'y' })).toBe('Choose a position.');
     expect(toAddMember({ ...EMPTY_FORM, position: '10', thickness: 'x' })).toBe(
-      'Een waarde is geen getal.',
+      'A value is not a number.',
     );
   });
 });
@@ -83,7 +83,7 @@ describe('pickPosition', () => {
 describe('placeLabel', () => {
   it('names plates and stiffeners per plane', () => {
     expect(placeLabel('plate', 'z')).toBe('Platform');
-    expect(placeLabel('stiffener', 'x')).toBe('Spant');
+    expect(placeLabel('stiffener', 'x')).toBe('Frame');
   });
 });
 
@@ -112,8 +112,8 @@ describe('bounds from other members', () => {
 
   it('refuses a member on another plane', () => {
     const form = { ...EMPTY_FORM, axis: 'y' as const, picking: 'from_frame' as const };
-    expect(withRef(form, [platform], ['manual:3'])).toMatch(/niet op een dwars/);
-    expect(withRef(form, [platform], [])).toBe('Klik op een onderdeel.');
+    expect(withRef(form, [platform], ['manual:3'])).toMatch(/not on a transverse/);
+    expect(withRef(form, [platform], [])).toBe('Click a member.');
   });
 });
 
@@ -156,7 +156,7 @@ describe('previewAt (click-to-add)', () => {
     });
     expect(pv.min).toEqual([4000, -4000, 1500]);
     expect(pv.max).toEqual([9000, 4000, 1500]);
-    expect(pv.label).toMatch(/Platform z = 1\.500 mm · tot aft, fwd/);
+    expect(pv.label).toMatch(/Platform z = 1,500 mm · to aft, fwd/);
   });
 
   it('bounds a bulkhead by a platform only where the platform reaches', () => {
@@ -174,7 +174,7 @@ describe('previewAt (click-to-add)', () => {
       )!;
     expect(at(6000).refs).toEqual({ z_max: { id: 'deck', name: 'deck' } });
     expect(at(15000).refs).toEqual({});
-    expect(at(15000).label).toMatch(/Schot Fr 30 · tot de romp/);
+    expect(at(15000).label).toMatch(/Bulkhead Fr 30 · to the hull/);
   });
 
   it('keeps bounds the user set and gives the form to place', () => {
@@ -202,7 +202,7 @@ describe('positionDim', () => {
       box,
     )!;
     expect(d).toMatchObject({ field: 'frame', value: 26, from: [0, 0, 200], to: [14300, 0, 200] });
-    expect(d.text).toBe('Fr 26 · 14.300 mm');
+    expect(d.text).toBe('Fr 26 · 14,300 mm');
   });
   it('measures a platform from the baseline', () => {
     const d = positionDim(
@@ -210,6 +210,6 @@ describe('positionDim', () => {
       { min: [4000, -3000, 1970], max: [9000, 3000, 1980] },
     )!;
     expect(d).toMatchObject({ field: 'position_mm', value: 1970, to: [6500, 0, 1970] });
-    expect(d.text).toBe('1.970 mm boven basis');
+    expect(d.text).toBe('1,970 mm above base');
   });
 });

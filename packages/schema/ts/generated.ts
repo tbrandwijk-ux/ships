@@ -28,6 +28,10 @@ export type Joint = 'deck' | 'bottom';
  */
 export type ConnectionType = 'bracket' | 'continuous' | 'direct';
 /**
+ * Kinds of detail the detailing pass and hand cut-outs make (ADR 040, ADR 042).
+ */
+export type DetailKind = 'slot' | 'collar' | 'scallop' | 'drain' | 'cutout';
+/**
  * How an ordinary frame joins the deck beam (deck joint) or the floor (bottom joint),
  * ADR 022.
  */
@@ -72,7 +76,10 @@ export interface Keel {
   ConnectionRange?: ConnectionRange;
   ConnectionType?: ConnectionType;
   CopyMemberEdits?: CopyMemberEdits;
+  Cutout?: Cutout;
   DeleteMember?: DeleteMember;
+  DetailKind?: DetailKind;
+  DetailMark?: DetailMark;
   Frame?: Frame;
   FrameTable?: FrameTable;
   GeneratorParams?: GeneratorParams;
@@ -84,6 +91,7 @@ export interface Keel {
   HullFormat?: HullFormat;
   Joint?: Joint;
   LongitudinalTable?: LongitudinalTable;
+  MarkProductionReady?: MarkProductionReady;
   Material?: Material;
   Member?: Member;
   MemberKind?: MemberKind;
@@ -171,7 +179,7 @@ export interface AddMember {
 export interface AgentCheck {
   claim: string;
   /**
-   * What Keel measured, in Dutch.
+   * What Keel measured, in English.
    */
   detail: string;
   ok: boolean;
@@ -334,9 +342,31 @@ export interface CopyMemberEdits {
    */
   targets: [string, ...string[]];
 }
+/**
+ * A cut-out sketched on a planar member's plane (ADR 042): a rectangle with rounded
+ * corners, centred at (u, v) in the plane. On an x plane u = y and v = z, on a y plane
+ * u = x and v = z, on a z plane u = x and v = y. A circle is a square with radius = half
+ * its width.
+ */
+export interface Cutout {
+  height_mm: number;
+  radius_mm: number;
+  u_mm: number;
+  v_mm: number;
+  width_mm: number;
+}
 export interface DeleteMember {
   kind: 'delete_member';
   member_id: string;
+}
+/**
+ * Where a detail sits, so the client can show it as a symbol at screen size (ADR 042).
+ */
+export interface DetailMark {
+  kind: DetailKind;
+  x_mm: number;
+  y_mm: number;
+  z_mm: number;
 }
 export interface Frame {
   number: number;
@@ -382,6 +412,10 @@ export interface GeneratorParams {
   bracket_arm_factor: number;
   bulkhead_frames: number[] | null;
   bulkhead_thickness_mm: number | null;
+  /**
+   * Watertight bulkheads get a slot with a collar plate where a longitudinal passes through (ADR 042). Off = the longitudinal is cut at the bulkhead.
+   */
+  collars: boolean;
   connection_ranges: ConnectionRange[];
   deck_connection: ConnectionType2;
   deck_thickness_mm: number | null;
@@ -423,6 +457,10 @@ export interface GeneratorParams {
    * Slots in frames, web frames and floors where longitudinals pass through.
    */
   slots: boolean;
+  /**
+   * Split plates wider than the plate width into equal strips (ADR 042).
+   */
+  split_oversize: boolean;
   /**
    * Material of the deckhouses. None = same as the hull.
    */
@@ -498,6 +536,12 @@ export interface History {
   total: number;
 }
 /**
+ * Mark the current state as production ready (ADR 042). Any later change clears it.
+ */
+export interface MarkProductionReady {
+  kind: 'mark_production_ready';
+}
+/**
  * One structural member. Geometry is derived from (shell, grid, parameters).
  *
  * Plates carry a thickness, profiles a section. Web frames and girders are plates with a
@@ -525,6 +569,10 @@ export interface Member {
    */
   corner_radius_mm: number | null;
   /**
+   * Hand cut-outs (ADR 042).
+   */
+  cutouts: Cutout[];
+  /**
    * Frames: how the frame joins the deck beam (ADR 022).
    */
   deck_connection: ConnectionType | null;
@@ -539,6 +587,10 @@ export interface Member {
    */
   id: string;
   kind: MemberKind;
+  /**
+   * Details in this member, for symbols (ADR 042).
+   */
+  marks: DetailMark[];
   material: Material;
   /**
    * Name of this member's mesh; it changes when its geometry changes. The client fetches only meshes it does not have yet.
@@ -605,6 +657,10 @@ export interface MemberOverride {
    * Web frames: inner corner radius; 0 = sharp.
    */
   corner_radius_mm: number | null;
+  /**
+   * Hand cut-outs; replaces the member's list.
+   */
+  cutouts: Cutout[] | null;
   /**
    * Frames: connection to the deck beam, wins over ranges.
    */
@@ -864,7 +920,15 @@ export interface Structure {
    * Binary glTF, one node per member (node name = id).
    */
   mesh_url: string;
+  /**
+   * Longitudinals passing a watertight bulkhead without a collar (ADR 042).
+   */
+  open_penetrations: number;
   params: GeneratorParams;
+  /**
+   * The last change in the log marks this state as production ready.
+   */
+  production_ready: boolean;
   references: ReferencePlane[];
   resolved: GeneratorParams;
   shell_id: string;

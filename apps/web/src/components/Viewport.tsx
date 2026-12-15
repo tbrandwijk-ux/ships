@@ -12,7 +12,16 @@ import type { GridLine, Member } from '@keel/schema';
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 
 /** View cube labels in drei's face order: +x, -x, +y, -y, +z, -z. */
-const VIEW_FACES = ['Voor', 'Achter', 'BB', 'SB', 'Boven', 'Onder'];
+const VIEW_FACES = ['Fore', 'Aft', 'Port', 'Stbd', 'Top', 'Bottom'];
+
+/** Clip planes of a section: keep x <= section, and with a slab also x >= section - slab. */
+export function sectionPlanes(sectionMm: number | null, slabMm: number | null) {
+  if (sectionMm == null) return null;
+  const planes = [new THREE.Plane(new THREE.Vector3(-1, 0, 0), sectionMm / 1000)];
+  if (slabMm != null)
+    planes.push(new THREE.Plane(new THREE.Vector3(1, 0, 0), -(sectionMm - slabMm) / 1000));
+  return planes;
+}
 
 export function Viewport({
   meshUrl,
@@ -34,6 +43,8 @@ export function Viewport({
   onHoverPoint,
   onBoxes,
   overlay = null,
+  slabMm = null,
+  theme = 'light',
 }: {
   meshUrl: string | null;
   gridLines: GridLine[] | null;
@@ -59,12 +70,13 @@ export function Viewport({
   onBoxes?: (boxes: Map<string, MemberBox>) => void;
   /** Extra 3D content in ship axes (metres), e.g. the click-to-add ghost (ADR 034). */
   overlay?: ReactNode;
+  /** Section slab (ADR 042): also cut away everything more than this far aft of the section,
+   * and look straight at it from fore. */
+  slabMm?: number | null;
+  theme?: 'light' | 'dark';
 }) {
-  const clip = useMemo(
-    () =>
-      sectionMm == null ? null : new THREE.Plane(new THREE.Vector3(-1, 0, 0), sectionMm / 1000),
-    [sectionMm],
-  );
+  const clip = useMemo(() => sectionPlanes(sectionMm, slabMm), [sectionMm, slabMm]);
+  const dark = theme === 'dark';
   return (
     <Canvas
       camera={{ position: [-60, -80, 50], fov: 35, near: 0.1, far: 5000, up: [0, 0, 1] }}
@@ -73,7 +85,6 @@ export function Viewport({
       onCreated={({ gl }) => {
         gl.localClippingEnabled = true;
       }}
-      style={{ background: 'linear-gradient(#fbfcfd, #dfe5eb)' }}
     >
       <Studio />
       {meshUrl && (
@@ -85,6 +96,7 @@ export function Viewport({
               clip={clip}
               fitSignal={fitSignal}
               sectionMm={sectionMm}
+              straight={slabMm != null}
               onPick={structure ? undefined : onPick}
               onHoverPoint={structure ? undefined : onHoverPoint}
             />
@@ -118,15 +130,15 @@ export function Viewport({
       <OrbitControls makeDefault />
       {/* View cube (ADR 018): click a face, edge or corner for that view. Faces in ship
           terms: +x fore, -x aft, +y port (BB), -y starboard (SB), +z top, -z bottom. */}
-      <GizmoHelper alignment="top-right" margin={[70, 70]}>
+      <GizmoHelper alignment="top-right" margin={[400, 70]}>
         <GizmoViewcube
           faces={VIEW_FACES}
-          color="#f7f9fb"
-          hoverColor="#cfe0f1"
-          textColor="#3a4855"
-          strokeColor="#9aa5b1"
+          color={dark ? '#22262e' : '#f7f9fb'}
+          hoverColor={dark ? '#22304a' : '#cfe0f1'}
+          textColor={dark ? '#c9d1dc' : '#3a4855'}
+          strokeColor={dark ? '#3a414d' : '#9aa5b1'}
           opacity={0.95}
-          font="20px system-ui, sans-serif"
+          font="17px Inter, system-ui, sans-serif"
         />
       </GizmoHelper>
     </Canvas>

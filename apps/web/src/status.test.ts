@@ -19,11 +19,11 @@ describe('modelStatus', () => {
     expect(s.byKind[0]).toEqual(['frame', 7.85]);
     expect(s.ok).toBe(true);
     expect(s.problems).toHaveLength(1);
-    expect(s.problems[0]!.text).toMatch(/1 onderdeel\/onderdelen zonder volume/);
+    expect(s.problems[0]!.text).toMatch(/1 member\(s\) without volume/);
   });
   it('is not ok with an error from the skin model', () => {
     const s = modelStatus([], [{ severity: 'error', code: 'open_shell', message: 'Romp is open' }]);
     expect(s.ok).toBe(false);
-    expect(tonnes(13.25)).toBe('13,3 t');
+    expect(tonnes(13.25)).toBe('13.3 t');
   });
 });

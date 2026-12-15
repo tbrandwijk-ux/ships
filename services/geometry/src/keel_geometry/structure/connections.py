@@ -86,7 +86,7 @@ def expand(
                     base,
                     id=f"beam:{n}",
                     kind=MemberKind.DECK_BEAM,
-                    name=f"Dekbalk Fr {n}",
+                    name=f"Deck beam Fr {n}",
                     part="beam",
                 )
             )
@@ -96,7 +96,7 @@ def expand(
                     base,
                     id=f"floor:{n}",
                     kind=MemberKind.FLOOR,
-                    name=f"Wrang Fr {n}",
+                    name=f"Floor Fr {n}",
                     part="floor",
                     profile=None,
                     thickness_mm=floor_t,
@@ -107,8 +107,8 @@ def expand(
         arm = _round10(params.bracket_arm_factor * p.profile.height_mm)
         t = max(MIN_BRACKET_T_MM, p.profile.web_thickness_mm)
         for joint, typ, part, label in (
-            (Joint.DECK, deck, "bracket_deck", "dek"),
-            (Joint.BOTTOM, bottom, "bracket_bottom", "wrang"),
+            (Joint.DECK, deck, "bracket_deck", "deck"),
+            (Joint.BOTTOM, bottom, "bracket_bottom", "floor"),
         ):
             if typ is ConnectionType.BRACKET:
                 out.append(
@@ -116,7 +116,7 @@ def expand(
                         base,
                         id=f"bkt:{joint.value}:{n}",
                         kind=MemberKind.BRACKET,
-                        name=f"Knieplaten {label} Fr {n}",
+                        name=f"Brackets {label} Fr {n}",
                         part=part,
                         profile=None,
                         thickness_mm=t,

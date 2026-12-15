@@ -32,7 +32,7 @@ export function DimLabel({
         {text == null ? (
           <button
             className="dim-label"
-            title="Klik om een nieuwe waarde te typen"
+            title="Click to type a new value"
             disabled={busy}
             onClick={() => setText(String(dim.value))}
           >
@@ -49,7 +49,7 @@ export function DimLabel({
             }}
           >
             <input
-              aria-label="Nieuwe maat"
+              aria-label="New dimension"
               autoFocus
               inputMode="decimal"
               value={text}

@@ -64,7 +64,7 @@ def test_longitudinal_bulkhead_bounded_in_z(mid: str, store: ShellStore) -> None
     )
     members = {m.id: m for m in structure(mid, store).members}
     full, low = members[full_id], members[low_id]
-    assert full.name.startswith("Langsschot y")
+    assert full.name.startswith("Longitudinal bulkhead y")
     assert full.area_m2 is not None and low.area_m2 is not None
     assert 0.2 * full.area_m2 < low.area_m2 < 0.8 * full.area_m2
 

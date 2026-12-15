@@ -38,16 +38,16 @@ describe('touchedBy', () => {
 describe('askPlaceholder', () => {
   it('talks about the selection', () => {
     expect(askPlaceholder({ name: 'Webspant Fr 10', count: 3 })).toMatch(
-      /Vraag over Webspant Fr 10 en 2 andere/,
+      /Ask about Webspant Fr 10 and 2 more/,
     );
-    expect(askPlaceholder(null)).toMatch(/bodemlangsspanten/);
+    expect(askPlaceholder(null)).toMatch(/bottom longitudinals/);
   });
 });
 
 describe('answerPrompt', () => {
   it('carries the earlier prompt with the clicked answer', () => {
     expect(answerPrompt('verschuif het schot', 'Welke kant op?', 'Naar voren')).toBe(
-      'verschuif het schot\n\nAntwoord op "Welke kant op?": Naar voren',
+      'verschuif het schot\n\nAnswer to "Welke kant op?": Naar voren',
     );
   });
 });

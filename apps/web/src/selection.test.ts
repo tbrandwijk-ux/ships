@@ -74,7 +74,7 @@ describe('mergeEdits', () => {
       3,
     );
     expect(out.map((x) => [x.seq, x.detail])).toEqual([
-      [2, '2 wijzigingen, laatste +350 mm'],
+      [2, '2 changes, last +350 mm'],
       [3, 'R 800'],
     ]);
   });

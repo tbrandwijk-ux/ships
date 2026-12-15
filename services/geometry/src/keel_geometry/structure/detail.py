@@ -4,7 +4,9 @@
   gets a slot from the shell, as wide as the profile plus clearance and as deep as the
   profile plus clearance. ASSUMPTION: open slot without collar plate; clearance 2 mm per
   side, 20 mm over the profile height (common for HP and angle bars; Cadmatic and AVEVA
-  ship slot catalogues with similar defaults). Watertight bulkheads get no slot.
+  ship slot catalogues with similar defaults). Watertight bulkheads get a slot with a
+  collar plate only when ``collars`` is on (ADR 042); otherwise the longitudinal is counted
+  as an open penetration.
 - Drain holes: semicircles at the shell in plate floors, one per bay between girders and
   bottom longitudinals, or every 600 mm where there are no bottom longitudinals.
 - Weld scallops: semicircles at the shell in plate floors where a girder meets the shell,
@@ -34,8 +36,8 @@ def _covers(q: MemberPlan, x: float) -> bool:
     return q.x_range is None or q.x_range[0] - 1 <= x <= q.x_range[1] + 1
 
 
-def detail(plans: list[MemberPlan], params: GeneratorParams) -> list[MemberPlan]:
-    longs = [
+def _longs(plans: list[MemberPlan]) -> list[MemberPlan]:
+    return [
         q
         for q in plans
         if q.kind is MemberKind.LONGITUDINAL
@@ -43,6 +45,25 @@ def detail(plans: list[MemberPlan], params: GeneratorParams) -> list[MemberPlan]
         and q.plane is not None
         and q.plane.axis is not PlaneAxis.X
     ]
+
+
+def open_penetrations(plans: list[MemberPlan], params: GeneratorParams) -> int:
+    """Longitudinals passing a watertight bulkhead without a collar (ADR 042)."""
+    if params.collars:
+        return 0
+    longs = _longs(plans)
+    return sum(
+        1
+        for p in plans
+        if p.kind is MemberKind.BULKHEAD and p.plane is not None and p.plane.axis is PlaneAxis.X
+        for q in longs
+        if q.body == p.body and _covers(q, p.plane.position_mm)
+    )
+
+
+def detail(plans: list[MemberPlan], params: GeneratorParams) -> list[MemberPlan]:
+    longs = _longs(plans)
+    slotted = SLOTTED | ({MemberKind.BULKHEAD} if params.collars else set())
     girders = sorted(
         q.plane.position_mm
         for q in plans
@@ -50,13 +71,14 @@ def detail(plans: list[MemberPlan], params: GeneratorParams) -> list[MemberPlan]
     )
     out: list[MemberPlan] = []
     for p in plans:
-        if p.kind not in SLOTTED or p.plane is None or p.plane.axis is not PlaneAxis.X:
+        if p.kind not in slotted or p.plane is None or p.plane.axis is not PlaneAxis.X:
             out.append(p)
             continue
         x = p.plane.position_mm
         crossing = [q for q in longs if q.body == p.body and _covers(q, x)]
         slots: tuple[tuple[str, float, float, float], ...] = ()
-        if params.slots:
+        collar = p.kind is MemberKind.BULKHEAD
+        if params.slots or collar:
             slots = tuple(
                 (
                     q.plane.axis.value,
@@ -82,6 +104,7 @@ def detail(plans: list[MemberPlan], params: GeneratorParams) -> list[MemberPlan]
             replace(
                 p,
                 slots=slots,
+                collar=collar,
                 drains=drains,
                 drain_radius_mm=params.drain_hole_radius_mm or None,
                 scallops=scallops,

@@ -83,6 +83,10 @@ class MemberPlan:
     drain_radius_mm: float | None = None
     scallops: tuple[float, ...] = ()  # y positions
     scallop_radius_mm: float | None = None
+    # Collar plates where a slot passes a watertight member (ADR 042).
+    collar: bool = False
+    # Hand cut-outs on the member's plane (ADR 042): (u, v, width, height, radius).
+    cutouts: tuple[tuple[float, float, float, float, float], ...] = ()
     deck_connection: ConnectionType | None = None  # frames: shown on the member card
     bottom_connection: ConnectionType | None = None
 
@@ -190,9 +194,11 @@ def resolve(
         slots=params.slots,
         drain_hole_radius_mm=params.drain_hole_radius_mm,
         scallop_radius_mm=params.scallop_radius_mm,
+        collars=params.collars,
         plate_length_mm=params.plate_length_mm,
         plate_width_mm=params.plate_width_mm,
         block_length_mm=params.block_length_mm,
+        split_oversize=params.split_oversize,
     )
 
 
@@ -252,7 +258,7 @@ def plan(params: GeneratorParams, bbox: BoundingBox, grid: Grid) -> list[MemberP
                 MemberPlan(
                     id=f"bhd:{fr.number}",
                     kind=MemberKind.BULKHEAD,
-                    name=f"Schot Fr {fr.number}",
+                    name=f"Bulkhead Fr {fr.number}",
                     material=mat,
                     plane=plane,
                     zone_id=zone.id,
@@ -265,7 +271,7 @@ def plan(params: GeneratorParams, bbox: BoundingBox, grid: Grid) -> list[MemberP
                 MemberPlan(
                     id=f"web:{fr.number}",
                     kind=MemberKind.WEB_FRAME,
-                    name=f"Webspant Fr {fr.number}",
+                    name=f"Web frame Fr {fr.number}",
                     material=mat,
                     plane=plane,
                     zone_id=zone.id,
@@ -280,7 +286,7 @@ def plan(params: GeneratorParams, bbox: BoundingBox, grid: Grid) -> list[MemberP
                 MemberPlan(
                     id=f"frame:{fr.number}",
                     kind=MemberKind.FRAME,
-                    name=f"Spant Fr {fr.number}",
+                    name=f"Frame Fr {fr.number}",
                     material=mat,
                     plane=plane,
                     zone_id=zone.id,
@@ -305,7 +311,7 @@ def plan(params: GeneratorParams, bbox: BoundingBox, grid: Grid) -> list[MemberP
                 MemberPlan(
                     id=f"long:y:{round(y)}:{tag}",
                     kind=MemberKind.LONGITUDINAL,
-                    name=f"Langsspant y {round(y)}",
+                    name=f"Longitudinal y {round(y)}",
                     material=mat,
                     plane=MemberPlane(axis=PlaneAxis.Y, position_mm=y),
                     profile=long_profile,
@@ -321,7 +327,7 @@ def plan(params: GeneratorParams, bbox: BoundingBox, grid: Grid) -> list[MemberP
                 MemberPlan(
                     id=f"long:z:{round(z)}:{tag}",
                     kind=MemberKind.LONGITUDINAL,
-                    name=f"Langsspant z {round(z)}",
+                    name=f"Longitudinal z {round(z)}",
                     material=mat,
                     plane=MemberPlane(axis=PlaneAxis.Z, position_mm=z),
                     profile=long_profile,

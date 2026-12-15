@@ -28,6 +28,7 @@ from keel_schema import (
     GridOperation,
     GridView,
     History,
+    MarkProductionReady,
     Operation,
     OperationAuthor,
     OverrideKind,
@@ -138,6 +139,8 @@ class VesselState:
     head: int
     total: int
     discarded: set[int]
+    # The last applied operation marked the state production ready (ADR 042).
+    production_ready: bool = False
 
     @property
     def key(self) -> str:
@@ -165,6 +168,9 @@ def parse_operation(op: Operation) -> VesselOperation:
 
 def _apply(state: VesselState, op: VesselOperation, bbox: BoundingBox) -> None:
     """Apply one operation to the state in place. Raises GridError/EditError when invalid."""
+    state.production_ready = isinstance(op, MarkProductionReady)
+    if isinstance(op, MarkProductionReady):
+        return
     if isinstance(op, SetFrameSpacing):
         state.grid = gridlib.set_frame_spacing(state.grid, op)
     elif isinstance(op, SetLongitudinalSpacing):
@@ -370,9 +376,9 @@ def rollback(shell_id: str, store: ShellStore, seq: int) -> GridView:
     _head, discarded = store.get_history_state(shell_id)
     total = len(store.operations(shell_id))
     if not 0 <= seq <= total:
-        raise ValueError(f"Geen feature {seq}: de geschiedenis heeft {total} stappen.")
+        raise ValueError(f"No step {seq}: the history has {total} steps.")
     if seq in discarded:
-        raise ValueError(f"Feature {seq} is vervangen en kan niet meer terugkomen.")
+        raise ValueError(f"Step {seq} was replaced and cannot come back.")
     store.save_history_state(shell_id, seq, discarded)
     return grid_view(shell_id, store)
 
@@ -422,6 +428,7 @@ def structure(shell_id: str, store: ShellStore, force: bool = False) -> Structur
                 cache_dir=member_cache_dir(shell_id, store),
                 progress=lambda done, total: _progress.__setitem__(shell_id, (done, total)),
             )
+            result = result.model_copy(update={"production_ready": state.production_ready})
             store.save_structure(result, glb)
         finally:
             _progress.pop(shell_id, None)
@@ -529,7 +536,7 @@ def production(shell_id: str, store: ShellStore) -> Production:
     shape = _shape(shell_id, store)
     solid = as_solid(shape)
     if solid is None:
-        raise ValueError("Productie heeft een gesloten romp nodig.")
+        raise ValueError("Production needs a closed hull.")
     faces = _plate_faces(shape, shell)
     state = vessel_state(shell_id, store)
     result = _production(

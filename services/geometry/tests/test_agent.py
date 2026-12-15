@@ -169,7 +169,7 @@ def test_selection_reaches_the_model(yacht: str, store: ShellStore) -> None:
         ("2 spanten 10 mm", True),
         ("3 spanten", False),
     ]
-    assert reply.checks[1].detail == "2 onderdelen gevonden"
+    assert reply.checks[1].detail == "2 parts found"
 
 
 def test_clarify_returns_questions(yacht: str, store: ShellStore) -> None:
@@ -185,7 +185,7 @@ def test_clarify_returns_questions(yacht: str, store: ShellStore) -> None:
 def test_refusal_changes_nothing(yacht: str, store: ShellStore) -> None:
     fake = FakeClient([lambda m: SimpleNamespace(content=[], stop_reason="refusal")])
     reply = run_agent(yacht, "x", store, CONFIG, lambda p: fake)
-    assert reply.stop_reason == "refusal" and "geweigerd" in reply.reply
+    assert reply.stop_reason == "refusal" and "declined" in reply.reply
     assert reply.operations == []
 
 
