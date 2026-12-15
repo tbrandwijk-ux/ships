@@ -1253,6 +1253,22 @@
       "title": "LongitudinalTable",
       "type": "object"
     },
+    "MarkProductionReady": {
+      "additionalProperties": false,
+      "description": "Mark the current state as production ready (ADR 042). Any later change clears it.",
+      "properties": {
+        "kind": {
+          "const": "mark_production_ready",
+          "default": "mark_production_ready",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "MarkProductionReady",
+      "type": "object"
+    },
     "Material": {
       "enum": [
         "steel",
@@ -2950,6 +2966,9 @@
     },
     "LongitudinalTable": {
       "$ref": "#/$defs/LongitudinalTable"
+    },
+    "MarkProductionReady": {
+      "$ref": "#/$defs/MarkProductionReady"
     },
     "Material": {
       "$ref": "#/$defs/Material"

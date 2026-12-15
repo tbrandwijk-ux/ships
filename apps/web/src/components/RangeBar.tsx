@@ -22,16 +22,16 @@ export function RangeBar({
   return (
     <section
       className="selbar"
-      aria-label="Kopiëren naar een bereik"
+      aria-label="Copy to a range"
       onPointerDown={(e) => e.stopPropagation()}
     >
       <header className="selbar-head">
-        <span className="selbar-title">Kopieer {member.name}</span>
+        <span className="selbar-title">Copy {member.name}</span>
       </header>
       <p className="selbar-note">
         {from == null
-          ? 'Klik in het model op het eerste spant van het bereik.'
-          : 'Klik nu op het laatste spant.'}
+          ? 'Click the first frame of the range, in the model or the ruler.'
+          : 'Now click the last frame.'}
       </p>
       {to != null && (
         <p className="selbar-range">
@@ -40,7 +40,7 @@ export function RangeBar({
       )}
       <div className="selbar-actions">
         <button className="selbar-btn" onClick={onCancel}>
-          Annuleren
+          Cancel
         </button>
       </div>
     </section>

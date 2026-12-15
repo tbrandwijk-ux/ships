@@ -20,17 +20,17 @@ export function GridCard({
   return (
     <div className="card">
       <div className="card-title row">
-        <span>Raster</span>
+        <span>Grid</span>
         <label className="toggle">
-          <input type="checkbox" checked={visible} onChange={onToggle} /> tonen
+          <input type="checkbox" checked={visible} onChange={onToggle} /> show
         </label>
       </div>
       <table className="zones">
         <thead>
           <tr>
             <th>Zone</th>
-            <th>Spanten</th>
-            <th>Afstand (mm)</th>
+            <th>Frames</th>
+            <th>Spacing (mm)</th>
           </tr>
         </thead>
         <tbody>
@@ -54,11 +54,11 @@ export function GridCard({
             </tr>
           ))}
           <tr>
-            <td>Langs (y)</td>
-            <td className="muted">verticaal</td>
+            <td>Longitudinal (y)</td>
+            <td className="muted">vertical</td>
             <td>
               <SpacingInput
-                label="Langsspantafstand y"
+                label="Longitudinal spacing y"
                 value={lt.y_spacing_mm}
                 disabled={busy}
                 onCommit={(v) =>
@@ -72,11 +72,11 @@ export function GridCard({
             </td>
           </tr>
           <tr>
-            <td>Langs (z)</td>
-            <td className="muted">horizontaal</td>
+            <td>Longitudinal (z)</td>
+            <td className="muted">horizontal</td>
             <td>
               <SpacingInput
-                label="Langsspantafstand z"
+                label="Longitudinal spacing z"
                 value={lt.z_spacing_mm}
                 disabled={busy}
                 onCommit={(v) =>
@@ -93,14 +93,14 @@ export function GridCard({
       </table>
       <div className="row muted small">
         <span>
-          {view.frames.length} spanten · {view.compute_ms.toFixed(0)} ms
+          {view.frames.length} frames · {view.compute_ms.toFixed(0)} ms
         </span>
         <button
           className="link"
           disabled={busy}
           onClick={() => onOperation({ kind: 'reset_grid' })}
         >
-          Standaard
+          Default
         </button>
       </div>
     </div>

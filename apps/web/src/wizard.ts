@@ -49,23 +49,23 @@ export function currentAnswers(resolved: GeneratorParams, grid: Grid): WizardAns
 export function reasons(lengthM: number): Record<keyof WizardAnswers, string> {
   return {
     material:
-      'Staal is de gangbare keuze voor rompen van deze lengte; aluminium scheelt gewicht maar vraagt meer verstijving.',
+      'Steel is the usual choice for hulls of this length; aluminium saves weight but needs more stiffening.',
     system:
       lengthM < LONGITUDINAL_FROM_M
-        ? `Schepen korter dan ca. ${LONGITUDINAL_FROM_M} m worden meestal dwarsgespant: spanten op elk spant, webspanten ertussen.`
-        : `Vanaf ca. ${LONGITUDINAL_FROM_M} m is langsspanten gangbaar: langsspanten dragen de langsscheepse buiging.`,
+        ? `Ships shorter than about ${LONGITUDINAL_FROM_M} m are usually transversely framed: a frame on every frame, web frames in between.`
+        : `From about ${LONGITUDINAL_FROM_M} m longitudinal framing is usual: longitudinals carry the hull girder bending.`,
     frameSpacingMm:
-      'Vuistregel 450 + 2 × L mm (L in m), afgerond. Per zone aan te passen in Raster.',
+      'Rule of thumb 450 + 2 × L mm (L in m), rounded. Change it per zone under Grid.',
     webFrameEvery:
-      'Een webspant om de 3 à 5 spanten is gebruikelijk; vaker bij zware dekbelasting of machinekamer.',
-    frameProfile: 'Bulbprofiel (HP) is de standaard voor spanten in staal.',
-    longitudinalProfile: 'Langsspanten meestal een maat kleiner dan de spanten.',
+      'A web frame every 3 to 5 frames is usual; more often under heavy deck loads or in the engine room.',
+    frameProfile: 'Bulb flat (HP) is the standard for steel frames.',
+    longitudinalProfile: 'Longitudinals are usually one size smaller than the frames.',
     deckConnection:
-      'Gewone spanten met een knieplaat aan de dekbalk (MGN 628 deel 4, 4.8.4 en 4.12.1). Doorlopende ring kan, zoals bij een webspant.',
+      'Ordinary frames with a bracket to the deck beam (MGN 628 part 4, 4.8.4 and 4.12.1). A continuous ring is possible, as in a web frame.',
     bottomConnection:
-      'Een plaatwrang op elk spant, het spant met een knieplaat op de wrang (MGN 628 deel 4, 4.4.1 en 4.8.4).',
+      'A plate floor on every frame, the frame bracketed to the floor (MGN 628 part 4, 4.4.1 and 4.8.4).',
     superstructureMaterial:
-      'Bij jachten is een aluminium opbouw op een stalen romp gebruikelijk: lager gewicht en zwaartepunt.',
+      'Yachts usually have an aluminium deckhouse on a steel hull: less weight, lower centre of gravity.',
   };
 }
 
@@ -108,16 +108,16 @@ export function wizardOps(
 export type VesselType = 'yacht' | 'workboat' | 'inland';
 
 export const VESSEL_TYPES: [VesselType, string][] = [
-  ['yacht', 'Jacht'],
-  ['workboat', 'Werkschip'],
-  ['inland', 'Binnenvaart'],
+  ['yacht', 'Yacht'],
+  ['workboat', 'Workboat'],
+  ['inland', 'Inland vessel'],
 ];
 
 /**
  * Defaults per vessel type. ASSUMPTION (ADR 033): yachts steel hull with aluminium
  * superstructure; workboats and inland vessels all steel; inland vessels have a web frame
  * every 3 frames (heavier cargo decks), the others every 4. Everything stays editable under
- * "Meer instellingen".
+ * "More settings".
  */
 export function withVesselType(a: WizardAnswers, type: VesselType): WizardAnswers {
   switch (type) {

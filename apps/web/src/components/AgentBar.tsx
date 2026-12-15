@@ -13,6 +13,7 @@ interface Props {
   previewing: boolean;
   onKeep: () => void;
   onUndo: () => void;
+  autoFocus?: boolean;
 }
 
 /** Prompt bar for the design agent, with its last answer above it. */
@@ -26,6 +27,7 @@ export function AgentBar({
   previewing,
   onKeep,
   onUndo,
+  autoFocus = false,
 }: Props) {
   const [prompt, setPrompt] = useState('');
   const available = status?.available ?? false;
@@ -42,15 +44,15 @@ export function AgentBar({
       {reply && (
         <div className="card agent-reply" data-testid="agent-reply">
           <div className="row">
-            <span className="card-title">Assistent</span>
-            <button className="link" onClick={onDismiss} aria-label="Sluiten">
+            <span className="card-title">Keel assistant</span>
+            <button className="link" onClick={onDismiss} aria-label="Close">
               ×
             </button>
           </div>
           <div className="agent-prompt">{reply.prompt}</div>
           <p className="agent-text">{reply.reply}</p>
           {reply.checks.length > 0 && (
-            <ul className="agent-checks" aria-label="Nagemeten door Keel">
+            <ul className="agent-checks" aria-label="Checked by Keel">
               {reply.checks.map((c, i) => (
                 <li key={i} className={c.ok ? 'ok' : 'error'}>
                   {c.ok ? '✓' : '✗'} {c.claim}
@@ -78,13 +80,13 @@ export function AgentBar({
           ))}
           {previewing && (
             <div className="agent-preview">
-              <span className="muted small">Oranje in het model: wat de assistent wijzigde.</span>
+              <span className="muted small">Orange in the model: what the assistant changed.</span>
               <span className="sep-flex" />
               <button className="link" onClick={onUndo} disabled={busy}>
-                Terugdraaien
+                Undo
               </button>
               <button className="primary" onClick={onKeep} disabled={busy}>
-                Houden
+                Keep
               </button>
             </div>
           )}
@@ -92,8 +94,8 @@ export function AgentBar({
             <details className="agent-steps">
               <summary>
                 {reply.operations.length > 0
-                  ? `${reply.operations.length} bewerking(en) in het logboek, ongedaan maken met ↶`
-                  : 'Niets veranderd'}
+                  ? `${reply.operations.length} edit(s) in the history, undo with ⌘Z`
+                  : 'Nothing changed'}
               </summary>
               <ul>
                 {reply.steps.map((s, i) => (
@@ -115,9 +117,10 @@ export function AgentBar({
       >
         <input
           type="text"
+          autoFocus={autoFocus}
           value={prompt}
           disabled={!available || busy}
-          placeholder={available ? placeholder : 'AI-assistent niet geconfigureerd'}
+          placeholder={available ? placeholder : 'Assistant not configured'}
           title={
             status?.reason ??
             (status?.model ? `${status.model} (${status.region ?? status.provider})` : undefined)
@@ -125,7 +128,7 @@ export function AgentBar({
           onChange={(e) => setPrompt(e.target.value)}
         />
         <button className="primary" type="submit" disabled={!available || busy || !prompt.trim()}>
-          {busy ? 'Bezig…' : 'Vraag'}
+          {busy ? 'Working…' : 'Ask'}
         </button>
       </form>
     </div>

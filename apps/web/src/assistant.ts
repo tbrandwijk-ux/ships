@@ -28,10 +28,10 @@ export function touchedBy(ops: Operation[], members: Member[]): Set<string> {
 
 /** Placeholder of the prompt bar: about the selection when there is one. */
 export function askPlaceholder(selection: { name: string; count: number } | null): string {
-  if (!selection) return 'Vraag de assistent, bv. “maak de bodemlangsspanten HP 140x7”';
+  if (!selection) return 'Ask Keel, e.g. “make the bottom longitudinals HP 140x7”';
   const what =
-    selection.count > 1 ? `${selection.name} en ${selection.count - 1} andere` : selection.name;
-  return `Vraag over ${what}, bv. “maak deze 20 mm hoger”`;
+    selection.count > 1 ? `${selection.name} and ${selection.count - 1} more` : selection.name;
+  return `Ask about ${what}, e.g. “make these 20 mm higher”`;
 }
 
 /**
@@ -39,5 +39,5 @@ export function askPlaceholder(selection: { name: string; count: number } | null
  * is a fresh conversation, so the earlier prompt goes along.
  */
 export function answerPrompt(prompt: string, question: string, answer: string): string {
-  return `${prompt}\n\nAntwoord op "${question}": ${answer}`;
+  return `${prompt}\n\nAnswer to "${question}": ${answer}`;
 }

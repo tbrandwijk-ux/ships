@@ -10,9 +10,9 @@ import {
 } from '../place';
 
 const AXES: [PlaceAxis, string][] = [
-  ['x', 'Spant'],
-  ['y', 'Langs'],
-  ['z', 'Horizontaal'],
+  ['x', 'Frame'],
+  ['y', 'Longitudinal'],
+  ['z', 'Horizontal'],
 ];
 
 /**
@@ -47,11 +47,11 @@ export function PlaceTool({
     const ref = form.refs[b];
     if (ref)
       return (
-        <span className="ref-chip" title="Grens volgt dit onderdeel">
+        <span className="ref-chip" title="Bound follows this member">
           {ref.name}
           <button
             className="link"
-            aria-label={`${label}: onderdeel loslaten`}
+            aria-label={`${label}: release member`}
             onClick={() => {
               const refs = { ...form.refs };
               delete refs[b];
@@ -67,8 +67,8 @@ export function PlaceTool({
         {field(key, label, placeholder)}
         <button
           className={`tool icon-tool${form.picking === b ? ' on' : ''}`}
-          aria-label={`${label}: onderdeel aanklikken`}
-          title="Klik daarna een onderdeel in het model aan als grens"
+          aria-label={`${label}: pick member`}
+          title="Then click a member in the model as the bound"
           onClick={() => set({ picking: form.picking === b ? null : b })}
         >
           ⌖
@@ -96,7 +96,7 @@ export function PlaceTool({
   }
 
   return (
-    <div className="place" role="dialog" aria-label="Plaatsen">
+    <div className="place" role="dialog" aria-label="Add member">
       <div className="seg">
         {(['plate', 'stiffener'] as PlaceKind[]).map((k) => (
           <button
@@ -104,7 +104,7 @@ export function PlaceTool({
             className={`tool${form.kind === k ? ' on' : ''}`}
             onClick={() => set({ kind: k })}
           >
-            {k === 'plate' ? 'Plaat' : 'Verstijver'}
+            {k === 'plate' ? 'Plate' : 'Stiffener'}
           </button>
         ))}
         <span className="sep" />
@@ -119,25 +119,23 @@ export function PlaceTool({
         ))}
       </div>
       <div className="place-row">
-        <span className="muted small">{form.axis === 'x' ? 'Op spant' : `${form.axis} (mm)`}</span>
-        {field('position', 'Positie', form.axis === 'x' ? 'Fr' : 'mm')}
+        <span className="muted small">{form.axis === 'x' ? 'On frame' : `${form.axis} (mm)`}</span>
+        {field('position', 'Position', form.axis === 'x' ? 'Fr' : 'mm')}
         <span className="muted small">
-          {form.picking
-            ? 'klik een onderdeel aan als grens'
-            : 'of klik in het model: plaatst direct'}
+          {form.picking ? 'click a member as the bound' : 'or click in the model: adds it at once'}
         </span>
       </div>
       <div className="place-row">
         {form.kind === 'plate' ? (
           <>
-            <span className="muted small">Dikte</span>
-            {field('thickness', 'Dikte', 'auto')}
+            <span className="muted small">Thickness</span>
+            {field('thickness', 'Thickness', 'auto')}
           </>
         ) : (
           <>
-            <span className="muted small">Profiel</span>
+            <span className="muted small">Profile</span>
             <select
-              aria-label="Profiel"
+              aria-label="Profile"
               value={form.profile}
               disabled={busy}
               onChange={(e) => set({ profile: e.target.value })}
@@ -153,29 +151,29 @@ export function PlaceTool({
         )}
       </div>
       <details className="place-bounds">
-        <summary className="muted small">Begrenzen</summary>
+        <summary className="muted small">Bounds</summary>
         {b.frames && (
           <div className="place-row">
-            <span className="muted small">Van Fr</span>
-            {bound('fromFrame', 'from_frame', 'Van spant', 'Fr')}
-            <span className="muted small">tot Fr</span>
-            {bound('toFrame', 'to_frame', 'Tot spant', 'Fr')}
+            <span className="muted small">From Fr</span>
+            {bound('fromFrame', 'from_frame', 'From frame', 'Fr')}
+            <span className="muted small">to Fr</span>
+            {bound('toFrame', 'to_frame', 'To frame', 'Fr')}
           </div>
         )}
         {b.y && (
           <div className="place-row">
-            <span className="muted small">y van</span>
-            {bound('yMin', 'y_min', 'y van', 'mm')}
-            <span className="muted small">tot</span>
-            {bound('yMax', 'y_max', 'y tot', 'mm')}
+            <span className="muted small">y from</span>
+            {bound('yMin', 'y_min', 'y from', 'mm')}
+            <span className="muted small">to</span>
+            {bound('yMax', 'y_max', 'y to', 'mm')}
           </div>
         )}
         {b.z && (
           <div className="place-row">
-            <span className="muted small">z van</span>
-            {bound('zMin', 'z_min', 'z van', 'mm')}
-            <span className="muted small">tot</span>
-            {bound('zMax', 'z_max', 'z tot', 'mm')}
+            <span className="muted small">z from</span>
+            {bound('zMin', 'z_min', 'z from', 'mm')}
+            <span className="muted small">to</span>
+            {bound('zMax', 'z_max', 'z to', 'mm')}
           </div>
         )}
       </details>
@@ -187,10 +185,10 @@ export function PlaceTool({
           title={message ?? undefined}
           onClick={() => typeof op !== 'string' && onPlace(op)}
         >
-          {placeLabel(form.kind, form.axis)} plaatsen
+          Add {placeLabel(form.kind, form.axis).toLowerCase()}
         </button>
         <button className="link" onClick={onClose}>
-          Sluiten
+          Close
         </button>
       </div>
     </div>

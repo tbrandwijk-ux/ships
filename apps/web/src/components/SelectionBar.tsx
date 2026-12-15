@@ -29,8 +29,8 @@ export function SelectionBar({
   profiles: Profile[];
   busy: boolean;
   onOperation: (op: GridOp) => void;
-  onMore: () => void;
-  onClose: () => void;
+  onMore?: () => void;
+  onClose?: () => void;
   /** How many members "Alle" reaches: same kind on the same body (ADR 030). */
   similar?: number;
   scope?: 'one' | 'all';
@@ -127,7 +127,7 @@ export function SelectionBar({
     if (f === 'profile' && member.profile)
       return (
         <select
-          aria-label="Profiel"
+          aria-label="Profile"
           value={member.profile.designation}
           disabled={busy}
           onChange={(e) => override({ profile: e.target.value })}
@@ -169,31 +169,33 @@ export function SelectionBar({
       <header className="selbar-head">
         <span className="selbar-title">
           {member.name}
-          {others.length > 0 && <span className="selbar-more"> + {others.length} andere</span>}
+          {others.length > 0 && <span className="selbar-more"> + {others.length} more</span>}
         </span>
-        {member.overridden.length > 0 && <span className="badge">aangepast</span>}
-        <button className="selbar-x" aria-label="Selectie opheffen" onClick={onClose}>
-          <Icon name="close" size={14} />
-        </button>
+        {member.overridden.length > 0 && <span className="badge">edited</span>}
+        {onClose && (
+          <button className="selbar-x" aria-label="Clear selection" onClick={onClose}>
+            <Icon name="close" size={14} />
+          </button>
+        )}
       </header>
       {fields.length > 0 && similar > 1 && onScope && others.length === 0 && (
-        <div className="selbar-scope" role="radiogroup" aria-label="Wijziging geldt voor">
+        <div className="selbar-scope" role="radiogroup" aria-label="Change applies to">
           <button
             role="radio"
             aria-checked={scope === 'one'}
             className={scope === 'one' ? 'on' : ''}
             onClick={() => onScope('one')}
           >
-            Alleen deze
+            Only this one
           </button>
           <button
             role="radio"
             aria-checked={scope === 'all'}
             className={scope === 'all' ? 'on' : ''}
-            title="Geldt ook voor onderdelen van deze soort die later worden gegenereerd"
+            title="Also applies to members of this kind generated later"
             onClick={() => onScope('all')}
           >
-            Alle {kindLabel(member.kind).toLowerCase()} ({similar})
+            All {kindLabel(member.kind).toLowerCase()} ({similar})
           </button>
         </div>
       )}
@@ -203,7 +205,7 @@ export function SelectionBar({
             <label key={f} className="selbar-field">
               <span
                 className={f === 'profile' ? undefined : 'scrub'}
-                title={f === 'profile' ? undefined : 'Sleep naar links of rechts om te wijzigen'}
+                title={f === 'profile' ? undefined : 'Drag left or right to change'}
                 {...scrubber(f)}
               >
                 {FIELD_LABEL[f]}
@@ -214,30 +216,33 @@ export function SelectionBar({
         </div>
       ) : (
         <p className="selbar-note">
-          {member.thickness_mm != null ? `Dikte ${member.thickness_mm} mm. ` : ''}Volgt de huid.
+          {member.thickness_mm != null ? `Thickness ${member.thickness_mm} mm. ` : ''}Follows the
+          skin.
         </p>
       )}
       <div className="selbar-actions">
-        <button className="selbar-btn" onClick={onMore}>
-          Meer
-        </button>
+        {onMore && (
+          <button className="selbar-btn" onClick={onMore}>
+            More
+          </button>
+        )}
         {onRange && others.length === 0 && (
           <button
             className="selbar-btn"
-            title="Kopieer de wijzigingen van dit onderdeel naar een bereik spanten"
+            title="Copy this member's edits to a range of frames"
             onClick={onRange}
           >
-            Kopieer naar…
+            Copy to…
           </button>
         )}
         {member.overridden.length > 0 && others.length === 0 && (
           <button
             className="selbar-btn"
             disabled={busy}
-            title="Alle aanpassingen van dit onderdeel terugdraaien"
+            title="Undo every edit of this member"
             onClick={() => onOperation({ kind: 'restore_member', member_id: member.id })}
           >
-            Terug naar gegenereerd
+            Back to generated
           </button>
         )}
       </div>

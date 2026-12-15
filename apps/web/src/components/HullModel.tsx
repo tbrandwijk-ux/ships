@@ -26,16 +26,19 @@ export function HullModel({
   clip = null,
   fitSignal = 0,
   sectionMm = null,
+  straight = false,
   onPick,
   onHoverPoint,
 }: {
   url: string;
   visible?: boolean;
-  clip?: THREE.Plane | null;
+  clip?: THREE.Plane[] | null;
   /** Bump to fit the camera again (e.g. after the layout changed). */
   fitSignal?: number;
   /** With a section: look at the cut from fore, slightly from above and to port. */
   sectionMm?: number | null;
+  /** Look straight along the ship from fore at the section (frame section view). */
+  straight?: boolean;
   onPick?: (point: { x: number; y: number; z: number }, memberIds: string[]) => void;
   /** Click-to-add (ADR 034): the hull point under the cursor, ship axes in mm. */
   onHoverPoint?: (point: { x: number; y: number; z: number } | null) => void;
@@ -56,25 +59,34 @@ export function HullModel({
     object.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (mesh.isMesh || (o as THREE.LineSegments).isLineSegments)
-        (mesh.material as THREE.Material).clippingPlanes = clip ? [clip] : null;
+        (mesh.material as THREE.Material).clippingPlanes = clip;
     });
   }, [object, clip]);
   const bounds = useBounds();
   useEffect(() => {
     // Fit the camera once the model has loaded (Bounds alone fits before Suspense resolves).
     const b = bounds.refresh().clip();
+    const { center, distance, size } = b.getSize();
     if (sectionMm == null) {
-      b.fit();
+      // Back to the three-quarter view from aft, port side up (the start view).
+      const dir = new THREE.Vector3(-60, -80, 50).normalize().multiplyScalar(distance);
+      b.moveTo([center.x + dir.x, center.y + dir.y, center.z + dir.z]).lookAt({
+        target: [center.x, center.y, center.z],
+      });
       return;
     }
-    const { center, distance } = b.getSize();
     const x = sectionMm / 1000;
+    if (straight) {
+      const d = Math.max(size.y, size.z * 1.6) * 2.4;
+      b.moveTo([x + d, center.y, center.z]).lookAt({ target: [x, center.y, center.z] });
+      return;
+    }
     b.moveTo([x + distance * 0.38, center.y + distance * 0.16, center.z + distance * 0.1]).lookAt({
       target: [x, center.y, center.z],
     });
-    // Only on toggling the section, not while sliding it.
+    // On toggling the section, and on every frame step in the straight section view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bounds, object, fitSignal, sectionMm == null]);
+  }, [bounds, object, fitSignal, sectionMm == null, straight, straight ? sectionMm : null]);
   return (
     <group rotation={[Math.PI / 2, 0, 0]} visible={visible}>
       <primitive

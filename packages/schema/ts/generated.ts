@@ -91,6 +91,7 @@ export interface Keel {
   HullFormat?: HullFormat;
   Joint?: Joint;
   LongitudinalTable?: LongitudinalTable;
+  MarkProductionReady?: MarkProductionReady;
   Material?: Material;
   Member?: Member;
   MemberKind?: MemberKind;
@@ -533,6 +534,12 @@ export interface History {
   can_undo: boolean;
   head: number;
   total: number;
+}
+/**
+ * Mark the current state as production ready (ADR 042). Any later change clears it.
+ */
+export interface MarkProductionReady {
+  kind: 'mark_production_ready';
 }
 /**
  * One structural member. Geometry is derived from (shell, grid, parameters).

@@ -36,10 +36,10 @@ describe('toFeatures', () => {
       [web],
     );
     expect(f.map((x) => [x.label, x.detail])).toEqual([
-      ['Spantafstand', 'mid 600 mm'],
+      ['Frame spacing', 'mid 600 mm'],
       ['Webspant 22', '+120 mm'],
-      ['Plaat', 'spant 40'],
-      ['Verstijver', 'z 900 mm'],
+      ['Plate', 'frame 40'],
+      ['Stiffener', 'z 900 mm'],
     ]);
     expect(f[1].target).toEqual({ kind: 'member', id: 'web:22' });
     expect(f[3].ai && !f[3].active).toBe(true);

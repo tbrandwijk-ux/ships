@@ -25,6 +25,7 @@ export const NO_CHANGE: MemberOverride = {
   corner_radius_mm: null,
   snipe_angle_deg: null,
   snipe_toe_mm: null,
+  cutouts: null,
 };
 
 /**
@@ -50,7 +51,7 @@ export function MemberCard({
   members?: Member[];
   templates?: MemberTemplate[];
 }) {
-  const material = member.material === 'aluminium' ? 'aluminium' : 'staal';
+  const material = member.material === 'aluminium' ? 'aluminium' : 'steel';
   const override = (changes: Partial<MemberOverride>) =>
     onOperation({
       kind: 'override_member',
@@ -64,10 +65,10 @@ export function MemberCard({
       <div className="card-title row">
         <span>
           {member.name}
-          {member.source === 'manual' && <span className="badge">handmatig</span>}
-          {member.overridden.length > 0 && <span className="badge">aangepast</span>}
+          {member.source === 'manual' && <span className="badge">placed</span>}
+          {member.overridden.length > 0 && <span className="badge">edited</span>}
         </span>
-        <button className="link" onClick={onClose} aria-label="Sluiten">
+        <button className="link" onClick={onClose} aria-label="Close">
           ×
         </button>
       </div>
@@ -75,7 +76,7 @@ export function MemberCard({
         <tbody>
           {member.profile && (
             <tr>
-              <td>Profiel</td>
+              <td>Profile</td>
               <td>
                 <select
                   aria-label="Profiel"
@@ -94,7 +95,7 @@ export function MemberCard({
           )}
           {member.thickness_mm != null && (
             <tr>
-              <td>Dikte (mm)</td>
+              <td>Thickness (mm)</td>
               <td>
                 {editable ? (
                   <SpacingInput
@@ -111,7 +112,7 @@ export function MemberCard({
           )}
           {member.web_height_mm != null && (
             <tr>
-              <td>Hoogte (mm)</td>
+              <td>Height (mm)</td>
               <td>
                 <SpacingInput
                   label="Hoogte"
@@ -150,7 +151,7 @@ export function MemberCard({
           )}
           {member.profile && member.snipe_angle_deg != null && (
             <tr>
-              <td>Teen (mm)</td>
+              <td>Toe (mm)</td>
               <td>
                 <SpacingInput
                   label="Teen"
@@ -163,7 +164,7 @@ export function MemberCard({
           )}
           {member.kind === 'web_frame' && (
             <tr>
-              <td>Hoekradius (mm)</td>
+              <td>Corner radius (mm)</td>
               <td>
                 <SpacingInput
                   label="Hoekradius"
@@ -176,7 +177,7 @@ export function MemberCard({
           )}
           {HOLED.has(member.kind) && (
             <tr>
-              <td>Gaten Ø (mm)</td>
+              <td>Holes Ø (mm)</td>
               <td>
                 <SpacingInput
                   label="Gatdiameter"
@@ -189,10 +190,10 @@ export function MemberCard({
           )}
           {HOLED.has(member.kind) && member.hole_diameter_mm != null && (
             <tr>
-              <td>Hart op hart (mm)</td>
+              <td>Spacing (mm)</td>
               <td>
                 <SpacingInput
-                  label="Hart op hart"
+                  label="Spacing"
                   value={member.hole_spacing_mm ?? Math.round(2.5 * member.hole_diameter_mm)}
                   disabled={busy}
                   onCommit={(v) => v != null && override({ hole_spacing_mm: v })}
@@ -202,8 +203,8 @@ export function MemberCard({
           )}
           {(
             [
-              ['deck_connection', 'Aan dekbalk', member.deck_connection],
-              ['bottom_connection', 'Aan wrang', member.bottom_connection],
+              ['deck_connection', 'To deck beam', member.deck_connection],
+              ['bottom_connection', 'To floor', member.bottom_connection],
             ] as const
           ).map(
             ([field, label, value]) =>
@@ -229,7 +230,7 @@ export function MemberCard({
           )}
           {TRANSVERSE.has(member.kind) && member.frame != null && (
             <tr>
-              <td>Spant</td>
+              <td>Frame</td>
               <td>
                 <SpacingInput
                   label="Spant"
@@ -242,10 +243,10 @@ export function MemberCard({
           )}
           {TRANSVERSE.has(member.kind) && member.frame != null && member.plane && (
             <tr>
-              <td>Uit spant (mm)</td>
+              <td>Off frame (mm)</td>
               <td>
                 <SpacingInput
-                  label="Afstand tot spant"
+                  label="Offset from frame"
                   value={offsetFrom(member, frames)}
                   disabled={busy}
                   onCommit={(v) => override({ offset_mm: v ?? 0 })}
@@ -267,18 +268,18 @@ export function MemberCard({
             </tr>
           )}
           <tr>
-            <td>Materiaal</td>
+            <td>Material</td>
             <td>{material}</td>
           </tr>
           {member.area_m2 != null && (
             <tr>
-              <td>Oppervlak</td>
+              <td>Area</td>
               <td>{member.area_m2.toFixed(2)} m²</td>
             </tr>
           )}
           {member.volume_m3 != null && (
             <tr>
-              <td>Gewicht</td>
+              <td>Weight</td>
               <td>{formatWeight(member.volume_m3 * DENSITY[member.material])}</td>
             </tr>
           )}
@@ -303,7 +304,7 @@ export function MemberCard({
               onClose();
             }}
           >
-            Verwijderen
+            Delete
           </button>
           {member.overridden.length > 0 && (
             <button
@@ -311,7 +312,7 @@ export function MemberCard({
               disabled={busy}
               onClick={() => onOperation({ kind: 'restore_member', member_id: member.id })}
             >
-              Terug naar gegenereerd
+              Back to generated
             </button>
           )}
         </div>
@@ -363,11 +364,11 @@ function CopyAndTemplates({
     <div className="copy-box">
       {detailed && member.frame != null && (
         <div className="range-row">
-          <span>Kopieer naar Fr</span>
+          <span>Copy to Fr</span>
           <input
             className="num small-num"
             type="number"
-            aria-label="Kopieer van spant"
+            aria-label="Copy from frame"
             value={from ?? ''}
             onChange={(e) => setFrom(e.target.value === '' ? null : Number(e.target.value))}
           />
@@ -375,7 +376,7 @@ function CopyAndTemplates({
           <input
             className="num small-num"
             type="number"
-            aria-label="Kopieer tot en met spant"
+            aria-label="Copy to frame"
             value={to ?? ''}
             onChange={(e) => setTo(e.target.value === '' ? null : Number(e.target.value))}
           />
@@ -397,8 +398,8 @@ function CopyAndTemplates({
       {detailed && (
         <div className="range-row">
           <input
-            aria-label="Naam template"
-            placeholder="Naam template"
+            aria-label="Template name"
+            placeholder="Template name"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -415,14 +416,14 @@ function CopyAndTemplates({
               setName('');
             }}
           >
-            Opslaan als template
+            Save as template
           </button>
         </div>
       )}
       {own.length > 0 && (
         <div className="range-row">
           <select aria-label="Template" value={chosen} onChange={(e) => setChosen(e.target.value)}>
-            <option value="">Template kiezen…</option>
+            <option value="">Choose template…</option>
             {own.map((t) => (
               <option key={t.name} value={t.name}>
                 {t.name}
@@ -436,7 +437,7 @@ function CopyAndTemplates({
               onOperation({ kind: 'apply_template', name: chosen, targets: [member.id] })
             }
           >
-            Toepassen
+            Apply
           </button>
         </div>
       )}

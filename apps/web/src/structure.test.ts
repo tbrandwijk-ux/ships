@@ -27,6 +27,8 @@ const m = (id: string, kind: Member['kind']): Member => ({
   snipe_angle_deg: null,
   snipe_toe_mm: null,
   mesh_key: null,
+  cutouts: [],
+  marks: [],
 });
 
 describe('countByKind', () => {
@@ -40,6 +42,6 @@ describe('countByKind', () => {
       ['bulkhead', 1],
       ['frame', 2],
     ]);
-    expect(kindLabel('web_frame')).toBe('Webspanten');
+    expect(kindLabel('web_frame')).toBe('Web frames');
   });
 });

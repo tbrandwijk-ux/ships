@@ -52,9 +52,9 @@ export const BOUND_AXIS: Record<Bound, PlaceAxis> = {
 };
 
 const AXIS_NAME: Record<PlaceAxis, string> = {
-  x: 'dwars (x)',
-  y: 'langs (y)',
-  z: 'horizontaal (z)',
+  x: 'transverse (x)',
+  y: 'longitudinal (y)',
+  z: 'horizontal (z)',
 };
 
 /**
@@ -66,11 +66,11 @@ export function withRef(form: PlaceForm, members: Member[], ids: string[]): Plac
   const bound = form.picking;
   if (!bound) return form;
   const hits = ids.map((id) => members.find((m) => m.id === id)).filter((m): m is Member => !!m);
-  if (hits.length === 0) return 'Klik op een onderdeel.';
+  if (hits.length === 0) return 'Click a member.';
   const axis = BOUND_AXIS[bound];
   const member = hits.find((m) => m.plane?.axis === axis) ?? hits[0]!;
   if (member.plane?.axis !== axis)
-    return `${member.name} ligt niet op een ${AXIS_NAME[axis]} vlak; kies een ander onderdeel.`;
+    return `${member.name} is not on a ${AXIS_NAME[axis]} plane; pick another member.`;
   return {
     ...form,
     refs: { ...form.refs, [bound]: { id: member.id, name: member.name } },
@@ -84,10 +84,10 @@ export function boundsFor(axis: PlaceAxis): { frames: boolean; y: boolean; z: bo
   return { frames: axis !== 'x', y: axis !== 'y', z: axis !== 'z' };
 }
 
-/** Dutch name of what the form will place, e.g. "Platform" or "Langsspant". */
+/** Name of what the form will place, e.g. "Platform" or "Longitudinal". */
 export function placeLabel(kind: PlaceKind, axis: PlaceAxis): string {
-  if (kind === 'stiffener') return axis === 'x' ? 'Spant' : 'Langsspant';
-  return { x: 'Schot', y: 'Langsschot', z: 'Platform' }[axis];
+  if (kind === 'stiffener') return axis === 'x' ? 'Frame' : 'Longitudinal';
+  return { x: 'Bulkhead', y: 'Longitudinal bulkhead', z: 'Platform' }[axis];
 }
 
 function num(text: string): number | null {
@@ -100,8 +100,8 @@ function num(text: string): number | null {
 /** The add_member operation for the form, or a message saying what is missing. */
 export function toAddMember(form: PlaceForm): AddMember | string {
   const pos = num(form.position);
-  if (pos === null) return form.axis === 'x' ? 'Kies een spant.' : 'Kies een positie.';
-  if (Number.isNaN(pos)) return 'Positie is geen getal.';
+  if (pos === null) return form.axis === 'x' ? 'Choose a frame.' : 'Choose a position.';
+  if (Number.isNaN(pos)) return 'Position is not a number.';
   const values = {
     thickness: num(form.thickness),
     fromFrame: num(form.fromFrame),
@@ -111,7 +111,7 @@ export function toAddMember(form: PlaceForm): AddMember | string {
     zMin: num(form.zMin),
     zMax: num(form.zMax),
   };
-  if (Object.values(values).some((v) => Number.isNaN(v))) return 'Een waarde is geen getal.';
+  if (Object.values(values).some((v) => Number.isNaN(v))) return 'A value is not a number.';
   const b = boundsFor(form.axis);
   const plate = form.kind === 'plate';
   const round = (v: number | null) => (v === null ? null : Math.round(v));
@@ -189,7 +189,7 @@ export interface PlacePreview {
 }
 
 function fmt(mm: number): string {
-  return Math.round(mm).toLocaleString('nl-NL');
+  return Math.round(mm).toLocaleString('en-GB');
 }
 
 /**
@@ -256,7 +256,7 @@ export function previewAt(
   const where = axis === 'x' ? `Fr ${position}` : `${axis} = ${fmt(at)} mm`;
   const label =
     `${placeLabel(form.kind, axis)} ${where}` +
-    (names.length > 0 ? ` · tot ${names.join(', ')}` : ' · tot de romp');
+    (names.length > 0 ? ` · to ${names.join(', ')}` : ' · to the hull');
   return { axis, at, position, min, max, refs, label };
 }
 
@@ -302,7 +302,7 @@ export function positionDim(m: Member, box: MemberBox): PositionDim | null {
     return {
       from: [c[0], 0, c[2]],
       to: [c[0], at, c[2]],
-      text: `${mm} uit hart`,
+      text: `${mm} off centre`,
       field: 'position_mm',
       value: Math.round(at),
       unit: 'mm',
@@ -310,7 +310,7 @@ export function positionDim(m: Member, box: MemberBox): PositionDim | null {
   return {
     from: [c[0], c[1], 0],
     to: [c[0], c[1], at],
-    text: `${mm} boven basis`,
+    text: `${mm} above base`,
     field: 'position_mm',
     value: Math.round(at),
     unit: 'mm',

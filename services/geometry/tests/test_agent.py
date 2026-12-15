@@ -185,7 +185,7 @@ def test_clarify_returns_questions(yacht: str, store: ShellStore) -> None:
 def test_refusal_changes_nothing(yacht: str, store: ShellStore) -> None:
     fake = FakeClient([lambda m: SimpleNamespace(content=[], stop_reason="refusal")])
     reply = run_agent(yacht, "x", store, CONFIG, lambda p: fake)
-    assert reply.stop_reason == "refusal" and "geweigerd" in reply.reply
+    assert reply.stop_reason == "refusal" and "declined" in reply.reply
     assert reply.operations == []
 
 

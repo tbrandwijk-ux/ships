@@ -42,7 +42,7 @@ def test_bulkhead_is_a_plate_towards_the_keerspant(midship) -> None:  # type: ig
         assert p.plane is not None and p.thickness_mm is not None
         result = geometry.member_shape(solid, p)
         assert result is not None
-        area, shape = result
+        area, shape, _ = result
         assert shape.volume == pytest.approx(area * p.thickness_mm, rel=1e-6)
         bb = shape.bounding_box()
         x = p.plane.position_mm
@@ -69,7 +69,7 @@ def test_frame_has_web_and_bulb(midship) -> None:  # type: ignore[no-untyped-def
     assert fl is not None
     result = geometry.member_shape(solid, p)
     assert result is not None
-    area, shape = result
+    area, shape, _ = result
     h, tw = p.profile.height_mm, p.profile.web_thickness_mm
     # Web: a band of depth h along the girth. Bulb: a band of depth tf at the web's top,
     # extruded over the bulb width. Bands scale with depth up to corner effects (~1 %).

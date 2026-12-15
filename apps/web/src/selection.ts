@@ -40,14 +40,14 @@ export function keyFields(m: Member): KeyField[] {
 
 /** Field labels, as in the full card. */
 export const FIELD_LABEL: Record<KeyField, string> = {
-  profile: 'Profiel',
-  thickness_mm: 'Dikte',
-  web_height_mm: 'Hoogte',
-  corner_radius_mm: 'Hoekradius',
+  profile: 'Profile',
+  thickness_mm: 'Thickness',
+  web_height_mm: 'Height',
+  corner_radius_mm: 'Corner radius',
   arm_mm: 'Arm',
-  hole_diameter_mm: 'Gaten Ø',
-  frame: 'Spant',
-  position_mm: 'Positie',
+  hole_diameter_mm: 'Holes Ø',
+  frame: 'Frame',
+  position_mm: 'Position',
 };
 
 /**
@@ -75,7 +75,7 @@ export function mergeEdits(features: Feature[], head: number): Feature[] {
       out[out.length - 1] = {
         ...f,
         ai: prev.ai || f.ai,
-        detail: `${n} wijzigingen${f.detail ? `, laatste ${f.detail}` : ''}`,
+        detail: `${n} changes${f.detail ? `, last ${f.detail}` : ''}`,
       };
     } else {
       out.push(f);
@@ -85,7 +85,7 @@ export function mergeEdits(features: Feature[], head: number): Feature[] {
   return out;
 }
 
-/** Members that "Alle van dit soort" reaches (ADR 030): same kind on the same body. */
+/** Members that "all of this kind" reaches (ADR 030): same kind on the same body. */
 export function similarTo(m: Member, members: Member[]): Member[] {
   const body = m.body ?? 'hull';
   return members.filter((o) => o.kind === m.kind && (o.body ?? 'hull') === body);

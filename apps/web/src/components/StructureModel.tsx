@@ -7,9 +7,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { MemberBox } from '../place';
 import { addEdges } from './Studio';
 
-const HIGHLIGHT = new THREE.Color('#ff3d71');
+const HIGHLIGHT = new THREE.Color('#2f6fe0');
 /** Hover (ADR 027): a light tint towards this colour shows what a click would select. */
-const HOVER = new THREE.Color('#2f80d1');
+const HOVER = new THREE.Color('#7fb0ff');
 /** Members a change to "all of this kind" reaches (ADR 030). */
 const MARKED = new THREE.Color('#f0883e');
 const UNCHECKED = '#b8c0c8';
@@ -132,7 +132,7 @@ export function StructureModel({
   onSelect: (id: string | null, mode?: 'add' | 'ring') => void;
   /** Colour per member id (e.g. rule-check status); members not in the map are grey. */
   colors?: Map<string, string> | null;
-  clip?: THREE.Plane | null;
+  clip?: THREE.Plane[] | null;
   moveAxis?: Axis | null;
   onMove?: (deltaMm: number) => void;
   /** Place tool: report the clicked point and every member under the cursor, nearest first. */
@@ -188,7 +188,7 @@ export function StructureModel({
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh && !(o as THREE.LineSegments).isLineSegments) return;
       const mat = mesh.material as THREE.Material;
-      mat.clippingPlanes = clip ? [clip] : null;
+      mat.clippingPlanes = clip;
       if (mesh.userData.cap) {
         mesh.visible = clip !== null;
         return;

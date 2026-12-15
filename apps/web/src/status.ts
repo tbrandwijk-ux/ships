@@ -25,7 +25,7 @@ export function modelStatus(members: Member[], issues: ShellIssue[]): ModelStatu
   if (noSolid.length > 0)
     problems.push({
       severity: 'warning',
-      text: `${noSolid.length} onderdeel/onderdelen zonder volume (geen solid): ${noSolid
+      text: `${noSolid.length} member(s) without volume (no solid): ${noSolid
         .slice(0, 3)
         .map((m) => m.name)
         .join(', ')}${noSolid.length > 3 ? '…' : ''}`,
@@ -48,5 +48,5 @@ export function modelStatus(members: Member[], issues: ShellIssue[]): ModelStatu
 
 /** "48,2 t" */
 export function tonnes(t: number): string {
-  return `${t.toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} t`;
+  return `${t.toLocaleString('en-GB', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} t`;
 }

@@ -21,16 +21,16 @@ export interface Feature {
 }
 
 const PLATE_KINDS = new Set(['bulkhead', 'shell_plate', 'deck_plate', 'wall_plate']);
-/** One changed property of an override, short: "spant 30", "+120 mm", "t 8". */
+/** One changed property of an override, short: "frame 30", "+120 mm", "t 8". */
 function changeText(key: string, v: unknown): string {
   const n = typeof v === 'number' ? v : NaN;
   switch (key) {
     case 'frame':
-      return `spant ${String(v)}`;
+      return `frame ${String(v)}`;
     case 'offset_mm':
       return `${n > 0 ? '+' : ''}${n} mm`;
     case 'position_mm':
-      return `naar ${n} mm`;
+      return `to ${n} mm`;
     case 'thickness_mm':
       return `t ${n}`;
     case 'web_height_mm':
@@ -38,11 +38,13 @@ function changeText(key: string, v: unknown): string {
     case 'arm_mm':
       return `arm ${n}`;
     case 'hole_diameter_mm':
-      return n ? `gaten Ø${n}` : 'geen gaten';
+      return n ? `holes Ø${n}` : 'no holes';
     case 'corner_radius_mm':
       return `R ${n}`;
     case 'snipe_angle_deg':
-      return n ? `snipe ${n}°` : 'geen snipe';
+      return n ? `snipe ${n}°` : 'no snipe';
+    case 'cutouts':
+      return Array.isArray(v) ? `${v.length} cut-out${v.length === 1 ? '' : 's'}` : 'cut-outs';
     default:
       return String(v);
   }
@@ -52,16 +54,16 @@ function str(v: unknown): string {
   return typeof v === 'string' ? v : '';
 }
 
-/** The member's name without its current offset ("Webspant Fr 30 +300" -> "Webspant Fr 30"),
+/** The member's name without its current offset ("Web frame Fr 30 +300" -> "Web frame Fr 30"),
  * so every edit of one member reads the same while the detail says what changed. */
 function memberName(id: string, members: Map<string, Member>): string {
   return (members.get(id)?.name ?? id).replace(/ [+-]\d+$/, '');
 }
 
 function where(p: Record<string, unknown>): string {
-  if (p.frame != null) return `spant ${String(p.frame)}`;
+  if (p.frame != null) return `frame ${String(p.frame)}`;
   const axis = str(p.axis);
-  if (p.position_mm != null) return `${axis || 'vlak'} ${String(p.position_mm)} mm`;
+  if (p.position_mm != null) return `${axis || 'plane'} ${String(p.position_mm)} mm`;
   return '';
 }
 
@@ -81,7 +83,7 @@ export function toFeatures(ops: Operation[], members: Member[]): Feature[] {
         case 'set_frame_spacing':
           return {
             ...base,
-            label: 'Spantafstand',
+            label: 'Frame spacing',
             detail: `${str(p.zone_id)} ${String(p.spacing_mm ?? '')} mm`.trim(),
             icon: 'grid',
             target: { kind: 'grid' },
@@ -89,7 +91,7 @@ export function toFeatures(ops: Operation[], members: Member[]): Feature[] {
         case 'set_longitudinal_spacing':
           return {
             ...base,
-            label: 'Langsafstand',
+            label: 'Longitudinal spacing',
             detail: `${String(p.spacing_mm ?? '')} mm`,
             icon: 'grid',
             target: { kind: 'grid' },
@@ -97,7 +99,7 @@ export function toFeatures(ops: Operation[], members: Member[]): Feature[] {
         case 'reset_grid':
           return {
             ...base,
-            label: 'Raster standaard',
+            label: 'Grid default',
             detail: '',
             icon: 'grid',
             target: { kind: 'grid' },
@@ -105,17 +107,25 @@ export function toFeatures(ops: Operation[], members: Member[]): Feature[] {
         case 'set_generator_params':
           return {
             ...base,
-            label: 'Instellingen constructie',
+            label: 'Structure settings',
             detail: '',
             icon: 'generate',
             target: { kind: 'structure' },
+          };
+        case 'mark_production_ready':
+          return {
+            ...base,
+            label: 'Production ready',
+            detail: '',
+            icon: 'feature',
+            target: { kind: 'none' },
           };
         case 'add_member': {
           const kind = str(p.member_kind);
           const plate = PLATE_KINDS.has(kind);
           return {
             ...base,
-            label: plate ? 'Plaat' : 'Verstijver',
+            label: plate ? 'Plate' : 'Stiffener',
             detail: where(p),
             icon: plate ? 'plate' : 'stiffener',
             target: id ? { kind: 'member', id } : { kind: 'none' },
@@ -139,7 +149,7 @@ export function toFeatures(ops: Operation[], members: Member[]): Feature[] {
             .map(([k, v]) => changeText(k, v));
           return {
             ...base,
-            label: `Alle ${kindLabel(str(p.member_kind)).toLowerCase()}`,
+            label: `All ${kindLabel(str(p.member_kind)).toLowerCase()}`,
             detail: [...new Set(changes)].join(', '),
             icon: 'edit',
             target: { kind: 'none' },
@@ -149,8 +159,8 @@ export function toFeatures(ops: Operation[], members: Member[]): Feature[] {
           const n = Array.isArray(p.targets) ? p.targets.length : 0;
           return {
             ...base,
-            label: `Kopie ${memberName(id, byId)}`,
-            detail: `naar ${n} ${n === 1 ? 'onderdeel' : 'onderdelen'}`,
+            label: `Copy ${memberName(id, byId)}`,
+            detail: `to ${n} ${n === 1 ? 'member' : 'members'}`,
             icon: 'edit',
             target: { kind: 'member', id },
           };
@@ -169,7 +179,7 @@ export function toFeatures(ops: Operation[], members: Member[]): Feature[] {
           return {
             ...base,
             label: `Template ${str(p.name)}`,
-            detail: n === 1 ? memberName(first, byId) : `${n} onderdelen`,
+            detail: n === 1 ? memberName(first, byId) : `${n} members`,
             icon: 'edit',
             target: first ? { kind: 'member', id: first } : { kind: 'none' },
           };
@@ -177,7 +187,7 @@ export function toFeatures(ops: Operation[], members: Member[]): Feature[] {
         case 'delete_member':
           return {
             ...base,
-            label: `Verwijder ${memberName(id, byId)}`,
+            label: `Delete ${memberName(id, byId)}`,
             detail: '',
             icon: 'delete',
             target: { kind: 'none' },
@@ -185,7 +195,7 @@ export function toFeatures(ops: Operation[], members: Member[]): Feature[] {
         case 'restore_member':
           return {
             ...base,
-            label: `Herstel ${memberName(id, byId)}`,
+            label: `Restore ${memberName(id, byId)}`,
             detail: '',
             icon: 'restore',
             target: { kind: 'member', id },
