@@ -85,6 +85,8 @@ class MemberPlan:
     scallop_radius_mm: float | None = None
     # Collar plates where a slot passes a watertight member (ADR 042).
     collar: bool = False
+    collar_lap_mm: float | None = None  # None = collar_lap(thickness) (ADR 043)
+    collar_thickness_mm: float | None = None  # None = the member's thickness
     # Hand cut-outs on the member's plane (ADR 042): (u, v, width, height, radius).
     cutouts: tuple[tuple[float, float, float, float, float], ...] = ()
     deck_connection: ConnectionType | None = None  # frames: shown on the member card
@@ -195,6 +197,8 @@ def resolve(
         drain_hole_radius_mm=params.drain_hole_radius_mm,
         scallop_radius_mm=params.scallop_radius_mm,
         collars=params.collars,
+        collar_lap_mm=params.collar_lap_mm,
+        collar_thickness_mm=params.collar_thickness_mm,
         plate_length_mm=params.plate_length_mm,
         plate_width_mm=params.plate_width_mm,
         block_length_mm=params.block_length_mm,

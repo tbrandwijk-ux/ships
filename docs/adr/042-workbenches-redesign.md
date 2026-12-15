@@ -49,9 +49,8 @@ Dutch) and for a light mode with a switch.
   kind. The Detail workbench lists the counts per kind and highlights one kind.
 - Collars (`GeneratorParams.collars`, default off): watertight bulkheads are slotted for
   passing longitudinals and get a collar plate. The collar is the slot widened by
-  `COLLAR_LAP_MM` = 40, less the profile, one plate thickness thick. ASSUMPTION: 40 mm lap
-  and collar thickness equal to the bulkhead thickness, after common yard practice; to be
-  confirmed by Thomas.
+  a lap, less the profile. Lap and thickness are set in ADR 043 (IACS CSR overlap rule,
+  editable).
 - `Structure.open_penetrations` counts the slots in watertight bulkheads without a collar.
 
 ### Sketch on plane
