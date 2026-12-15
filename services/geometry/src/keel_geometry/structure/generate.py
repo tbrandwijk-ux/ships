@@ -123,13 +123,15 @@ def geom_key(shell_id: str, p: MemberPlan) -> GeomKey:
         p.scallops,
         p.scallop_radius_mm,
         p.collar,
+        p.collar_lap_mm,
+        p.collar_thickness_mm,
         p.cutouts,
     )
 
 
 _CACHE_SIZE = 5000
 # Bump when member geometry code changes, so cached meshes on disk are rebuilt.
-MEMBER_CACHE_VERSION = "7"
+MEMBER_CACHE_VERSION = "8"
 
 
 def mesh_key(key: GeomKey) -> str:
