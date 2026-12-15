@@ -57,7 +57,7 @@ export function Wizard({
       <div className="wizard-body">
         <Question
           label="Vessel type"
-          why="Sets hull and deckhouse material and how often a web frame comes."
+          why="Sets hull and deckhouse material, framing and how often a web frame comes. Aluminium yacht: longitudinal, web rings every 1200 mm, double bottom and R35 details."
         >
           <Choice
             value={type}
@@ -96,6 +96,19 @@ export function Wizard({
         </button>
         {more && (
           <>
+            <Question label="Longitudinal spacing" why={why.longitudinalSpacingMm}>
+              <input
+                className="num"
+                type="number"
+                aria-label="Longitudinal spacing"
+                min={100}
+                max={2000}
+                step={10}
+                value={a.longitudinalSpacingMm}
+                onChange={(e) => set({ longitudinalSpacingMm: Number(e.target.value) })}
+              />{' '}
+              mm
+            </Question>
             <Question label="Hull material" why={why.material}>
               <Choice
                 value={a.material}

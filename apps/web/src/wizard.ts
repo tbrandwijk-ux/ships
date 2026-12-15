@@ -16,6 +16,8 @@ export interface WizardAnswers {
   material: Material;
   system: StructuralSystem;
   frameSpacingMm: number;
+  /** Spacing of the longitudinals (y and z), from the grid. */
+  longitudinalSpacingMm: number;
   webFrameEvery: number;
   frameProfile: string;
   longitudinalProfile: string;
@@ -36,6 +38,7 @@ export function currentAnswers(resolved: GeneratorParams, grid: Grid): WizardAns
     material: resolved.material,
     system: systems.includes('longitudinal') ? 'longitudinal' : 'transverse',
     frameSpacingMm: mid?.frame_spacing_mm ?? 500,
+    longitudinalSpacingMm: grid.longitudinals.y_spacing_mm ?? 0,
     webFrameEvery: resolved.web_frame_every,
     frameProfile: resolved.frame_profile ?? '',
     longitudinalProfile: resolved.longitudinal_profile ?? '',
@@ -54,6 +57,8 @@ export function reasons(lengthM: number): Record<keyof WizardAnswers, string> {
       lengthM < LONGITUDINAL_FROM_M
         ? `Ships shorter than about ${LONGITUDINAL_FROM_M} m are usually transversely framed: a frame on every frame, web frames in between.`
         : `From about ${LONGITUDINAL_FROM_M} m longitudinal framing is usual: longitudinals carry the hull girder bending.`,
+    longitudinalSpacingMm:
+      'Longitudinals at about the frame spacing in steel; aluminium yachts often use about 300 mm.',
     frameSpacingMm:
       'Rule of thumb 450 + 2 × L mm (L in m), rounded. Change it per zone under Grid.',
     webFrameEvery:
@@ -80,6 +85,16 @@ export function wizardOps(
   if (answers.frameSpacingMm !== now.frameSpacingMm)
     for (const z of grid.frames.zones)
       ops.push({ kind: 'set_frame_spacing', zone_id: z.id, spacing_mm: answers.frameSpacingMm });
+  if (answers.longitudinalSpacingMm !== now.longitudinalSpacingMm)
+    ops.push({
+      kind: 'set_longitudinal_spacing',
+      y_spacing_mm: answers.longitudinalSpacingMm,
+      z_spacing_mm: answers.longitudinalSpacingMm,
+    });
+  // The aluminium longitudinal style (ADR 044) is derived from material + system; its
+  // drain holes and scallops are R35 like the reference construction.
+  const aluStyle = answers.material === 'aluminium' && answers.system === 'longitudinal';
+  const wasAlu = now.material === 'aluminium' && now.system === 'longitudinal';
   const next: GeneratorParams = {
     ...params,
     material: answers.material,
@@ -90,6 +105,7 @@ export function wizardOps(
     superstructure_material: answers.superstructureMaterial,
     deck_connection: answers.deckConnection,
     bottom_connection: answers.bottomConnection,
+    ...(aluStyle !== wasAlu ? { drain_hole_radius_mm: aluStyle ? 35 : 50 } : {}),
   };
   const changed =
     answers.material !== now.material ||
@@ -105,10 +121,11 @@ export function wizardOps(
 }
 
 /** First question of the three (ADR 033): what kind of vessel. */
-export type VesselType = 'yacht' | 'workboat' | 'inland';
+export type VesselType = 'yacht' | 'alu_yacht' | 'workboat' | 'inland';
 
 export const VESSEL_TYPES: [VesselType, string][] = [
   ['yacht', 'Yacht'],
+  ['alu_yacht', 'Aluminium yacht'],
   ['workboat', 'Workboat'],
   ['inland', 'Inland vessel'],
 ];
@@ -117,12 +134,25 @@ export const VESSEL_TYPES: [VesselType, string][] = [
  * Defaults per vessel type. ASSUMPTION (ADR 033): yachts steel hull with aluminium
  * superstructure; workboats and inland vessels all steel; inland vessels have a web frame
  * every 3 frames (heavier cargo decks), the others every 4. Everything stays editable under
- * "More settings".
+ * "More settings". Aluminium yacht (ADR 044): all aluminium, longitudinally framed, stations
+ * every 600 mm with a web ring on every second one, longitudinals every 300 mm.
  */
 export function withVesselType(a: WizardAnswers, type: VesselType): WizardAnswers {
   switch (type) {
     case 'yacht':
       return { ...a, material: 'steel', superstructureMaterial: 'aluminium', webFrameEvery: 4 };
+    case 'alu_yacht':
+      return {
+        ...a,
+        material: 'aluminium',
+        superstructureMaterial: null,
+        system: 'longitudinal',
+        frameSpacingMm: 600,
+        longitudinalSpacingMm: 300,
+        webFrameEvery: 2,
+        frameProfile: '',
+        longitudinalProfile: '',
+      };
     case 'workboat':
       return { ...a, material: 'steel', superstructureMaterial: null, webFrameEvery: 4 };
     case 'inland':
@@ -132,6 +162,7 @@ export function withVesselType(a: WizardAnswers, type: VesselType): WizardAnswer
 
 /** Best guess of the vessel type behind the current answers. */
 export function vesselTypeOf(a: WizardAnswers): VesselType {
+  if (a.material === 'aluminium' && a.system === 'longitudinal') return 'alu_yacht';
   if (a.superstructureMaterial === 'aluminium' || a.material === 'aluminium') return 'yacht';
   return a.webFrameEvery === 3 ? 'inland' : 'workboat';
 }

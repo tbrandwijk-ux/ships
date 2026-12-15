@@ -13,7 +13,9 @@ export type MemberKind =
   | 'deck_beam'
   | 'stiffener'
   | 'floor'
-  | 'bracket';
+  | 'bracket'
+  | 'tank_top'
+  | 'pillar';
 export type OperationAuthor = 'human' | 'ai';
 export type BodyKind = 'hull' | 'deckhouse';
 export type Material = 'steel' | 'aluminium';
@@ -30,7 +32,8 @@ export type ConnectionType = 'bracket' | 'continuous' | 'direct';
 /**
  * Kinds of detail the detailing pass and hand cut-outs make (ADR 040, ADR 042).
  */
-export type DetailKind = 'slot' | 'collar' | 'scallop' | 'drain' | 'cutout';
+export type DetailKind =
+  'slot' | 'collar' | 'scallop' | 'drain' | 'cutout' | 'lightening' | 'manhole' | 'slot_weld';
 /**
  * How an ordinary frame joins the deck beam (deck joint) or the floor (bottom joint),
  * ADR 022.
@@ -46,6 +49,10 @@ export type Material1 = 'steel' | 'aluminium';
  * Which side of the model surface the shell and deck plating lies on (ADR 010).
  */
 export type PlatingSide = 'inside' | 'outside';
+/**
+ * Set of defaults the generator follows (ADR 044).
+ */
+export type StructureStyle = 'classic' | 'aluminium_longitudinal';
 export type StructuralSystem = 'transverse' | 'longitudinal';
 export type GridLineKind = 'frame' | 'buttock' | 'waterline';
 export type HullFormat = 'step' | 'iges';
@@ -128,6 +135,7 @@ export interface Keel {
   StructuralSystem?: StructuralSystem;
   Structure?: Structure;
   StructureProgress?: StructureProgress;
+  StructureStyle?: StructureStyle;
   Vec3?: Vec3;
   Vessel?: Vessel;
   Zone?: Zone;
@@ -406,18 +414,38 @@ export interface GeneratorParams {
    */
   block_length_mm: number;
   bottom_connection: ConnectionType1;
+  bottom_longitudinal_profile: string | null;
+  /**
+   * Bottom and bilge plating, up to bottom_to_z_mm.
+   */
+  bottom_thickness_mm: number | null;
+  /**
+   * Height up to which the shell gets the bottom thickness.
+   */
+  bottom_to_z_mm: number | null;
   /**
    * Bracket arm length as a multiple of the frame profile height. Rule minimum is 2x (ICS large yachts 612.3); 2.5x is our ASSUMPTION.
    */
   bracket_arm_factor: number;
   bulkhead_frames: number[] | null;
   bulkhead_thickness_mm: number | null;
+  centre_girder_thickness_mm: number | null;
   /**
    * Watertight bulkheads get a slot with a collar plate where a longitudinal passes through (ADR 042). Off = the longitudinal is cut at the bulkhead.
    */
   collars: boolean;
   connection_ranges: ConnectionRange[];
   deck_connection: ConnectionType2;
+  deck_girder_profile: string | null;
+  /**
+   * Longitudinal deck girders; empty list = none.
+   */
+  deck_girder_y_mm: number[] | null;
+  deck_longitudinal_profile: string | null;
+  /**
+   * Widest deck plate. None = the style's default.
+   */
+  deck_plate_width_mm: number | null;
   deck_thickness_mm: number | null;
   /**
    * Semicircular drain holes in floors at the shell; 0 = none.
@@ -427,6 +455,11 @@ export interface GeneratorParams {
    * Height of the plate floors. None = girder height.
    */
   floor_height_mm: number | null;
+  floor_hole_radius_mm: number | null;
+  /**
+   * Lightening holes between girders in the floors of web frames (ADR 044).
+   */
+  floor_holes: boolean | null;
   floor_thickness_mm: number | null;
   /**
    * Catalogue designation.
@@ -434,11 +467,34 @@ export interface GeneratorParams {
   frame_profile: string | null;
   girder_height_mm: number | null;
   /**
+   * Side girders.
+   */
+  girder_thickness_mm: number | null;
+  /**
    * Bottom girders incl. centre girder (y = 0).
    */
   girder_y_mm: number[] | null;
+  hole_flange_thickness_mm: number | null;
+  /**
+   * Flange around floor lightening holes; 0 = none.
+   */
+  hole_flange_width_mm: number | null;
+  keel_bracket_thickness_mm: number | null;
+  /**
+   * Brackets on both sides of the centre girder between webs.
+   */
+  keel_brackets: boolean | null;
+  /**
+   * Side longitudinals; also bottom and deck unless set.
+   */
   longitudinal_profile: string | null;
   material: Material1;
+  pillar_diameter_mm: number | null;
+  /**
+   * A pillar under each deck girder every n web frames.
+   */
+  pillar_every: number | null;
+  pillar_wall_mm: number | null;
   /**
    * Longest plate.
    */
@@ -452,7 +508,14 @@ export interface GeneratorParams {
    * Weld scallops in floors where a girder meets the shell.
    */
   scallop_radius_mm: number;
+  /**
+   * Side shell; also the bottom unless that is set.
+   */
   shell_thickness_mm: number | null;
+  /**
+   * Slot clearance per side of a passing longitudinal.
+   */
+  slot_clearance_mm: number | null;
   /**
    * Slots in frames, web frames and floors where longitudinals pass through.
    */
@@ -461,6 +524,10 @@ export interface GeneratorParams {
    * Split plates wider than the plate width into equal strips (ADR 042).
    */
   split_oversize: boolean;
+  /**
+   * Set of defaults (ADR 044). None = aluminium with longitudinal framing in every zone gives 'aluminium_longitudinal', anything else 'classic'.
+   */
+  style: StructureStyle | null;
   /**
    * Material of the deckhouses. None = same as the hull.
    */
@@ -472,11 +539,42 @@ export interface GeneratorParams {
     [k: string]: StructuralSystem;
   };
   /**
+   * Manholes and slot welds in the tank top (ADR 044).
+   */
+  tank_top_details: boolean | null;
+  /**
+   * Flat bars under the tank top. Empty string = none.
+   */
+  tank_top_longitudinal_profile: string | null;
+  tank_top_thickness_mm: number | null;
+  /**
+   * Height of the tank top (inner bottom). None = the style's default; the classic style has no tank top plate.
+   */
+  tank_top_z_mm: number | null;
+  /**
    * Keerspant: transverse members take their thickness towards this frame, members on it are centred. None = the frame at the widest section of the hull.
    */
   turning_frame: number | null;
+  /**
+   * A watertight floor every n web frames (tank boundaries); 0 = none.
+   */
+  watertight_floor_every: number | null;
+  watertight_floor_thickness_mm: number | null;
+  /**
+   * Radius of the inner corners of web frame rings.
+   */
+  web_corner_radius_mm: number | null;
+  web_flange_thickness_mm: number | null;
+  /**
+   * Face plate on the free edge of web frames; 0 = none.
+   */
+  web_flange_width_mm: number | null;
   web_frame_every: number;
   web_frame_height_mm: number | null;
+  /**
+   * Web frames (rings). None = bulkhead thickness.
+   */
+  web_frame_thickness_mm: number | null;
 }
 export interface Grid {
   frames: FrameTable;

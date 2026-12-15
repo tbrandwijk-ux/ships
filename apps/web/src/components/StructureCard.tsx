@@ -19,6 +19,8 @@ const KIND_LABEL: Record<string, string> = {
   web_frame: 'Web frames',
   longitudinal: 'Longitudinals',
   girder: 'Girders',
+  tank_top: 'Tank top',
+  pillar: 'Pillars',
   wall_plate: 'Deckhouse walls',
   deck_beam: 'Deck beams',
   stiffener: 'Wall stiffeners',

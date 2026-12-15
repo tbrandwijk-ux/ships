@@ -92,7 +92,7 @@ def detail(plans: list[MemberPlan], params: GeneratorParams) -> list[MemberPlan]
                     _slot_width(q, clearance) / 2,
                     q.ring_start_mm + q.profile.height_mm + over,
                     # A y-plane longitudinal that covers only part of the height (bottom or
-                    # deck, ADR 043) is slotted only there.
+                    # deck, ADR 044) is slotted only there.
                     q.z_min if q.z_min is not None else -1e7,
                     q.z_max if q.z_max is not None else 1e7,
                 )

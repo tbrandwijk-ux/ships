@@ -9,6 +9,7 @@ const grid = {
       { id: 'mid', name: 'Midden', from_frame: 10, to_frame: 60, frame_spacing_mm: 550 },
     ],
   },
+  longitudinals: { y_spacing_mm: 700, z_spacing_mm: 700 },
 } as unknown as Grid;
 const resolved = {
   material: 'steel',
@@ -57,5 +58,27 @@ describe('wizard', () => {
     });
     expect(vesselTypeOf(inland)).toBe('inland');
     expect(vesselTypeOf(withVesselType(a, 'workboat'))).toBe('workboat');
+  });
+
+  it('aluminium yacht preset gives the aluminium longitudinal style', () => {
+    const now = currentAnswers(resolved, grid);
+    const alu = withVesselType(now, 'alu_yacht');
+    expect(alu).toMatchObject({
+      material: 'aluminium',
+      system: 'longitudinal',
+      frameSpacingMm: 600,
+      longitudinalSpacingMm: 300,
+      webFrameEvery: 2,
+    });
+    expect(vesselTypeOf(alu)).toBe('alu_yacht');
+    const ops = wizardOps(alu, now, resolved, grid);
+    expect(ops.map((o) => o.kind)).toEqual([
+      'set_frame_spacing',
+      'set_frame_spacing',
+      'set_longitudinal_spacing',
+      'set_generator_params',
+    ]);
+    const params = ops.at(-1);
+    expect(params?.kind === 'set_generator_params' && params.params.drain_hole_radius_mm).toBe(35);
   });
 });

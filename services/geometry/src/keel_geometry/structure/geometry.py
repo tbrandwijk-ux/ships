@@ -245,7 +245,7 @@ def _layers(face: Face, p: MemberPlan) -> list[_Layer]:
     lo, hi = _interval(p.side, p.thickness_mm or 10.0)
     out = [_Layer(web, lo, hi, True)]
     if p.ring_depth_mm is not None and p.fill_below_z is not None:
-        # Aluminium style (ADR 043): the ring is a full floor plate below the tank top.
+        # Aluminium style (ADR 044): the ring is a full floor plate below the tank top.
         bb = face.bounding_box()
         below = face & _box(bb.min.X - 1, bb.max.X + 1, -_BIG, _BIG, -_BIG, p.fill_below_z)
         try:
@@ -272,7 +272,7 @@ def _layers(face: Face, p: MemberPlan) -> list[_Layer]:
 
 def _face_plate(off: _Offsets, end: float, t: float, radius: float | None) -> Face | None:
     """Strip of thickness t (in the plane) just inside a ring's free edge at depth ``end``:
-    the face plate, extruded across the web by its width (ADR 043)."""
+    the face plate, extruded across the web by its width (ADR 044)."""
     try:
         if radius:
             inner = off.rounded(end, radius)
@@ -614,7 +614,7 @@ def _details(face: Face, p: MemberPlan) -> _Details:
 
 
 def _floor_holes(section: Face, p: MemberPlan) -> list[Face]:
-    """Lightening holes in the floor part of a web frame (ADR 043): the floor region clear
+    """Lightening holes in the floor part of a web frame (ADR 044): the floor region clear
     of the shell (bottom longitudinals), the tank top and the girders, each piece rounded
     with the corner radius. Small pieces get no hole."""
     if p.floor_holes is None or p.fill_below_z is None:
@@ -656,7 +656,7 @@ def _hole_flanges(holes: list[Face], width: float, t: float) -> list[Face]:
 
 
 def _pillar(solid: Shape, p: MemberPlan) -> Shape | None:
-    """A tube from the tank top up to the underside of the deck girder (ADR 043)."""
+    """A tube from the tank top up to the underside of the deck girder (ADR 044)."""
     assert p.pillar is not None and p.plane is not None
     y, d, wall, z0, gap = p.pillar
     x = p.plane.position_mm

@@ -63,6 +63,7 @@ import { SuperstructureCard } from './components/SuperstructureCard';
 import { ToolRail } from './components/ToolRail';
 import { TopBar } from './components/TopBar';
 import { sectionPlanes, Viewport } from './components/Viewport';
+import { sectionSlab } from './section';
 import { Wizard } from './components/Wizard';
 import { copyTargets } from './copy';
 import { toFeatures, visibleMembers, type Feature } from './features';
@@ -105,7 +106,16 @@ import type { Axis } from './components/StructureModel';
 
 const PLATES = new Set(['shell_plate', 'deck_plate', 'wall_plate']);
 type CtxId = 'all' | 'ring' | 'move' | 'copy' | 'mirror' | 'sketch' | 'isolate' | 'delete';
-const ALL_DETAILS: DetailKind[] = ['slot', 'collar', 'scallop', 'drain', 'cutout'];
+const ALL_DETAILS: DetailKind[] = [
+  'slot',
+  'collar',
+  'scallop',
+  'drain',
+  'lightening',
+  'manhole',
+  'slot_weld',
+  'cutout',
+];
 
 /**
  * Keel (ADR 042): five workbenches from skin to production. Top bar with the phases, a tool
@@ -709,16 +719,14 @@ export function App() {
     memberFrame ?? frame ?? turning ?? ticks[Math.floor(ticks.length / 2)]?.frame ?? null;
   const frameIdx = ticks.findIndex((t) => t.frame === viewFrame);
   const frameX = frameIdx >= 0 ? ticks[frameIdx]!.x : null;
-  const spacing =
-    frameIdx >= 0
-      ? Math.abs((ticks[frameIdx + 1]?.x ?? ticks[frameIdx - 1]?.x ?? frameX! + 600) - frameX!)
-      : 600;
   // The member a sketch goes on, and its plane; on a frame member the section follows it.
   const host = tool === 'sketch' ? sketchHost(member) : null;
   const hostX = host?.plane?.axis === 'x' ? host.plane.position_mm : null;
   const sectionX = sectionOn ? (hostX ?? frameX) : null;
-  const sectionMm = sectionX != null ? sectionX + 1 : null;
-  const slabMm = sectionOn ? Math.max(200, spacing * 0.9) : null;
+  // Thin slab around the frame (ADR 045): the frame itself plus short stubs of what it meets.
+  const slab = sectionSlab(sectionX);
+  const sectionMm = slab?.front ?? null;
+  const slabMm = slab?.depth ?? null;
   const clip = useMemo(() => sectionPlanes(sectionMm, slabMm), [sectionMm, slabMm]);
 
   function placePreview(p: { x: number; y: number; z: number }) {

@@ -198,10 +198,10 @@ class StructuralSystem(StrEnum):
 
 
 class StructureStyle(StrEnum):
-    """Set of defaults the generator follows (ADR 043)."""
+    """Set of defaults the generator follows (ADR 044)."""
 
     CLASSIC = "classic"  # steel practice: frames with brackets, floors on every frame
-    ALUMINIUM_LONGITUDINAL = "aluminium_longitudinal"  # aluminium yacht practice (ADR 043)
+    ALUMINIUM_LONGITUDINAL = "aluminium_longitudinal"  # aluminium yacht practice (ADR 044)
 
 
 class ConnectionType(StrEnum):
@@ -258,8 +258,8 @@ class MemberKind(StrEnum):
     STIFFENER = "stiffener"  # deckhouse wall stiffener
     FLOOR = "floor"  # plate floor: bottom part of a frame ring, up to the tank top (ADR 022)
     BRACKET = "bracket"  # knee plate joining two members, e.g. frame to deck beam (ADR 022)
-    TANK_TOP = "tank_top"  # inner bottom plating of the double bottom (ADR 043)
-    PILLAR = "pillar"  # tube pillar between tank top and a deck girder (ADR 043)
+    TANK_TOP = "tank_top"  # inner bottom plating of the double bottom (ADR 044)
+    PILLAR = "pillar"  # tube pillar between tank top and a deck girder (ADR 044)
 
 
 class PlaneAxis(StrEnum):
@@ -283,9 +283,9 @@ class DetailKind(StrEnum):
     SCALLOP = "scallop"  # weld scallop at the shell
     DRAIN = "drain"  # drain hole at the shell
     CUTOUT = "cutout"  # cut-out sketched by hand on the member's plane
-    LIGHTENING = "lightening"  # flanged lightening hole in a floor (ADR 043)
-    MANHOLE = "manhole"  # manhole in the tank top (ADR 043)
-    SLOT_WELD = "slot_weld"  # slot weld in the tank top above a floor (ADR 043)
+    LIGHTENING = "lightening"  # flanged lightening hole in a floor (ADR 044)
+    MANHOLE = "manhole"  # manhole in the tank top (ADR 044)
+    SLOT_WELD = "slot_weld"  # slot weld in the tank top above a floor (ADR 044)
 
 
 class DetailMark(_Model):
@@ -382,7 +382,7 @@ class GeneratorParams(_Model):
     material: Material = Material.STEEL
     style: StructureStyle | None = Field(
         default=None,
-        description="Set of defaults (ADR 043). None = aluminium with longitudinal framing in "
+        description="Set of defaults (ADR 044). None = aluminium with longitudinal framing in "
         "every zone gives 'aluminium_longitudinal', anything else 'classic'.",
     )
     systems: dict[str, StructuralSystem] = Field(
@@ -422,7 +422,7 @@ class GeneratorParams(_Model):
     web_corner_radius_mm: float | None = Field(
         default=None, ge=0, description="Radius of the inner corners of web frame rings."
     )
-    # Double bottom (ADR 043).
+    # Double bottom (ADR 044).
     tank_top_z_mm: float | None = Field(
         default=None,
         description="Height of the tank top (inner bottom). None = the style's default; the "
@@ -444,7 +444,7 @@ class GeneratorParams(_Model):
         default=None, description="Brackets on both sides of the centre girder between webs."
     )
     keel_bracket_thickness_mm: float | None = Field(default=None, gt=0)
-    # Deck girders and pillars (ADR 043).
+    # Deck girders and pillars (ADR 044).
     deck_girder_y_mm: list[float] | None = Field(
         default=None, description="Longitudinal deck girders; empty list = none."
     )
@@ -495,7 +495,7 @@ class GeneratorParams(_Model):
     )
     floor_holes: bool | None = Field(
         default=None,
-        description="Lightening holes between girders in the floors of web frames (ADR 043).",
+        description="Lightening holes between girders in the floors of web frames (ADR 044).",
     )
     floor_hole_radius_mm: float | None = Field(default=None, ge=0)
     hole_flange_width_mm: float | None = Field(
@@ -503,7 +503,7 @@ class GeneratorParams(_Model):
     )
     hole_flange_thickness_mm: float | None = Field(default=None, gt=0)
     tank_top_details: bool | None = Field(
-        default=None, description="Manholes and slot welds in the tank top (ADR 043)."
+        default=None, description="Manholes and slot welds in the tank top (ADR 044)."
     )
     collars: bool = Field(
         default=False,

@@ -80,7 +80,7 @@ class MemberPlan:
     snipe_toe_mm: float | None = None
     # Detailing (ADR 040, detail.py): slots (axis of the passing longitudinal, its plane
     # position, half width, depth from the shell), drain holes and scallops at the shell.
-    # With a z range (lo, hi) for longitudinals that cover part of the height (ADR 043).
+    # With a z range (lo, hi) for longitudinals that cover part of the height (ADR 044).
     slots: tuple[tuple[str, float, float, float, float, float], ...] = ()
     drains: tuple[float, ...] = ()  # y positions
     drain_radius_mm: float | None = None
@@ -92,7 +92,7 @@ class MemberPlan:
     cutouts: tuple[tuple[float, float, float, float, float], ...] = ()
     deck_connection: ConnectionType | None = None  # frames: shown on the member card
     bottom_connection: ConnectionType | None = None
-    # Aluminium longitudinal style (ADR 043).
+    # Aluminium longitudinal style (ADR 044).
     fill_below_z: float | None = None  # a ring is a full plate below this height (floor)
     flange: tuple[float, float] | None = None  # face plate on the ring's free edge (w, t)
     flange_above_z: float | None = None  # the face plate only above this height
@@ -254,7 +254,7 @@ def resolve(
     )
 
 
-# Aluminium longitudinal style (ADR 043). Every value is an ASSUMPTION calibrated on the
+# Aluminium longitudinal style (ADR 044). Every value is an ASSUMPTION calibrated on the
 # client's reference construction (an aluminium superyacht midship block, B 8.6 m, D 4.0 m),
 # with proportions where the value scales with the ship. All are editable parameters.
 @dataclass(frozen=True)
@@ -541,7 +541,7 @@ def plan(params: GeneratorParams, bbox: BoundingBox, grid: Grid) -> list[MemberP
     return out
 
 
-# ---- aluminium longitudinal style (ADR 043) --------------------------------------------
+# ---- aluminium longitudinal style (ADR 044) --------------------------------------------
 
 SLOT_GAP_MM = 10.0  # a member ending at a watertight floor stops this far from its plane
 KEEL_BRACKET_WIDTH_MM = 290.0  # each side of the centre girder (reference construction)
@@ -550,7 +550,6 @@ FLOOR_HOLE_SHELL_GAP_MM = 100.0  # lightening holes keep this clear of the botto
 FLOOR_HOLE_GIRDER_GAP_MM = 200.0  # and this clear of a girder
 MANHOLE_D_MM = 500.0
 SLOT_WELD = (20.0, 70.0)  # tank-top slot weld: along x, along y (mm)
-SLOT_WELD_SPACING_MM = 300.0
 
 
 def _split_range(x0: float, x1: float, cuts: list[float]) -> list[tuple[float, float]]:
@@ -569,7 +568,7 @@ def _split_range(x0: float, x1: float, cuts: list[float]) -> list[tuple[float, f
 def aluminium(
     plans: list[MemberPlan], params: GeneratorParams, bbox: BoundingBox, grid: Grid
 ) -> list[MemberPlan]:
-    """Turn the classic plan into the aluminium longitudinal style (ADR 043): web frames as
+    """Turn the classic plan into the aluminium longitudinal style (ADR 044): web frames as
     continuous rings with a full floor below the tank top, a face plate and flanged
     lightening holes; a tank top with flat bars under it; watertight floors at tank
     boundaries, where bottom longitudinals end; heavier girders with keel brackets; deck
@@ -693,20 +692,27 @@ def aluminium(
                             z_max=min(mid_z, tt - tt_t - 20),
                         )
                     )
-                out.append(
-                    replace(
-                        p,
-                        id=f"{p.id}:d",
-                        name=p.name.replace("Longitudinal", "Deck longitudinal"),
-                        profile=deck_prof,
-                        ring_depth_mm=deck_prof.height_mm,
-                        z_min=mid_z,
+                # Deck part: ends at bulkheads (no watertight penetrations without collars;
+                # the reference has end brackets there).
+                for k, (a, b) in enumerate(_split_range(*p.x_range, bhd_x)):
+                    out.append(
+                        replace(
+                            p,
+                            id=f"{p.id}:d{k}" if k else f"{p.id}:d",
+                            name=p.name.replace("Longitudinal", "Deck longitudinal"),
+                            profile=deck_prof,
+                            ring_depth_mm=deck_prof.height_mm,
+                            x_range=(a, b),
+                            z_min=mid_z,
+                        )
                     )
-                )
                 continue
-            # Side longitudinals: above the tank top only.
+            # Side longitudinals: above the tank top only, ending at bulkheads.
             if p.plane.position_mm < tt + 200:
                 continue
+            for k, (a, b) in enumerate(_split_range(*p.x_range, bhd_x)):
+                out.append(replace(p, id=f"{p.id}:{k}" if k else p.id, x_range=(a, b)))
+            continue
         if p.kind is MemberKind.GIRDER and p.plane is not None:
             # Bottom girders end at watertight floors and bulkheads, like the reference.
             centre = abs(p.plane.position_mm) < 1
@@ -731,12 +737,13 @@ def aluminium(
     tank_top_cuts: list[tuple[float, float, float, float, float]] = []
     web_x = [w.plane.position_mm for w in webs if w.plane]
     if params.tank_top_details:
+        # Slot welds sit midway between the stiffeners under the tank top, so the web
+        # can be welded through the plate between them.
+        under = sorted({*girders, *tt_longs})
+        mids = [(a + b) / 2 for a, b in itertools.pairwise(under) if b - a >= 2 * SLOT_WELD[1]]
         for x in web_x:
-            for y in gridlib.plane_positions(-half, half, SLOT_WELD_SPACING_MM):
-                if all(abs(y - g) > 100 for g in girders) and all(
-                    abs(y - q) > 60 for q in tt_longs
-                ):
-                    tank_top_cuts.append((x, y, SLOT_WELD[0], SLOT_WELD[1], SLOT_WELD[0] / 2))
+            for y in mids:
+                tank_top_cuts.append((x, y, SLOT_WELD[0], SLOT_WELD[1], SLOT_WELD[0] / 2))
         side_g = max((abs(g) for g in girders), default=0.0)
         for i, (a, b) in enumerate(itertools.pairwise(web_x)):
             if i % 2 or side_g < MANHOLE_D_MM + 200:
